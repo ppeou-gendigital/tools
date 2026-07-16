@@ -1,5 +1,5 @@
 // Pure helpers for the "pinned sites" list — the user-curated subset of
-// hostnames that get a slide on the Site Tree / Fav Links pages.
+// hostnames that get a slide on the Site Tree page.
 //
 // Storage shape everywhere (chrome.storage.local, localStorage, Supabase
 // user_data.pinned_sites) is an ordered array of lowercase hostname
@@ -7,10 +7,10 @@
 //
 //   ["confluence.corp.example.com", "jira.corp.example.com"]
 //
-// The array order is meaningful — it drives the Fav Links deck slide
+// The array order is meaningful — it drives the Site Tree deck slide
 // order. New pins append to the end; explicit reorder actions
 // (movePinned below) shuffle neighbors. Downstream pages that don't
-// care about order (e.g. Site Tree) re-sort on render.
+// care about order re-sort on render.
 //
 // Since order carries user intent, the sync layer's stable-key digest
 // (see stablePinnedKey) is order-sensitive too: swapping two pins on
@@ -34,7 +34,7 @@ function toKey(v) {
 // input order. Anything junk is dropped silently so a bad row can't
 // crash the UI.
 //
-// Order preservation matters because Fav Links uses this array as the
+// Order preservation matters because Site Tree uses this array as the
 // deck slide order. Callers that want alphabetical (e.g. Site Tree's
 // manage list) sort a copy at render time.
 export function normalizePinnedSites(raw) {
