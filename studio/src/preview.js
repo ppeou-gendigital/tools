@@ -17,7 +17,6 @@ export function demoCss(cfg) {
     '.demo-block[data-num="02"]{--sec:#2563eb;background:#f2f7fd}',
     '.demo-block[data-num="03"]{--sec:#7c3aed;background:#f6f2fd}',
     '.demo-block[data-num="04"]{--sec:#b45309;background:#fdf5ea}',
-    '.demo-block[data-num="05"]{--sec:#15803d;background:#f0f8f1}',
     '.demo-block + .demo-block{border-top:2px solid var(--sec)}',
     `.demo-section{width:min(var(--${v}-content-width),100%);margin:0 auto}`,
     '.demo-sec-head{display:flex;align-items:center;gap:9px}',
@@ -32,6 +31,9 @@ export function demoCss(cfg) {
     '.demo-sample{margin-block:24px 0}',
     '.demo-band > .demo-title,.demo-band-inner > .demo-title{width:100%;box-sizing:border-box;margin-top:0;color:#334155;font-weight:600}',
     '.demo-sample > .demo-title{width:100%;box-sizing:border-box;margin:0;padding:1px 0 7px;color:#475569;font-weight:600}',
+    // Each case inside a helper gets a small caption so the grid below it is
+    // self-explanatory now that a helper holds several grids.
+    '.demo-case{margin:16px 0 5px;font-size:9.5px;line-height:1.3;letter-spacing:.05em;text-transform:uppercase;color:#64748b}',
     // The full-bleed band is background only. No inline padding: a width class
     // owns its border box, so inline padding would eat the content width.
     '.demo-band{background:#e8edf6;padding-block:8px;margin-block:10px 0}',
@@ -53,6 +55,12 @@ export function demoCss(cfg) {
     '.demo-cell .demo-w{color:inherit;opacity:.72}',
     '.demo-sg{background:rgba(29,78,216,.055);outline:1px dashed rgba(29,78,216,.35)}',
     '.demo-sg > .demo-cell{background:#fff;color:#1e3a8a}',
+    // The density demo shows exactly one cell per live track: each breakpoint
+    // hides the cells past its column count instead of wrapping them.
+    ...cfg.breakpoints.map((bp, index) => {
+      const rule = `.demo-tracks > .demo-cell{display:none}.demo-tracks > :nth-child(-n+${bp.columns}){display:flex}`
+      return index === 0 ? rule : `@media (min-width: ${bp.designWidth}px){\n${rule}\n}`
+    }),
     '.demo-filler{height:120px}',
   ].join('\n')
 }
@@ -191,13 +199,113 @@ export function demoBody(cfg) {
   )
 
   if (cfg.options.includeGrid) {
-    // 02 — one grid per helper. The helper owns the width; the grid divides it.
+    // Spans are fractions of the breakpoint's column count, never fixed
+    // numbers: 1/3 is span 4 at 12 columns, 2 at 6, and 1 at 2.
+    const thirds = hooks(cfg, (bp) => bp.columns / 3)
+    const twoThirds = hooks(cfg, (bp) => (bp.columns * 2) / 3)
+    const offset = hooks(cfg, (bp) => bp.columns - 1, () => 2)
+    const pinned = hooks(cfg, (bp) => bp.columns / 3, (bp, span) => bp.columns - span + 1)
+    // 2-up, 3-up, 4-up as the breakpoints grow: the classic responsive card row.
+    const up = hooks(cfg, (bp, index) => bp.columns / Math.min(4, index + 2))
+    // 10 of 12 starting at column 2: two 5-column cells, columns 1 and 12 empty.
+    const fiveOfTwelve = (bp) => Math.floor((bp.columns * 5) / 12)
+    const insetAt = (bp) => Math.round(bp.columns / 12) + 1
+    const fiveSpan = hooks(cfg, fiveOfTwelve)
+    const fiveInset = hooks(cfg, fiveOfTwelve, insetAt)
+    // Safety: a span past the last track clamps instead of overflowing.
+    const overspan = hooks(cfg, (bp) => bp.columns * 2)
+    // Density: one cell per track, so the live column count is visible.
+    const oneTrack = hooks(cfg, () => 1)
+
+    // A caption and its grid. The caption names the case; the grid holds the
+    // cells. Section 04 passes bare strings, so its rows stay caption-free.
+    const demoCase = (label, cells, gridClass) => ({ label, cells, gridClass })
+
+    const bareThirds = [
+      cell(cfg, 'bare cell — full row'),
+      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
+      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
+      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
+    ].join('\n')
+
+    const twoThirdsRow = [
+      cell(cfg, '1/3', { tone: 'violet', hooks: thirds }),
+      cell(cfg, '2/3', { hooks: twoThirds }),
+    ].join('\n')
+
+    const offsetRow = [cell(cfg, 'offset 1 · fill', { tone: 'amber', hooks: offset })].join('\n')
+
+    const pinnedRow = [cell(cfg, '1/3 → end', { tone: 'violet', hooks: pinned })].join('\n')
+
+    const upRow = [1, 2, 3, 4]
+      .map((n) => cell(cfg, String(n), { tone: 'blue', hooks: up }))
+      .join('\n')
+
+    const insetPair = [
+      cell(cfg, '5/12 · from col 2', { tone: 'violet', hooks: fiveInset }),
+      cell(cfg, '5/12', { tone: 'violet', hooks: fiveSpan }),
+    ].join('\n')
+
+    const clampRow = [cell(cfg, 'span 20 · clamped', { tone: 'amber', hooks: overspan })].join('\n')
+
+    const trackRow = Array.from({ length: 12 })
+      .map((_, index) =>
+        cell(cfg, String(index + 1), { tone: tones[index % tones.length], hooks: oneTrack }),
+      )
+      .join('\n')
+
+    // Cases every helper repeats. The mix is per helper; these are shared.
+    const spanCases = [
+      demoCase('bare + thirds', bareThirds),
+      demoCase('1/3 + 2/3', twoThirdsRow),
+      demoCase('offset 1 · fill', offsetRow),
+      demoCase('1/3 → end', pinnedRow),
+      demoCase('2 · 3 · 4 up', upRow),
+      demoCase('5/12 + 5/12 · start 2', insetPair),
+    ]
+
+    // One demo per width class: the composition repeats, but the helper under
+    // it changes. The label inside the helper reports that helper's width.
+    // Every case gets its own grid so it stays intact when the narrow
+    // breakpoints reduce the tracks.
+    const helperRow = (key, note, blocks) => {
+      const list = (Array.isArray(blocks) ? blocks : [blocks]).map((entry) =>
+        typeof entry === 'string' ? { cells: entry } : entry,
+      )
+      return [
+        `<div class="${names[key]} demo-sample demo-measure">`,
+        `<div class="demo-title">${core.WIDTH_LABELS[key]} — ${note}<b class="demo-w"></b></div>`,
+        ...list.map(({ label, cells, gridClass }) =>
+          [
+            label ? `<div class="demo-case">${label}</div>` : '',
+            `<div class="demo-grid ${names.grid}${gridClass ? ` ${gridClass}` : ''}">`,
+            cells,
+            '</div>',
+          ].join('\n'),
+        ),
+        '</div>',
+      ].join('\n')
+    }
+
+    // 02 — the grid under each helper: its real-world mix plus the span cases.
+    // The safety and density checks appear once at the end, not per helper.
     parts.push(
       block(
         '02',
-        'one grid per width class',
-        'the helper owns the width · the grid only divides it',
-        core.WIDTH_KEYS.map(sample),
+        'grids per width class',
+        'the helper owns the width · spans, starts, and gutters divide it',
+        [
+          ...core.WIDTH_KEYS.map((key) =>
+            helperRow(key, 'grid · spans · starts', [
+              demoCase(`mix ${spreads[key].join('·')}`, mix(spreads[key])),
+              ...spanCases,
+            ]),
+          ),
+          helperRow('staticWidth', 'safety · density', [
+            demoCase('span 20 · clamped', clampRow),
+            demoCase('one cell per track', trackRow, 'demo-tracks'),
+          ]),
+        ],
       ),
     )
 
@@ -230,14 +338,7 @@ export function demoBody(cfg) {
       ),
     )
 
-    // Spans are fractions of the breakpoint's column count, never fixed
-    // numbers: 1/3 is span 4 at 12 columns, 2 at 6, and 1 at 2.
-    const thirds = hooks(cfg, (bp) => bp.columns / 3)
-    const twoThirds = hooks(cfg, (bp) => (bp.columns * 2) / 3)
-    const offset = hooks(cfg, (bp) => bp.columns - 1, () => 2)
-    const pinned = hooks(cfg, (bp) => bp.columns / 3, (bp, span) => bp.columns - span + 1)
-    // 2-up, 3-up, 4-up as the breakpoints grow: the classic responsive card row.
-    const up = hooks(cfg, (bp, index) => bp.columns / Math.min(4, index + 2))
+    // The subgrid shares the parent's tracks instead of starting new ones.
     const nestedSpan = (bp) => clamp(Math.round(bp.columns / 2), 1, bp.columns)
     const nested = hooks(cfg, nestedSpan)
     const rest = hooks(cfg, (bp) => bp.columns - nestedSpan(bp))
@@ -252,22 +353,6 @@ export function demoBody(cfg) {
     // A subgrid can also take the whole row and let its children choose spans.
     const whole = hooks(cfg, (bp) => bp.columns)
     const bandSpans = [3, 3, 6]
-
-    // One demo per width class: the composition repeats, but the helper under
-    // it changes. The label inside the helper reports that helper's width.
-    // `blocks` may be one cell string or several, each in its own grid, so the
-    // cases stay separated at every viewport.
-    const helperRow = (key, note, blocks) => {
-      const list = Array.isArray(blocks) ? blocks : [blocks]
-      return [
-        `<div class="${names[key]} demo-sample demo-measure">`,
-        `<div class="demo-title">${core.WIDTH_LABELS[key]} — ${note}<b class="demo-w"></b></div>`,
-        ...list.map((cells) =>
-          [`<div class="demo-grid ${names.grid}">`, cells, '</div>'].join('\n'),
-        ),
-        '</div>',
-      ].join('\n')
-    }
 
     const halfRow = [
       `<div class="${names.subgrid} demo-sg" style="${nested}">`,
@@ -298,33 +383,6 @@ export function demoBody(cfg) {
       cell(cfg, 'rest of the row', { tone: 'amber', hooks: rest }),
     ].join('\n')
 
-    // Section 05 cells: the five span mechanics, built once and repeated under
-    // every width class.
-    const bareThirds = [
-      cell(cfg, 'bare cell — full row'),
-      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
-      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
-      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
-    ].join('\n')
-
-    const twoThirdsRow = [
-      cell(cfg, '1/3', { tone: 'violet', hooks: thirds }),
-      cell(cfg, '2/3', { hooks: twoThirds }),
-    ].join('\n')
-
-    const offsetRow = [cell(cfg, 'offset 1 · fill', { tone: 'amber', hooks: offset })].join('\n')
-
-    const pinnedRow = [cell(cfg, '1/3 → end', { tone: 'violet', hooks: pinned })].join('\n')
-
-    const upRow = [1, 2, 3, 4]
-      .map((n) => cell(cfg, String(n), { tone: 'blue', hooks: up }))
-      .join('\n')
-
-    // Every helper repeats this exact sequence, so only the width class differs
-    // between section-05 rows. Each case gets its own grid so it stays intact
-    // when the narrow breakpoints reduce the tracks.
-    const spanCases = [bareThirds, twoThirdsRow, offsetRow, pinnedRow, upRow]
-
     // 04 — the nested grid gets its own section: one demo per width class, so
     // the same three subgrid behaviours are shown inside every helper.
     parts.push(
@@ -340,13 +398,6 @@ export function demoBody(cfg) {
           helperRow('fluidBleed', 'full-row subgrid · children keep their spans', wholeRow),
           helperRow('fullBleed', 'children clear the span · fallback one track', fallbackRow),
         ],
-      ),
-      // 05 — the span mechanics: every helper repeats the same cases.
-      block(
-        '05',
-        'span basics',
-        'the core span mechanics · one demo per width class',
-        core.WIDTH_KEYS.map((key) => helperRow(key, 'all five span cases', spanCases)),
       ),
     )
   }
