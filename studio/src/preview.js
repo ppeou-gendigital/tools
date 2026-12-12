@@ -26,11 +26,12 @@ export function demoCss(cfg) {
     '.demo-deck{margin:3px 0 0;padding-left:33px;font-size:10.5px;line-height:1.4;color:#64748b}',
     `.demo-title{width:min(var(--${v}-content-width),100%);margin:9px auto 0;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280}`,
     '.demo-title .demo-w{margin-left:6px}',
-    // A sample is a card: the helper's own accent marks its title strip, and
-    // the grids stay flush so the measured width never changes.
-    '.demo-sample{margin-block:12px 0;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #dde5f0,0 1px 3px rgba(15,23,42,.06)}',
-    '.demo-band > .demo-title,.demo-band-inner > .demo-title{width:100%;box-sizing:border-box;margin-top:0;padding-left:9px;border-left:3px solid var(--demo-accent,#cbd5e1);color:#334155;font-weight:600}',
-    '.demo-sample > .demo-title{width:100%;box-sizing:border-box;margin:0;padding:4px 10px;background:#f3f6fc;border-left:3px solid var(--demo-accent,#94a3b8);border-bottom:1px solid #e3eaf4;border-radius:10px 10px 0 0;color:#334155;font-weight:600}',
+    // Sub-sections are separated by whitespace, not by cards: no background,
+    // radius, or box. The helper's accent is a straight rule on its label, and
+    // the grid stays flush so the measured width never changes.
+    '.demo-sample{margin-block:24px 0}',
+    '.demo-band > .demo-title,.demo-band-inner > .demo-title{width:100%;box-sizing:border-box;margin-top:0;padding-left:9px;border-left:2px solid var(--demo-accent,#cbd5e1);color:#334155;font-weight:600}',
+    '.demo-sample > .demo-title{width:100%;box-sizing:border-box;margin:0;padding:1px 0 7px 9px;border-left:2px solid var(--demo-accent,#94a3b8);color:#475569;font-weight:600}',
     // The full-bleed band is background only. No inline padding: a width class
     // owns its border box, so inline padding would eat the content width.
     '.demo-band{background:#e8edf6;padding-block:8px;margin-block:10px 0}',
