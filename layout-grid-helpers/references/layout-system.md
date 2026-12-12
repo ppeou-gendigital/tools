@@ -377,12 +377,12 @@ Details:
 - **Nesting resets both hook families.** A deck placed directly inside an item
   needs its own count; to share a line, wrap it in its own `.l-flex__item`.
 
-Worked numbers for the example config, seven cards, 1 · 2 · 3 · 4:
+Worked numbers for the example config, seven cards, 2 · 3 · 3 · 4:
 
 | BP | n | Card | Rows | Free |
 |---|---|---|---|---|
-| SM | 1 | 343 | 7 × 1 | — |
-| MD | 2 | 344 | 2 + 2 + 2 + 1 | 360 |
+| SM | 2 | 165.5 | 2 + 2 + 2 + 1 | 177.5 |
+| MD | 3 | 224 | 3 + 3 + 1 | 480 |
 | LG | 3 | 296 | 3 + 3 + 1 | 640 |
 | XL | 4 | 304 | 4 + 3 | 336 |
 

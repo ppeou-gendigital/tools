@@ -119,17 +119,20 @@ function readJson(path) {
 const FLEX_SAMPLE_CARDS = 7;
 
 /**
- * The flex sample used by the tables and the probe. Counts follow the
- * breakpoint order (1, 2, 3, 4, …) and are capped at the column count, so the
- * sample never asks for more cards per line than the design has tracks. The
- * sparse deck sets hooks only at the base and the third breakpoint, which is
- * what proves the inheritance chain in the probe.
+ * The flex sample used by the tables and the probe. Counts follow a
+ * 2 · 3 · 3 · 4 ramp and are capped at the column count, so the sample never
+ * asks for more cards per line than the design has tracks and every breakpoint
+ * ends on a short row. A config with more breakpoints keeps climbing one card
+ * at a time after the ramp runs out. The sparse deck sets hooks only at the
+ * base and the third breakpoint, which is what proves the inheritance chain in
+ * the probe.
  */
 function flexSample(cfg) {
-  const counts = cfg.breakpoints.map((bp, index) => Math.min(index + 1, bp.columns));
+  const ramp = [2, 3, 3, 4];
+  const counts = cfg.breakpoints.map((bp, index) => Math.min(ramp[index] ?? index + 1, bp.columns));
   const sparseHooks = cfg.breakpoints.map(() => null);
   if (cfg.breakpoints.length >= 3) {
-    sparseHooks[0] = 1;
+    sparseHooks[0] = Math.min(2, cfg.breakpoints[0].columns);
     sparseHooks[2] = Math.min(3, cfg.breakpoints[2].columns);
   }
   const resolve = (hooks, fallback) => {
@@ -236,7 +239,7 @@ function generateTables(cfg) {
   const flex = flexSample(cfg);
   lines.push("## Flex (7-card sample)");
   lines.push("");
-  lines.push("`item = (C − (n − 1) × G) / n`, `row gap = RG`. Counts follow breakpoint order, capped at `N`; `free` is the unused space on a partial trailing row (`—` when that row is full, so alignment has no visible effect).");
+  lines.push("`item = (C − (n − 1) × G) / n`, `row gap = RG`. Counts follow a 2 · 3 · 3 · 4 ramp, capped at `N`; `free` is the unused space on a partial trailing row (`—` when that row is full, so alignment has no visible effect).");
   lines.push("");
   lines.push("| Breakpoint | n | RG | Item | 7 cards | Last row | Free |");
   lines.push("|---|---|---|---|---|---|---|");

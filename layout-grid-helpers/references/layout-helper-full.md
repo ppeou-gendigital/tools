@@ -1448,7 +1448,7 @@ Three names, with the same BEM logic as the grid:
 | `.l-flex--start`, `.l-flex--center`, `.l-flex--end` | the base alignment; optional |
 
 The deck exists because `repeat(auto-fit, minmax(…, 1fr))` chooses the count from the width, while
-here the count is designed: **1 at SM, 2 at MD, 3 at LG, 4 at XL**. A grid can express that too, but
+here the count is designed: **2 at SM, 3 at MD and LG, 4 at XL**. A grid can express that too, but
 then every card needs a span hook. The flex deck puts one count hook on the deck and leaves the cards
 plain.
 
@@ -1501,7 +1501,7 @@ changes:
 
 ```html
 <div class="l-flex"
-     style="--layout-flex-count-sm:1;--layout-flex-count-md:2;--layout-flex-count-lg:3;--layout-flex-count-xl:4">
+     style="--layout-flex-count-sm:2;--layout-flex-count-md:3;--layout-flex-count-lg:3;--layout-flex-count-xl:4">
 ```
 
 Counts are capped by common sense, not CSS. More cards per line than the breakpoint has tracks is
@@ -1557,7 +1557,7 @@ it. This deck is left at SM, centred from MD through LG, and right at XL:
 
 ```html
 <div class="l-flex l-flex--start"
-     style="--layout-flex-count-sm:1;--layout-flex-count-md:2;--layout-flex-count-lg:3;--layout-flex-count-xl:4;
+     style="--layout-flex-count-sm:2;--layout-flex-count-md:3;--layout-flex-count-lg:3;--layout-flex-count-xl:4;
             --layout-flex-align-md:center;--layout-flex-align-xl:end">
 ```
 
@@ -1591,19 +1591,21 @@ flex decks and nothing else. Supply it on the row when the design has one:
 
 ### 15.5 Worked example — seven cards
 
-The example config with the user's counts: **1 at SM, 2 at MD, 3 at LG, 4 at XL**.
+The example config on a **2 · 3 · 3 · 4** ramp: 2 cards at SM, then 3 at MD and LG, 4 at XL. Seven
+cards never fill the last line, so the trailing row aligns at every breakpoint.
 
 | Breakpoint | n | RG | Card | Seven cards | Last row | Free |
 |---|---|---|---|---|---|---|
-| SM | 1 | 12 | 343 | seven rows of 1 | 1 of 1 | — |
-| MD | 2 | 16 | 344 | 2 + 2 + 2 + 1 | 1 of 2 | 360 |
+| SM | 2 | 12 | 165.5 | 2 + 2 + 2 + 1 | 1 of 2 | 177.5 |
+| MD | 3 | 16 | 224 | 3 + 3 + 1 | 1 of 3 | 480 |
 | LG | 3 | 24 | 296 | 3 + 3 + 1 | 1 of 3 | 640 |
 | XL | 4 | 32 | 304 | 4 + 3 | 3 of 4 | 336 |
 
 "Free" is the unused width on the last line: `C − (last × card + (last − 1) × G)`. A centred last
-line splits it evenly, so at MD the single card sits 180px from each edge; `end` puts it flush right;
-`start` flush left. When the last line is full there is no free space, and the alignment has nothing
-to move.
+line splits it evenly, so at MD the single card sits 240px from each edge; at SM the seventh card
+sits 88.8px from each edge. `end` puts it flush right and `start` flush left. When the last line is
+full there is no free space, and the alignment has nothing to move — which is why a ramp that leaves
+a short row at every breakpoint shows the effect everywhere.
 
 ### 15.6 Flex, grid, or auto-fit
 
@@ -1665,10 +1667,10 @@ width, gap, full span, span 2, a start in every breakpoint with three or more tr
 offsets, the nesting reset, and the footer example: a 6 / 6 row whose right half is a subgrid of three
 2-track cells, checked on both routes at the four design widths (viewports 390 / 783 / 1039 / 1455) and
 at every sampled width from 375 to 3840. The flex deck was verified at the same sixteen widths: the
-seven-card sample held 1 / 2 / 3 / 4 cards per line with card widths of 343 / 344 / 296 / 304, the
-trailing row landed at start, centre and end, a two-hook sparse deck carried its count through the
-unset breakpoints, and a row-gutter variant of 40 / 8 measured differently from the column gutter. In
-that implementation:
+seven-card sample held 2 / 3 / 3 / 4 cards per line with card widths of 165.5 / 224 / 296 / 304, the
+trailing row landed at start, centre and end at every breakpoint, a two-hook sparse deck carried its
+count through the unset breakpoints, and a row-gutter variant of 40 / 8 measured differently from the
+column gutter. In that implementation:
 
 - the config and mapping blocks, contract and matrix live in one global stylesheet, above every
   component;
