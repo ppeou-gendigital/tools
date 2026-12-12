@@ -418,13 +418,15 @@ export function demoBody(cfg) {
   }
 
   if (cfg.options.includeFlex) {
-    // Seven cards: 1-up at the base, then one more per breakpoint. Cards per
-    // line never exceed the breakpoint's track count, which is the count a deck
-    // can align against. The three decks differ only in alignment.
+    // Seven cards on a 2 · 3 · 3 · 4 ramp: every breakpoint ends on a short row,
+    // so the trailing-row alignment is visible at SM as well as XL. Counts are
+    // capped at the breakpoint's tracks, like every other demo hook, and a
+    // config with more breakpoints keeps climbing one card at a time.
     const maxCards = 7
+    const ramp = [2, 3, 3, 4]
     const countStyle = cfg.breakpoints
       .map((bp, index) => {
-        const count = clamp(index + 1, 1, bp.columns)
+        const count = clamp(ramp[index] ?? index + 1, 1, bp.columns)
         return `--${cfg.varPrefix}-flex-count-${bp.name}:${count}`
       })
       .join(';')
@@ -455,33 +457,41 @@ export function demoBody(cfg) {
       ].join('\n')
     }
 
-    // 05 — the flex deck: the same seven cards under three widths. The first
-    // and last use an alignment class only; the middle mixes two breakpoint
-    // hooks so the per-breakpoint override is visible as the frame narrows.
+    // 05 — the same seven cards under all six width classes. Each pair of
+    // decks repeats the three alignment stories, so the count ramp and the
+    // trailing row can be compared across the whole width matrix: the class
+    // on the first and third, the per-breakpoint hooks on the second.
+    const contentCases = [
+      ['staticWidth', 'center · every breakpoint', names.flexCenter, [], 'cyan', 'align class'],
+      [
+        'fluidWidth',
+        'start → center → center → end',
+        names.flexStart,
+        [null, 'center', null, 'end'],
+        'violet',
+        'align hooks per breakpoint',
+      ],
+      ['fullWidth', 'end · every breakpoint', names.flexEnd, [], 'amber', 'align class'],
+    ]
+    const bleedCases = [
+      ['staticBleed', 'center · every breakpoint', names.flexCenter, [], 'cyan', 'align class'],
+      [
+        'fluidBleed',
+        'start → center → center → end',
+        names.flexStart,
+        [null, 'center', null, 'end'],
+        'violet',
+        'align hooks per breakpoint',
+      ],
+      ['fullBleed', 'end · every breakpoint', names.flexEnd, [], 'amber', 'align class'],
+    ]
+
     parts.push(
       block(
         '05',
         'flex decks',
-        'seven equal cards · 1 · 2 · 3 · 4 per line · the short trailing row aligns',
-        [
-          flexDeck(
-            'staticWidth',
-            'center · every breakpoint',
-            names.flexCenter,
-            [],
-            'cyan',
-            'align class',
-          ),
-          flexDeck(
-            'fluidWidth',
-            'start → center → center → end',
-            names.flexStart,
-            [null, 'center', null, 'end'],
-            'violet',
-            'align hooks per breakpoint',
-          ),
-          flexDeck('fullWidth', 'end · every breakpoint', names.flexEnd, [], 'amber', 'align class'),
-        ],
+        'seven equal cards · 2 · 3 · 3 · 4 per line · the short trailing row aligns · all six widths',
+        [...contentCases, ...bleedCases].map((args) => flexDeck(...args)),
       ),
     )
   }
