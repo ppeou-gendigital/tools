@@ -5,8 +5,16 @@ import { getCore } from './core.js'
 // that reports a width carries an empty .demo-w slot; the studio fills it.
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
+// The row gap shown on the demo decks that opt in with [data-row-gutter]. The
+// deck reads --layout-row-gutter on itself, so a scoped rule at the same
+// design widths is enough to give one deck its own per-breakpoint rhythm
+// without touching the config. Extra breakpoints fall back to the column gap.
+const ROW_GUTTER_RAMP = [8, 16, 24, 32]
+const rowGutters = (cfg) => cfg.breakpoints.map((bp, i) => ROW_GUTTER_RAMP[i] ?? bp.gutter)
+
 export function demoCss(cfg) {
   const v = cfg.varPrefix
+  const rg = rowGutters(cfg)
   return [
     'html,body{margin:0;padding:0}',
     "body{font:12px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111827;background:#fff}",
@@ -65,6 +73,13 @@ export function demoCss(cfg) {
     // hides the cells past its column count instead of wrapping them.
     ...cfg.breakpoints.map((bp, index) => {
       const rule = `.demo-tracks > .demo-cell{display:none}.demo-tracks > :nth-child(-n+${bp.columns}){display:flex}`
+      return index === 0 ? rule : `@media (min-width: ${bp.designWidth}px){\n${rule}\n}`
+    }),
+    // Row-gutter demo: the opted-in decks carry 8 / 16 / 24 / 32 by overriding
+    // the resolved property at each design width, which is how one deck gets a
+    // vertical rhythm different from the config's rowGutter.
+    ...cfg.breakpoints.map((bp, index) => {
+      const rule = `.demo-flex[data-row-gutter]{--${v}-row-gutter:${rg[index]}px}`
       return index === 0 ? rule : `@media (min-width: ${bp.designWidth}px){\n${rule}\n}`
     }),
     '.demo-filler{height:120px}',
@@ -444,13 +459,15 @@ export function demoBody(cfg) {
       `<div class="${names.flexItem} demo-flex-item" data-flex-item>${index + 1}</div>`,
     ).join('\n')
 
-    const flexDeck = (key, note, alignClass, overrides, tone, caption) => {
+    const flexDeck = (key, note, alignClass, overrides, tone, caption, rowGutter = false) => {
       const style = [countStyle, alignStyle(overrides)].filter(Boolean).join(';')
+      const gaps = rowGutter ? ` · row gap ${rowGutters(cfg).join(' / ')}` : ''
+      const attr = rowGutter ? ' data-row-gutter' : ''
       return [
         `<div class="${names[key]} demo-sample demo-measure">`,
         `<div class="demo-title">${core.WIDTH_LABELS[key]} — ${note}<b class="demo-w"></b></div>`,
-        `<div class="demo-case">${caption} · <span class="demo-flex-meta">7 cards</span></div>`,
-        `<div class="${names.flex} ${alignClass} demo-flex" data-flex-deck data-tone="${tone}" style="${style}">`,
+        `<div class="demo-case">${caption}${gaps} · <span class="demo-flex-meta">7 cards</span></div>`,
+        `<div class="${names.flex} ${alignClass} demo-flex" data-flex-deck${attr} data-tone="${tone}" style="${style}">`,
         flexCards,
         '</div>',
         '</div>',
@@ -460,7 +477,8 @@ export function demoBody(cfg) {
     // 05 — the same seven cards under all six width classes. Each pair of
     // decks repeats the three alignment stories, so the count ramp and the
     // trailing row can be compared across the whole width matrix: the class
-    // on the first and third, the per-breakpoint hooks on the second.
+    // on the first and third, the per-breakpoint hooks on the second. That
+    // middle deck also carries its own 8 / 16 / 24 / 32 row gap.
     const contentCases = [
       ['staticWidth', 'center · every breakpoint', names.flexCenter, [], 'cyan', 'align class'],
       [
@@ -470,6 +488,7 @@ export function demoBody(cfg) {
         [null, 'center', null, 'end'],
         'violet',
         'align hooks per breakpoint',
+        true,
       ],
       ['fullWidth', 'end · every breakpoint', names.flexEnd, [], 'amber', 'align class'],
     ]
@@ -482,6 +501,7 @@ export function demoBody(cfg) {
         [null, 'center', null, 'end'],
         'violet',
         'align hooks per breakpoint',
+        true,
       ],
       ['fullBleed', 'end · every breakpoint', names.flexEnd, [], 'amber', 'align class'],
     ]

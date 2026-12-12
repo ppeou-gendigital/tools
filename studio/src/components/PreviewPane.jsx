@@ -86,7 +86,16 @@ function measureFlex(doc) {
     }
 
     const itemWidth = Math.round(rects[0].width * 10) / 10
-    const next = `${items.length} cards · ${firstLine}-up · last row ${lastRects.length} · ${align} · item ${itemWidth}px`
+    // The opted-in decks override row-gap per breakpoint, so their caption
+    // carries the measured pair; the rest keep the shorter caption.
+    let gaps = ''
+    if (deck.hasAttribute('data-row-gutter')) {
+      const style = getComputedStyle(deck)
+      const rowGap = Math.round(parseFloat(style.rowGap) * 10) / 10
+      const colGap = Math.round(parseFloat(style.columnGap) * 10) / 10
+      gaps = ` · row ${rowGap} · col ${colGap}`
+    }
+    const next = `${items.length} cards · ${firstLine}-up · last row ${lastRects.length} · ${align} · item ${itemWidth}px${gaps}`
     if (slot.textContent !== next) slot.textContent = next
   }
 }

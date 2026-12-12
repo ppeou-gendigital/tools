@@ -1589,6 +1589,18 @@ flex decks and nothing else. Supply it on the row when the design has one:
   "columns": 6, "gutter": 16, "rowGutter": 40 }
 ```
 
+Because the deck reads the property on itself, one deck can override the resolved value without
+touching the config — inline for a single gap, or in your own media queries for a per-breakpoint
+exception. The studio's flex section does exactly that on two decks, running **8 / 16 / 24 / 32**
+against the config's 12 / 16 / 24 / 32:
+
+```css
+.deck--tight { --layout-row-gutter: 8px; }
+@media (min-width: 768px)  { .deck--tight { --layout-row-gutter: 16px; } }
+@media (min-width: 1024px) { .deck--tight { --layout-row-gutter: 24px; } }
+@media (min-width: 1440px) { .deck--tight { --layout-row-gutter: 32px; } }
+```
+
 ### 15.5 Worked example — seven cards
 
 The example config on a **2 · 3 · 3 · 4** ramp: 2 cards at SM, then 3 at MD and LG, 4 at XL. Seven

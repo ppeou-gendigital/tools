@@ -143,7 +143,8 @@ git push origin HEAD:gh-pages
   that only the deck reads. The studio preview shows the same seven-card deck
   under all six width classes on a 2 · 3 · 3 · 4 ramp — centre, per-breakpoint
   mix, and end — and reports the live count, trailing-row position, and card
-  width.
+  width. Two of those decks also carry a per-breakpoint row gap
+  (8 / 16 / 24 / 32) as a worked override.
 - The studio opens preview-first: viewport controls sit in a black capsule that
   floats over the top of the stage, and the editor lives in a floating card
   behind the bottom-right button. The card is non-modal, inset from the viewport
