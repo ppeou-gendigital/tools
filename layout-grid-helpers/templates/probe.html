@@ -279,6 +279,10 @@ __LAYOUT_BODY__
   var busy = false;
   var readyResolve;
   var ready = new Promise(function (resolve) { readyResolve = resolve; });
+  // Design widths are the only samples where a sub-pixel shortfall matters:
+  // the sample is meant to sit exactly on the boundary. Edge samples (one
+  // below) must stay below, so they are never lifted.
+  var boundaries = CONFIG.breakpoints.map(function (bp) { return bp.designWidth; });
 
   function fmt(value) {
     return String(Math.round(value * 10) / 10);
@@ -353,16 +357,31 @@ __LAYOUT_BODY__
           }
         }, 3000);
         pending = { id: id, resolve: resolve, reject: reject, timer: timer };
-        requestAnimationFrame(function () {
+        var send = function () {
+          try {
+            frame.contentWindow.postMessage({ type: "layout-probe-measure", id: id }, "*");
+          } catch (error) {
+            pending = null;
+            clearTimeout(timer);
+            reject(error);
+          }
+        };
+        var settle = function (fn) {
           requestAnimationFrame(function () {
-            try {
-              frame.contentWindow.postMessage({ type: "layout-probe-measure", id: id }, "*");
-            } catch (error) {
-              pending = null;
-              clearTimeout(timer);
-              reject(error);
-            }
+            requestAnimationFrame(fn);
           });
+        };
+        settle(function () {
+          // A fractional display scale can settle the frame a sliver below the
+          // requested width. On a design-width boundary that drops the test into
+          // the previous breakpoint; step one pixel up so the boundary sample
+          // really sits on the boundary. Edge samples are left alone.
+          if (boundaries.indexOf(width) !== -1 && frame.getBoundingClientRect().width < width) {
+            frame.style.width = width + 1 + "px";
+            settle(send);
+          } else {
+            send();
+          }
         });
       });
     });
