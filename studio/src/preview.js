@@ -56,10 +56,6 @@ export function demoCss(cfg) {
     '.demo-cell .demo-w{color:inherit;opacity:.72}',
     '.demo-sg{background:rgba(29,78,216,.055);outline:1px dashed rgba(29,78,216,.35)}',
     '.demo-sg > .demo-cell{background:#fff;color:#1e3a8a}',
-    // Flex decks: each deck draws a hairline where a column starts. Cards hide
-    // the line under them, so it only shows in the gutters and in the free space
-    // of a short row, which is where the alignment is read.
-    `.demo-flex{--demo-flex-step:calc((100% - (var(--${v}-flex-count) - 1) * var(--${v}-gutter)) / var(--${v}-flex-count) + var(--${v}-gutter));background-image:repeating-linear-gradient(to right,rgba(14,116,144,.34) 0 1px,transparent 1px var(--demo-flex-step))}`,
     '.demo-flex-item{display:flex;align-items:center;justify-content:flex-start;min-height:34px;padding:0 8px;background:#fff;outline:1px solid #94a3b8;font-size:11px;font-weight:600;color:#0f172a}',
     '.demo-flex[data-tone="cyan"] > .demo-flex-item{background:#f4fbfe;outline-color:#7cc4d8;color:#155e75}',
     '.demo-flex[data-tone="violet"] > .demo-flex-item{background:#f7f2fd;outline-color:#b9a2e4;color:#4c1d95}',
