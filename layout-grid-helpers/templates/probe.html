@@ -87,6 +87,10 @@ __LAYOUT_BODY__
     return selected;
   }
 
+  function round1(value) {
+    return Math.round(value * 10) / 10;
+  }
+
   function expected(bp, viewport, scrollbar) {
     var visible = Math.max(0, viewport - scrollbar);
     var C = bp.contentWidth;
@@ -156,6 +160,74 @@ __LAYOUT_BODY__
       ];
     }
 
+    var flexRows = [];
+    if (cfg.flex) {
+      var flexIds = ["center", "mixed", "end"];
+      if (cfg.flex.sparse) flexIds.push("sparse");
+
+      for (var fi = 0; fi < flexIds.length; fi += 1) {
+        var flexId = flexIds[fi];
+        var deck = document.querySelector('[data-flex-deck="' + flexId + '"]');
+        if (!deck) continue;
+
+        var deckRect = deck.getBoundingClientRect();
+        var flexItems = deck.querySelectorAll("[data-flex-item]");
+        var expectedCount = (flexId === "sparse" ? cfg.flex.sparseByBp : cfg.flex.countByBp)[bp.name];
+        var expectedAlign = cfg.flex.alignByBp[flexId][bp.name];
+        var expectedItem = (deckRect.width - (expectedCount - 1) * bp.gutter) / expectedCount;
+
+        var lines = [];
+        var lastTop = null;
+        for (var ii = 0; ii < flexItems.length; ii += 1) {
+          var itemRect = flexItems[ii].getBoundingClientRect();
+          if (lastTop == null || Math.abs(itemRect.top - lastTop) > 1) {
+            lines.push([]);
+            lastTop = itemRect.top;
+          }
+          lines[lines.length - 1].push(itemRect);
+        }
+
+        var firstLine = lines[0] || [];
+        var lastLine = lines[lines.length - 1] || [];
+        var widthOk = true;
+        for (var wi = 0; wi < flexItems.length; wi += 1) {
+          if (Math.abs(flexItems[wi].getBoundingClientRect().width - expectedItem) > 0.5) widthOk = false;
+        }
+
+        var deckStyle = window.getComputedStyle(deck);
+        var columnGap = parseFloat(deckStyle.columnGap) || 0;
+        var rowGap = parseFloat(deckStyle.rowGap) || 0;
+        var left = 0;
+        var right = 0;
+        var alignOk = true;
+        var alignExpected = "full";
+        var alignActual = "full";
+
+        if (lastLine.length && lastLine.length < expectedCount) {
+          left = lastLine[0].left - deckRect.left;
+          right = deckRect.right - lastLine[lastLine.length - 1].right;
+          alignExpected = expectedAlign;
+          if (expectedAlign === "start") {
+            alignOk = Math.abs(left) <= 0.5;
+            alignActual = "left " + round1(left);
+          } else if (expectedAlign === "end") {
+            alignOk = Math.abs(right) <= 0.5;
+            alignActual = "right " + round1(right);
+          } else {
+            alignOk = Math.abs(left - right) <= 0.5;
+            alignActual = "L " + round1(left) + " / R " + round1(right);
+          }
+        }
+
+        flexRows.push(
+          { label: flexId + " · cards per line", expected: expectedCount, actual: firstLine.length, ok: firstLine.length === expectedCount },
+          { label: flexId + " · item width", expected: round1(expectedItem), actual: round1(flexItems.length ? flexItems[0].getBoundingClientRect().width : 0), ok: widthOk },
+          { label: flexId + " · row / column gap", expected: round1(bp.rowGutter) + " / " + round1(bp.gutter), actual: round1(rowGap) + " / " + round1(columnGap), ok: Math.abs(rowGap - bp.rowGutter) <= 0.5 && Math.abs(columnGap - bp.gutter) <= 0.5 },
+          { label: flexId + " · last row " + alignExpected, expected: alignExpected, actual: alignActual, ok: alignOk }
+        );
+      }
+    }
+
     var overflow = document.documentElement.scrollWidth === document.documentElement.clientWidth;
 
     return {
@@ -167,12 +239,14 @@ __LAYOUT_BODY__
       breakpointLabel: bp.label,
       rows: rows,
       grid: gridRows,
+      flex: flexRows,
       overflow: overflow,
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
       ok:
         rows.every(function (row) { return row.ok; }) &&
         gridRows.every(function (row) { return row.ok; }) &&
+        flexRows.every(function (row) { return row.ok; }) &&
         overflow
     };
   }
@@ -234,6 +308,9 @@ __LAYOUT_BODY__
       ".probe-box{height:18px;outline:1px solid rgba(0,0,0,.35);font-size:10px;line-height:18px;overflow:hidden;white-space:nowrap}",
       ".probe-grid-wrap{width:min(var(--" + v + "-content-width),100%);margin-inline:auto}",
       '.probe-grid [data-probe^="grid-"]{min-height:18px;outline:1px solid rgba(0,0,0,.35);font-size:10px;padding:2px 4px}',
+      ".probe-flex-wrap{width:min(var(--" + v + "-content-width),100%);margin:10px auto 0}",
+      ".probe-flex{background:rgba(0,0,0,.045)}",
+      ".probe-flex [data-flex-item]{min-height:20px;outline:1px solid rgba(0,0,0,.35);background:#fff;font-size:10px;line-height:16px;padding:2px 4px;overflow:hidden;white-space:nowrap}",
       ".probe-spacer{height:1200px}"
     ].join("");
 
@@ -318,6 +395,17 @@ __LAYOUT_BODY__
       })
       .join("");
 
+    var flexRows = report.flex
+      .map(function (row) {
+        return (
+          "<tr><td>" + row.label + "</td>" +
+          '<td class="num">' + String(row.expected) + "</td>" +
+          '<td class="num">' + String(row.actual) + "</td>" +
+          '<td class="' + (row.ok ? "pass" : "fail") + '">' + (row.ok ? "pass" : "fail") + "</td></tr>"
+        );
+      })
+      .join("");
+
     var card = document.createElement("div");
     card.className = "card " + (report.ok ? "ok" : "bad");
     card.innerHTML =
@@ -329,6 +417,11 @@ __LAYOUT_BODY__
       (report.grid.length
         ? "<h4>Grid</h4><table><thead><tr><th>Check</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead><tbody>" +
           gridRows +
+          "</tbody></table>"
+        : "") +
+      (report.flex.length
+        ? "<h4>Flex</h4><table><thead><tr><th>Check</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead><tbody>" +
+          flexRows +
           "</tbody></table>"
         : "") +
       '<p class="' + (report.overflow ? "pass" : "fail") + '">Overflow: ' +

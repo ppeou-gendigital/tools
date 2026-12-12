@@ -116,6 +116,61 @@ function readJson(path) {
 // Tables
 // ---------------------------------------------------------------------------
 
+const FLEX_SAMPLE_CARDS = 7;
+
+/**
+ * The flex sample used by the tables and the probe. Counts follow the
+ * breakpoint order (1, 2, 3, 4, …) and are capped at the column count, so the
+ * sample never asks for more cards per line than the design has tracks. The
+ * sparse deck sets hooks only at the base and the third breakpoint, which is
+ * what proves the inheritance chain in the probe.
+ */
+function flexSample(cfg) {
+  const counts = cfg.breakpoints.map((bp, index) => Math.min(index + 1, bp.columns));
+  const sparseHooks = cfg.breakpoints.map(() => null);
+  if (cfg.breakpoints.length >= 3) {
+    sparseHooks[0] = 1;
+    sparseHooks[2] = Math.min(3, cfg.breakpoints[2].columns);
+  }
+  const resolve = (hooks, fallback) => {
+    let value = fallback;
+    return cfg.breakpoints.map((bp, index) => {
+      if (hooks[index] != null) value = hooks[index];
+      return value;
+    });
+  };
+  const sparseCounts = resolve(sparseHooks, 1);
+  const align = (overrides) => {
+    let value = "start";
+    return cfg.breakpoints.map((bp, index) => {
+      if (overrides[index] != null) value = overrides[index];
+      return value;
+    });
+  };
+  const mixed = cfg.breakpoints.map((bp, index) => {
+    if (index === 1) return "center";
+    if (index === 3) return "end";
+    return null;
+  });
+
+  return {
+    cards: FLEX_SAMPLE_CARDS,
+    counts,
+    countByBp: Object.fromEntries(cfg.breakpoints.map((bp, index) => [bp.name, counts[index]])),
+    sparseHooks,
+    sparseCounts,
+    sparseByBp: Object.fromEntries(
+      cfg.breakpoints.map((bp, index) => [bp.name, sparseCounts[index]]),
+    ),
+    alignByBp: {
+      center: align(cfg.breakpoints.map(() => "center")),
+      mixed: align(mixed),
+      end: align(cfg.breakpoints.map(() => "end")),
+      sparse: align(cfg.breakpoints.map(() => null)),
+    },
+  };
+}
+
 function generateTables(cfg) {
   const { contentWidthMax, sideMarginMax, designWidthMax } = caps(cfg);
   const lines = [];
@@ -131,12 +186,12 @@ function generateTables(cfg) {
 
   lines.push("## Breakpoints");
   lines.push("");
-  lines.push("| Breakpoint | `@media` | C | M | N | G | F = C + 2M | Track |");
-  lines.push("|---|---|---|---|---|---|---|---|");
+  lines.push("| Breakpoint | `@media` | C | M | N | G | RG | F = C + 2M | Track |");
+  lines.push("|---|---|---|---|---|---|---|---|---|");
   for (const bp of cfg.breakpoints) {
     lines.push(
       `| ${bp.label} (\`${bp.name}\`) | ${bp.isBase ? "base — no query" : `\`min-width: ${px(bp.designWidth)}\``} | ` +
-        `${fmt(bp.contentWidth)} | ${fmt(bp.sideMargin)} | ${bp.columns} | ${fmt(bp.gutter)} | ` +
+        `${fmt(bp.contentWidth)} | ${fmt(bp.sideMargin)} | ${bp.columns} | ${fmt(bp.gutter)} | ${fmt(bp.rowGutter)} | ` +
         `**${fmt(bp.designWidth)}** | ${round1(bp.trackWidth)} |`,
     );
   }
@@ -178,12 +233,74 @@ function generateTables(cfg) {
   lines.push("Sample the threshold and the width immediately below it. On the threshold every class agrees, so it proves nothing on its own.");
   lines.push("");
 
+  const flex = flexSample(cfg);
+  lines.push("## Flex (7-card sample)");
+  lines.push("");
+  lines.push("`item = (C − (n − 1) × G) / n`, `row gap = RG`. Counts follow breakpoint order, capped at `N`; `free` is the unused space on a partial trailing row (`—` when that row is full, so alignment has no visible effect).");
+  lines.push("");
+  lines.push("| Breakpoint | n | RG | Item | 7 cards | Last row | Free |");
+  lines.push("|---|---|---|---|---|---|---|");
+  cfg.breakpoints.forEach((bp, index) => {
+    const count = flex.counts[index];
+    const item = (bp.contentWidth - (count - 1) * bp.gutter) / count;
+    const rows = Math.ceil(flex.cards / count);
+    const last = flex.cards - (rows - 1) * count;
+    const free = bp.contentWidth - (last * item + (last - 1) * bp.gutter);
+    const pattern = count === 1
+      ? `${rows} rows`
+      : Array.from({ length: rows }, (_, row) => (row === rows - 1 ? last : count)).join(" + ");
+    lines.push(
+      `| ${bp.label} (\`${bp.name}\`) | ${count} | ${fmt(bp.rowGutter)} | ${round1(item)} | ${pattern} | ${last} | ${last === count ? "—" : round1(free)} |`,
+    );
+  });
+  lines.push("");
+
   return lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------
 // Probe
 // ---------------------------------------------------------------------------
+
+function flexProbe(cfg) {
+  const n = cfg.names;
+  const v = cfg.varPrefix;
+  const sample = flexSample(cfg);
+  const cards = Array.from({ length: sample.cards }, (_, index) =>
+    `    <div class="${n.flexItem}" data-flex-item>${index + 1}</div>`,
+  ).join("\n");
+
+  const countHooks = (values) =>
+    cfg.breakpoints
+      .map((bp, index) =>
+        values[index] == null ? null : `--${v}-flex-count-${bp.name}:${values[index]};`,
+      )
+      .filter(Boolean)
+      .join("");
+
+  const mixed = [];
+  if (cfg.breakpoints[1]) mixed.push(`--${v}-flex-align-${cfg.breakpoints[1].name}:center;`);
+  if (cfg.breakpoints[3]) mixed.push(`--${v}-flex-align-${cfg.breakpoints[3].name}:end;`);
+
+  const deck = (id, alignClass, hooks) =>
+    [
+      '<div class="probe-flex-wrap">',
+      `  <div class="${n.flex} ${alignClass} probe-flex" data-flex-deck="${id}" style="${hooks}">`,
+      cards,
+      "  </div>",
+      "</div>",
+    ].join("\n");
+
+  const parts = [
+    deck("center", n.flexCenter, countHooks(sample.counts)),
+    deck("mixed", n.flexStart, `${countHooks(sample.counts)}${mixed.join("")}`),
+    deck("end", n.flexEnd, countHooks(sample.counts)),
+  ];
+  if (cfg.breakpoints.length >= 3) {
+    parts.push(deck("sparse", n.flexStart, countHooks(sample.sparseHooks)));
+  }
+  return parts.join("\n");
+}
 
 function probeBody(cfg) {
   const n = cfg.names;
@@ -210,6 +327,8 @@ function probeBody(cfg) {
     );
   }
 
+  if (cfg.options.includeFlex) parts.push(flexProbe(cfg));
+
   parts.push('<div class="probe-spacer"></div>');
   return `${parts.join("\n")}\n`;
 }
@@ -222,12 +341,27 @@ function generateProbe(cfg, css) {
     die(`cannot read templates/probe.html: ${error.message}`);
   }
 
+  const flex = cfg.options.includeFlex ? flexSample(cfg) : null;
   const config = {
     source: cfg.source,
     prefix: cfg.prefix,
     varPrefix: cfg.varPrefix,
     scrollbar: cfg.scrollbar,
     hasGrid: cfg.options.includeGrid,
+    flex: flex
+      ? {
+          cards: flex.cards,
+          sparse: cfg.breakpoints.length >= 3,
+          countByBp: flex.countByBp,
+          sparseByBp: flex.sparseByBp,
+          alignByBp: Object.fromEntries(
+            Object.entries(flex.alignByBp).map(([id, values]) => [
+              id,
+              Object.fromEntries(cfg.breakpoints.map((bp, i) => [bp.name, values[i]])),
+            ]),
+          ),
+        }
+      : null,
     samples: sampleViewports(cfg),
     breakpoints: cfg.breakpoints.map((bp) => ({
       name: bp.name,
@@ -236,6 +370,7 @@ function generateProbe(cfg, css) {
       sideMargin: bp.sideMargin,
       columns: bp.columns,
       gutter: bp.gutter,
+      rowGutter: bp.rowGutter,
       designWidth: bp.designWidth,
     })),
   };
@@ -410,6 +545,7 @@ function derived(cfg) {
       sideMargin: bp.sideMargin,
       columns: bp.columns,
       gutter: bp.gutter,
+      rowGutter: bp.rowGutter,
       designWidth: bp.designWidth,
       query: bp.query,
       trackWidth: Math.round(bp.trackWidth * 1000) / 1000,

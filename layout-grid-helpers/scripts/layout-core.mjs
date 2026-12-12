@@ -38,6 +38,11 @@ export const DEFAULT_NAMES = {
   grid: "{prefix}-grid",
   cell: "{prefix}-grid__cell",
   subgrid: "{prefix}-grid__subgrid",
+  flex: "{prefix}-flex",
+  flexItem: "{prefix}-flex__item",
+  flexStart: "{prefix}-flex--start",
+  flexCenter: "{prefix}-flex--center",
+  flexEnd: "{prefix}-flex--end",
 };
 
 // The reference samples. The generator adds F-1 and F for every breakpoint.
@@ -105,8 +110,17 @@ export function deriveRow(row) {
   const given = toNumber(row.designWidth);
   const designWidth = Number.isFinite(given) ? given : contentWidth + 2 * sideMargin;
   const trackWidth = columns > 0 ? (contentWidth - (columns - 1) * gutter) / columns : NaN;
+  const rowGutterInput = toNumber(row.rowGutter);
 
-  return { contentWidth, sideMargin, columns, gutter, designWidth, trackWidth };
+  return {
+    contentWidth,
+    sideMargin,
+    columns,
+    gutter,
+    rowGutter: Number.isFinite(rowGutterInput) ? rowGutterInput : gutter,
+    designWidth,
+    trackWidth,
+  };
 }
 
 /**
@@ -168,6 +182,7 @@ export function normalizeConfig(raw) {
 
   const options = {
     includeGrid: true,
+    includeFlex: true,
     includeScrollbarGutter: true,
     ...(isRecord(raw.options) ? raw.options : {}),
   };
@@ -183,9 +198,19 @@ export function normalizeConfig(raw) {
     }
   }
 
-  const classNames = [...WIDTH_KEYS.map((key) => names[key]), names.grid, names.cell, names.subgrid];
+  const classNames = [
+    ...WIDTH_KEYS.map((key) => names[key]),
+    names.grid,
+    names.cell,
+    names.subgrid,
+    names.flex,
+    names.flexItem,
+    names.flexStart,
+    names.flexCenter,
+    names.flexEnd,
+  ];
   if (new Set(classNames).size !== classNames.length) {
-    fail("class names must be unique across the six width classes and the grid");
+    fail("class names must be unique across the width classes, the grid, and flex");
   }
 
   const number = (value, label) => {
@@ -221,6 +246,7 @@ export function normalizeConfig(raw) {
     const sideMargin = number(row.sideMargin, `${at}.sideMargin`);
     const columns = number(row.columns, `${at}.columns`);
     const gutter = number(row.gutter, `${at}.gutter`);
+    const rowGutterInput = row.rowGutter == null ? null : number(row.rowGutter, `${at}.rowGutter`);
 
     if (contentWidth != null && !(contentWidth > 0)) fail(`${at}.contentWidth must be greater than 0`);
     if (sideMargin != null && !(sideMargin >= 0)) fail(`${at}.sideMargin must be 0 or greater`);
@@ -228,9 +254,13 @@ export function normalizeConfig(raw) {
       fail(`${at}.columns must be a positive integer`);
     }
     if (gutter != null && !(gutter >= 0)) fail(`${at}.gutter must be 0 or greater`);
+    if (rowGutterInput != null && !(rowGutterInput >= 0)) fail(`${at}.rowGutter must be 0 or greater`);
 
     if ([name, contentWidth, sideMargin, columns, gutter].some((value) => value == null)) return;
     if (contentWidth <= 0 || sideMargin < 0 || !Number.isInteger(columns) || columns < 1 || gutter < 0) return;
+
+    const rowGutter = rowGutterInput == null ? gutter : rowGutterInput;
+    if (rowGutter < 0) return;
 
     const designWidth = row.designWidth == null
       ? contentWidth + 2 * sideMargin
@@ -263,6 +293,7 @@ export function normalizeConfig(raw) {
       sideMargin,
       columns,
       gutter,
+      rowGutter,
       designWidth,
       trackWidth,
       inputIndex: index,
@@ -401,6 +432,7 @@ function configBlock(cfg) {
         `  --${cfg.configPrefix}-${bp.name}-config-side-margin: ${px(bp.sideMargin)};`,
         `  --${cfg.configPrefix}-${bp.name}-config-columns: ${bp.columns};`,
         `  --${cfg.configPrefix}-${bp.name}-config-gutter: ${px(bp.gutter)};`,
+        `  --${cfg.configPrefix}-${bp.name}-config-row-gutter: ${px(bp.rowGutter)};`,
       ].join("\n"),
     )
     .join("\n\n");
@@ -416,6 +448,7 @@ function assignment(bp, cfg, indent) {
     `${pad}--${v}-side-margin: var(--${c}-${bp.name}-config-side-margin);`,
     `${pad}--${v}-columns: var(--${c}-${bp.name}-config-columns);`,
     `${pad}--${v}-gutter: var(--${c}-${bp.name}-config-gutter);`,
+    `${pad}--${v}-row-gutter: var(--${c}-${bp.name}-config-row-gutter);`,
   ].join("\n");
 }
 
@@ -560,6 +593,89 @@ function subgridBlock(cfg) {
   ].join("\n");
 }
 
+/**
+ * The flex deck resolves its own component hooks per breakpoint: a count and a
+ * trailing-row alignment. The chains are cumulative, so an unset breakpoint
+ * inherits the nearest smaller one — the same rule the grid's item rule uses
+ * for spans, just applied to the deck instead of an item.
+ */
+function flexBlock(cfg) {
+  const v = cfg.varPrefix;
+  const base = cfg.breakpoints[0];
+  const counts = [];
+  const aligns = [];
+  let count = "1";
+  let align = "start";
+
+  for (const bp of cfg.breakpoints) {
+    count = `var(--${v}-flex-count-${bp.name}, ${count})`;
+    align = `var(--${v}-flex-align-${bp.name}, ${align})`;
+    counts.push({ bp, value: count });
+    aligns.push({ bp, value: align });
+  }
+
+  const resets = [
+    ...cfg.breakpoints.map((bp) => `  --${v}-flex-count-${bp.name}: initial;`),
+    ...cfg.breakpoints.map((bp) => `  --${v}-flex-align-${bp.name}: initial;`),
+  ].join("\n");
+
+  const medias = cfg.breakpoints
+    .slice(1)
+    .map((bp, index) =>
+      [
+        `@media (min-width: ${px(bp.designWidth)}) {`,
+        `  .${cfg.names.flex} {`,
+        `    --${v}-flex-count: ${counts[index + 1].value};`,
+        `    --${v}-flex-justify: ${aligns[index + 1].value};`,
+        "  }",
+        "}",
+      ].join("\n"),
+    )
+    .join("\n\n");
+
+  const alignmentClasses = [
+    [cfg.names.flexStart, "start"],
+    [cfg.names.flexCenter, "center"],
+    [cfg.names.flexEnd, "end"],
+  ].map(([name, value]) => `.${name} { --${v}-flex-align-${base.name}: ${value}; }`);
+
+  const parts = [
+    "/* flex — equal-width items, a per-breakpoint count, and a trailing-row alignment */",
+    `.${cfg.names.flex} {`,
+    "  /* reset, not default — a nested deck does not inherit its parent's count or alignment */",
+    resets,
+    "",
+    `  --${v}-flex-count: ${counts[0].value};`,
+    `  --${v}-flex-justify: ${aligns[0].value};`,
+    "",
+    "  display: flex;",
+    "  flex-wrap: wrap;",
+    `  row-gap: var(--${v}-row-gutter);`,
+    `  column-gap: var(--${v}-gutter);`,
+    `  justify-content: var(--${v}-flex-justify);`,
+    "}",
+  ];
+
+  if (medias) parts.push("", medias);
+
+  parts.push(
+    "",
+    "/* item — one basis for every card. The 0.02px reserve absorbs subpixel rounding, so",
+    "   the nth card cannot wrap on a full line; it is far below the 0.5px tolerance. */",
+    `.${cfg.names.flex} > .${cfg.names.flexItem} {`,
+    "  box-sizing: border-box;",
+    "  min-inline-size: 0;",
+    `  flex: 0 1 calc((100% - (var(--${v}-flex-count) - 1) * var(--${v}-gutter)) / var(--${v}-flex-count) - 0.02px);`,
+    "}",
+    "",
+    "/* alignment — the class sets the base hook; later breakpoints inherit it, and a",
+    "   per-breakpoint hook overrides it from that breakpoint on. */",
+    ...alignmentClasses,
+  );
+
+  return parts.join("\n");
+}
+
 export function generateCss(cfg) {
   const parts = [header(cfg)];
   if (cfg.options.includeScrollbarGutter) parts.push(scrollbarBlock());
@@ -568,6 +684,11 @@ export function generateCss(cfg) {
     parts.push(gridBlock(cfg), itemBlock(cfg), subgridBlock(cfg));
   } else {
     parts.push("/* grid omitted: options.includeGrid is false */");
+  }
+  if (cfg.options.includeFlex) {
+    parts.push(flexBlock(cfg));
+  } else {
+    parts.push("/* flex omitted: options.includeFlex is false */");
   }
   return `${parts.join("\n\n")}\n`;
 }
