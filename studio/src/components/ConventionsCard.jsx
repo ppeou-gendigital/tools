@@ -55,6 +55,11 @@ export function ConventionsCard({ state, issues, onChange, onOption }) {
           onChange={(event) => onOption('includeGrid', event.currentTarget.checked)}
         />
         <Switch
+          label="Flex"
+          checked={state.options.includeFlex !== false}
+          onChange={(event) => onOption('includeFlex', event.currentTarget.checked)}
+        />
+        <Switch
           label="scrollbar-gutter"
           checked={state.options.includeScrollbarGutter !== false}
           onChange={(event) => onOption('includeScrollbarGutter', event.currentTarget.checked)}

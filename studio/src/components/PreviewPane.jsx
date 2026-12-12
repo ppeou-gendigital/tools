@@ -56,10 +56,46 @@ function measureSpans(doc) {
   }
 }
 
+function measureFlex(doc) {
+  for (const deck of doc.querySelectorAll('[data-flex-deck]')) {
+    const items = [...deck.querySelectorAll('[data-flex-item]')]
+    const slot = deck.closest('.demo-sample')?.querySelector('.demo-flex-meta')
+    if (!items.length || !slot) continue
+
+    const rects = items.map((el) => el.getBoundingClientRect())
+    const firstTop = Math.round(rects[0].top)
+    const lastTop = Math.round(rects[rects.length - 1].top)
+    const perLine = (top) => rects.filter((r) => Math.round(r.top) === top).length
+    const firstLine = perLine(firstTop)
+    const lastRects = rects.filter((r) => Math.round(r.top) === lastTop)
+    const deckRect = deck.getBoundingClientRect()
+
+    // Alignment only shows on a partial line: a full line has no free space.
+    let align = 'full row'
+    if (lastRects.length < firstLine) {
+      const left = lastRects[0].left - deckRect.left
+      const right = deckRect.right - lastRects[lastRects.length - 1].right
+      align =
+        Math.abs(left) <= 0.5
+          ? 'left'
+          : Math.abs(right) <= 0.5
+            ? 'right'
+            : Math.abs(left - right) <= 0.5
+              ? 'centered'
+              : 'mixed'
+    }
+
+    const itemWidth = Math.round(rects[0].width * 10) / 10
+    const next = `${items.length} cards · ${firstLine}-up · last row ${lastRects.length} · ${align} · item ${itemWidth}px`
+    if (slot.textContent !== next) slot.textContent = next
+  }
+}
+
 function measureWidths(iframe) {
   const doc = iframe?.contentDocument
   if (!doc) return
   measureSpans(doc)
+  measureFlex(doc)
   for (const el of doc.querySelectorAll(MEASURED)) {
     const width = el.getBoundingClientRect().width
     const slot = el.querySelector('.demo-w')

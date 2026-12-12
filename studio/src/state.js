@@ -11,6 +11,7 @@ export function prepare(raw) {
   next.source = isRecord(next.source) ? next.source : {}
   next.options = {
     includeGrid: true,
+    includeFlex: true,
     includeScrollbarGutter: true,
     ...(isRecord(next.options) ? next.options : {}),
   }

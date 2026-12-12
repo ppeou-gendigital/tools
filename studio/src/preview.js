@@ -17,6 +17,7 @@ export function demoCss(cfg) {
     '.demo-block[data-num="02"]{--sec:#2563eb;background:#f2f7fd}',
     '.demo-block[data-num="03"]{--sec:#7c3aed;background:#f6f2fd}',
     '.demo-block[data-num="04"]{--sec:#b45309;background:#fdf5ea}',
+    '.demo-block[data-num="05"]{--sec:#0e7490;background:#f1fafc}',
     '.demo-block + .demo-block{border-top:2px solid var(--sec)}',
     `.demo-section{width:min(var(--${v}-content-width),100%);margin:0 auto}`,
     '.demo-sec-head{display:flex;align-items:center;gap:9px}',
@@ -55,6 +56,15 @@ export function demoCss(cfg) {
     '.demo-cell .demo-w{color:inherit;opacity:.72}',
     '.demo-sg{background:rgba(29,78,216,.055);outline:1px dashed rgba(29,78,216,.35)}',
     '.demo-sg > .demo-cell{background:#fff;color:#1e3a8a}',
+    // Flex decks: each deck draws a hairline where a column starts. Cards hide
+    // the line under them, so it only shows in the gutters and in the free space
+    // of a short row, which is where the alignment is read.
+    `.demo-flex{--demo-flex-step:calc((100% - (var(--${v}-flex-count) - 1) * var(--${v}-gutter)) / var(--${v}-flex-count) + var(--${v}-gutter));background-image:repeating-linear-gradient(to right,rgba(14,116,144,.34) 0 1px,transparent 1px var(--demo-flex-step))}`,
+    '.demo-flex-item{display:flex;align-items:center;justify-content:flex-start;min-height:34px;padding:0 8px;background:#fff;outline:1px solid #94a3b8;font-size:11px;font-weight:600;color:#0f172a}',
+    '.demo-flex[data-tone="cyan"] > .demo-flex-item{background:#f4fbfe;outline-color:#7cc4d8;color:#155e75}',
+    '.demo-flex[data-tone="violet"] > .demo-flex-item{background:#f7f2fd;outline-color:#b9a2e4;color:#4c1d95}',
+    '.demo-flex[data-tone="amber"] > .demo-flex-item{background:#fdf7ec;outline-color:#e0bd8b;color:#7c2d12}',
+    '.demo-flex-meta{font-weight:600;color:#0e7490}',
     // The density demo shows exactly one cell per live track: each breakpoint
     // hides the cells past its column count instead of wrapping them.
     ...cfg.breakpoints.map((bp, index) => {
@@ -406,6 +416,75 @@ export function demoBody(cfg) {
           helperRow('staticBleed', 'half-row subgrid · two span-1 children', halfRow),
           helperRow('fluidBleed', 'full-row subgrid · children keep their spans', wholeRow),
           helperRow('fullBleed', 'children clear the span · fallback one track', fallbackRow),
+        ],
+      ),
+    )
+  }
+
+  if (cfg.options.includeFlex) {
+    // Seven cards: 1-up at the base, then one more per breakpoint. Cards per
+    // line never exceed the breakpoint's track count, which is the count a deck
+    // can align against. The three decks differ only in alignment.
+    const maxCards = 7
+    const countStyle = cfg.breakpoints
+      .map((bp, index) => {
+        const count = clamp(index + 1, 1, bp.columns)
+        return `--${cfg.varPrefix}-flex-count-${bp.name}:${count}`
+      })
+      .join(';')
+    // Sparse on purpose: only the breakpoints that change are declared, so the
+    // deck demonstrates the cumulative chain instead of four explicit hooks.
+    const alignStyle = (overrides) =>
+      cfg.breakpoints
+        .map((bp, index) =>
+          overrides[index] ? `--${cfg.varPrefix}-flex-align-${bp.name}:${overrides[index]}` : null,
+        )
+        .filter(Boolean)
+        .join(';')
+
+    const flexCards = Array.from({ length: maxCards }, (_, index) =>
+      `<div class="${names.flexItem} demo-flex-item" data-flex-item>${index + 1}</div>`,
+    ).join('\n')
+
+    const flexDeck = (key, note, alignClass, overrides, tone, caption) => {
+      const style = [countStyle, alignStyle(overrides)].filter(Boolean).join(';')
+      return [
+        `<div class="${names[key]} demo-sample demo-measure">`,
+        `<div class="demo-title">${core.WIDTH_LABELS[key]} — ${note}<b class="demo-w"></b></div>`,
+        `<div class="demo-case">${caption} · <span class="demo-flex-meta">7 cards</span></div>`,
+        `<div class="${names.flex} ${alignClass} demo-flex" data-flex-deck data-tone="${tone}" style="${style}">`,
+        flexCards,
+        '</div>',
+        '</div>',
+      ].join('\n')
+    }
+
+    // 05 — the flex deck: the same seven cards under three widths. The first
+    // and last use an alignment class only; the middle mixes two breakpoint
+    // hooks so the per-breakpoint override is visible as the frame narrows.
+    parts.push(
+      block(
+        '05',
+        'flex decks',
+        'seven equal cards · 1 · 2 · 3 · 4 per line · the short trailing row aligns',
+        [
+          flexDeck(
+            'staticWidth',
+            'center · every breakpoint',
+            names.flexCenter,
+            [],
+            'cyan',
+            'align class',
+          ),
+          flexDeck(
+            'fluidWidth',
+            'start → center → center → end',
+            names.flexStart,
+            [null, 'center', null, 'end'],
+            'violet',
+            'align hooks per breakpoint',
+          ),
+          flexDeck('fullWidth', 'end · every breakpoint', names.flexEnd, [], 'amber', 'align class'),
         ],
       ),
     )

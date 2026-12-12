@@ -55,6 +55,12 @@ export function BreakpointRow({
   const name = row.name || `breakpoint ${index + 1}`
   const columns = row.columns == null || row.columns === '' ? '—' : row.columns
   const gutter = row.gutter == null || row.gutter === '' ? '—' : `${row.gutter}px`
+  // The row gutter defaults to the column gutter, so only call it out when the
+  // editor set it to something else; otherwise it is noise in the summary.
+  const rowGutter =
+    row.rowGutter == null || row.rowGutter === '' || String(row.rowGutter) === String(row.gutter)
+      ? null
+      : `${row.rowGutter}px`
 
   // Closing the row must also dismiss a pending delete confirmation so it
   // does not reappear the next time the row is opened.
@@ -127,7 +133,7 @@ export function BreakpointRow({
               </Badge>
             ) : null}
             <span className="bp-grid-meta">
-              {columns} columns · {gutter} gutter
+              {columns} columns · {gutter} gutter{rowGutter ? ` · ${rowGutter} row` : ''}
             </span>
           </span>
         </button>
@@ -222,6 +228,17 @@ export function BreakpointRow({
               hideControls
               clampBehavior="none"
               error={shortMessage(fields.gutter)}
+            />
+            <NumberInput
+              label="RG · Row gutter"
+              suffix="px"
+              placeholder={gutter === '—' ? 'same as gutter' : gutter}
+              value={row.rowGutter ?? ''}
+              onChange={(value) => onChange('rowGutter', value === '' ? undefined : value)}
+              allowDecimal
+              hideControls
+              clampBehavior="none"
+              error={shortMessage(fields.rowGutter)}
             />
             <div className="bp-derived" data-invalid={trackOk ? undefined : ''}>
               <span>track</span>
