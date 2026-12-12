@@ -27,18 +27,18 @@ export function demoCss(cfg) {
     `.demo-title{width:min(var(--${v}-content-width),100%);margin:9px auto 0;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280}`,
     '.demo-title .demo-w{margin-left:6px}',
     // Sub-sections are separated by whitespace, not by cards: no background,
-    // radius, or box. The helper's accent is a straight rule on its label, and
-    // the grid stays flush so the measured width never changes.
+    // radius, box, or colored edge. The grid stays flush so the measured width
+    // never changes.
     '.demo-sample{margin-block:24px 0}',
-    '.demo-band > .demo-title,.demo-band-inner > .demo-title{width:100%;box-sizing:border-box;margin-top:0;padding-left:9px;border-left:2px solid var(--demo-accent,#cbd5e1);color:#334155;font-weight:600}',
-    '.demo-sample > .demo-title{width:100%;box-sizing:border-box;margin:0;padding:1px 0 7px 9px;border-left:2px solid var(--demo-accent,#94a3b8);color:#475569;font-weight:600}',
+    '.demo-band > .demo-title,.demo-band-inner > .demo-title{width:100%;box-sizing:border-box;margin-top:0;color:#334155;font-weight:600}',
+    '.demo-sample > .demo-title{width:100%;box-sizing:border-box;margin:0;padding:1px 0 7px;color:#475569;font-weight:600}',
     // The full-bleed band is background only. No inline padding: a width class
     // owns its border box, so inline padding would eat the content width.
     '.demo-band{background:#e8edf6;padding-block:8px;margin-block:10px 0}',
     '.demo-band-inner{background:#fff;padding-block:6px;outline:1px solid #d7deea}',
     // Fallback when options.includeGrid is off: plain width boxes, no grid.
-    // Square corners and a straight accent bar; rows are separated by spacing.
-    '.demo-box{height:30px;margin-block:10px;background-color:#fff;background-image:linear-gradient(to right,var(--demo-accent,#94a3b8) 0 2px,transparent 2px);outline:1px solid #dbe3ef}',
+    // Square corners, no colored edge; rows are separated by spacing.
+    '.demo-box{height:30px;margin-block:12px;background:#fff;outline:1px solid #dbe3ef}',
     '.demo-box,.demo-cell{display:flex;align-items:center;gap:4px;min-width:0}',
     '.demo-cell{min-height:30px;background:#eef7ee;outline:1px solid #9ecf9e;font-size:11px;color:#14532d;overflow:hidden}',
     '.demo-tag{flex:0 1 auto;min-width:0;padding:6px 8px;font-size:11px;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -129,17 +129,6 @@ export function demoBody(cfg) {
   const names = cfg.names
   const tones = ['blue', undefined, 'violet', 'amber']
 
-  // One accent per helper, used to tag every row for that width class.
-  const accents = {
-    staticWidth: '#2563eb',
-    fluidWidth: '#0891b2',
-    fullWidth: '#7c3aed',
-    staticBleed: '#b45309',
-    fluidBleed: '#ea580c',
-    fullBleed: '#15803d',
-  }
-  const accent = (key) => ` style="--demo-accent:${accents[key]}"`
-
   const mix = (weights) =>
     weights
       .map((_, index) =>
@@ -180,7 +169,7 @@ export function demoBody(cfg) {
   const sample = (key) => {
     const weights = spreads[key]
     return [
-      `<div class="${names[key]} demo-sample demo-measure"${accent(key)}>`,
+      `<div class="${names[key]} demo-sample demo-measure">`,
       `<div class="demo-title">${core.WIDTH_LABELS[key]}<b class="demo-w"></b></div>`,
       `<div class="demo-grid ${names.grid}">`,
       mix(weights),
@@ -195,7 +184,7 @@ export function demoBody(cfg) {
   // reporting its resolved width. Nothing else competes with the measurement.
   const boxes = core.WIDTH_KEYS.map(
     (key) =>
-      `<div class="demo-box ${names[key]} demo-measure"${accent(key)}><span class="demo-tag">${core.WIDTH_LABELS[key]}</span><b class="demo-w"></b></div>`,
+      `<div class="demo-box ${names[key]} demo-measure"><span class="demo-tag">${core.WIDTH_LABELS[key]}</span><b class="demo-w"></b></div>`,
   )
   parts.push(
     block('01', 'six width classes', 'one box per helper · the number is the rendered width', boxes),
@@ -216,9 +205,9 @@ export function demoBody(cfg) {
     // inside it owns the content column. Both widths are measured.
     const layer = (bandKey, childKey, weights) =>
       [
-        `<div class="${names[bandKey]} demo-band demo-measure"${accent(bandKey)}>`,
+        `<div class="${names[bandKey]} demo-band demo-measure">`,
         `<div class="demo-title">${core.WIDTH_LABELS[bandKey]} band<b class="demo-w"></b></div>`,
-        `<div class="${names[childKey]} demo-band-inner demo-measure"${accent(childKey)}>`,
+        `<div class="${names[childKey]} demo-band-inner demo-measure">`,
         `<div class="demo-title">${core.WIDTH_LABELS[childKey]} child<b class="demo-w"></b></div>`,
         `<div class="demo-grid ${names.grid}">`,
         mix(weights),
@@ -271,7 +260,7 @@ export function demoBody(cfg) {
     const helperRow = (key, note, blocks) => {
       const list = Array.isArray(blocks) ? blocks : [blocks]
       return [
-        `<div class="${names[key]} demo-sample demo-measure"${accent(key)}>`,
+        `<div class="${names[key]} demo-sample demo-measure">`,
         `<div class="demo-title">${core.WIDTH_LABELS[key]} — ${note}<b class="demo-w"></b></div>`,
         ...list.map((cells) =>
           [`<div class="demo-grid ${names.grid}">`, cells, '</div>'].join('\n'),

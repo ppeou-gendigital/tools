@@ -68,9 +68,9 @@ The page is preview-first. There is no header or permanent editor column:
   children, where `span 2` reports two tracks plus the gap.
 - The page is five numbered sections. Each section sits in its own tinted band
   with a coloured number chip and top rule; helper rows inside a section are
-  separated by whitespace, and each row's label carries a straight accent rule
-  in that helper's colour, so sections and sub-sections stay distinct while
-  scrolling without boxing each row. Each section also has a one-line deck:
+  separated by whitespace and labelled above their grid, so sections and
+  sub-sections stay distinct while scrolling without boxing each row. Each
+  section also has a one-line deck:
   1. **six width classes** — six plain boxes, one per helper, each reporting its
      resolved width.
   2. **one grid per width class** — six sub-sections. The helper owns the width
