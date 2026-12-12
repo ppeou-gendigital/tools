@@ -123,11 +123,16 @@ function mixHooks(cfg, weights, index) {
     .join(';')
 }
 
-function cell(cfg, label, { tone, hooks: style } = {}) {
+function cell(cfg, label, { tone, hooks: style, live } = {}) {
   const attrs = [tone ? ` data-tone="${tone}"` : '', style ? ` style="${style}"` : ''].join('')
+  // A live label is rewritten by the studio at the active breakpoint, so a span
+  // demo never carries a stale number. The label is the widest breakpoint's
+  // span: the value the row shows before the first measurement, and the 12-col
+  // reading the caption describes.
+  const tag = live ? `<span class="demo-span">${label}</span>` : label
   return (
     `<div class="${cfg.names.cell} demo-cell demo-measure"${attrs}>` +
-    `<span class="demo-tag">${label}</span><b class="demo-w"></b>` +
+    `<span class="demo-tag">${tag}</span><b class="demo-w"></b>` +
     '</div>'
   )
 }
@@ -136,13 +141,22 @@ export function demoBody(cfg) {
   const core = getCore()
   const names = cfg.names
   const tones = ['blue', undefined, 'violet', 'amber']
+  // The mixes are authored as 12-column shares. Use the widest breakpoint for
+  // the no-script fallback label, so the first paint reads "span 4", not "1".
+  const baseColumns = Math.max(...cfg.breakpoints.map((bp) => bp.columns))
 
-  const mix = (weights) =>
-    weights
+  const mix = (weights) => {
+    const base = distribute(baseColumns, weights)
+    return weights
       .map((_, index) =>
-        cell(cfg, String(index + 1), { tone: tones[index], hooks: mixHooks(cfg, weights, index) }),
+        cell(cfg, `span ${base[index]}`, {
+          tone: tones[index],
+          hooks: mixHooks(cfg, weights, index),
+          live: true,
+        }),
       )
       .join('\n')
+  }
 
   const section = (num, title, deck) =>
     [
@@ -172,18 +186,6 @@ export function demoBody(cfg) {
     staticBleed: [3, 3, 6],
     fluidBleed: [1, 3, 8],
     fullBleed: [4, 8],
-  }
-
-  const sample = (key) => {
-    const weights = spreads[key]
-    return [
-      `<div class="${names[key]} demo-sample demo-measure">`,
-      `<div class="demo-title">${core.WIDTH_LABELS[key]}<b class="demo-w"></b></div>`,
-      `<div class="demo-grid ${names.grid}">`,
-      mix(weights),
-      '</div>',
-      '</div>',
-    ].join('\n')
   }
 
   const parts = ['<div class="demo-page">']
@@ -260,7 +262,7 @@ export function demoBody(cfg) {
       demoCase('1/3 + 2/3', twoThirdsRow),
       demoCase('offset 1 · fill', offsetRow),
       demoCase('1/3 → end', pinnedRow),
-      demoCase('2 · 3 · 4 up', upRow),
+      demoCase('2-up · 3-up · 4-up', upRow),
       demoCase('5/12 + 5/12 · start 2', insetPair),
     ]
 
@@ -297,7 +299,12 @@ export function demoBody(cfg) {
         [
           ...core.WIDTH_KEYS.map((key) =>
             helperRow(key, 'grid · spans · starts', [
-              demoCase(`mix ${spreads[key].join('·')}`, mix(spreads[key])),
+              // The weights are the design; the studio fills the trailing total
+              // for the live column count, so the caption never claims 12 at 6.
+              demoCase(
+                `mix <span class="demo-mix">${spreads[key].join(' + ')}</span>`,
+                mix(spreads[key]),
+              ),
               ...spanCases,
             ]),
           ),
@@ -362,13 +369,15 @@ export function demoBody(cfg) {
       cell(cfg, 'rest of the row', { tone: 'amber', hooks: rest }),
     ].join('\n')
 
+    const bandBase = distribute(baseColumns, bandSpans)
     const wholeRow = [
       `<div class="${names.subgrid} demo-sg" style="${whole}">`,
       bandSpans
         .map((_, index) =>
-          cell(cfg, String(index + 1), {
+          cell(cfg, `span ${bandBase[index]}`, {
             tone: tones[index],
             hooks: mixHooks(cfg, bandSpans, index),
+            live: true,
           }),
         )
         .join('\n'),

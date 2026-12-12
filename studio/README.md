@@ -76,11 +76,13 @@ The page is preview-first. There is no header or permanent editor column:
   2. **grids per width class** — six sub-sections, one per helper. The helper
      owns the width and each grid only divides it. Every sub-section repeats the
      same captioned cases:
-     - the helper's uneven mix — `4-3-5`, `5-7`, `2-4-6`, `3-3-6`, `1-3-8`,
-       `4-8` — with spans derived from the live column count: floor each share,
-       then give the leftover tracks to the largest remainders. At 12 columns
-       the mixes are exact; at 6 they still fill; at 2 each cell takes one
-       track and the extra cell wraps to a second line.
+     - the helper's uneven mix — `4 + 3 + 5`, `5 + 7`, `2 + 4 + 6`,
+       `3 + 3 + 6`, `1 + 3 + 8`, `4 + 8` — with spans derived from the live
+       column count: floor each share, then give the leftover tracks to the
+       largest remainders. Each cell is labelled with its live `span N`, and
+       the caption closes with the live total, so at 6 columns `4 + 3 + 5`
+       reads `2 + 1 + 3 = 6 cols`; at 2 each cell takes one track and the
+       extra cell wraps to a second line.
      - a bare cell spanning the full row, then three `1/3` cells;
      - `1/3` + `2/3` (clamped where the tracks cannot hold it);
      - `offset 1` filling the rest (start 2);
@@ -88,8 +90,8 @@ The page is preview-first. There is no header or permanent editor column:
      - four cards that go 2-up, 3-up, 4-up as breakpoints add tracks;
      - `5/12` + `5/12` starting in column 2: the pair takes ten tracks and
        leaves columns 1 and 12 empty at 12 columns (at 6 columns it becomes
-       `2/12` + `2/12` from column 2, and at 2 columns the two cells fill the
-       row).
+       `2/6` + `2/6` from column 2, and at 2 columns the two cells fill the
+       row as `1/2` + `1/2`).
 
      A final safety and density row shows a declared `span 20` clamping to the
      last track, and one cell per track. The density row hides the cells past
