@@ -1,0 +1,818 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+/* App shell: the stage fills the window; all chrome floats above it. */
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  overflow: hidden;
+  background: var(--mantine-color-gray-0);
+}
+
+/* ---------------------------------------------------------------------------
+   Dynamic island
+--------------------------------------------------------------------------- */
+/* Docked to the bottom edge: the island grows upward from here, so the top of
+   the frame (title and first boxes) stays clear. It covers only the demo
+   filler the preview ends with. */
+.island-wrap {
+  position: fixed;
+  top: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  width: min(940px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.island {
+  width: 100%;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  background: #0b0b0d;
+  color: #fff;
+  box-shadow:
+    0 -14px 34px rgba(9, 12, 20, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.island[data-expanded='false'] {
+  width: auto;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.island-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.island-collapsed {
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.island-brand {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.island-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  flex: 0 0 auto;
+}
+
+.island-bp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.island-bp-label {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.island-bp-name {
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 11px;
+}
+
+.island-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16);
+  flex: 0 0 auto;
+}
+
+.island-dot[data-tone='yellow'] {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16);
+}
+
+.island-dot[data-tone='red'] {
+  background: #f87171;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16);
+}
+
+.island-width {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+}
+
+.island-icon:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.island button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.8);
+  outline-offset: 2px;
+}
+
+.island-collapsed .island-icon {
+  width: 24px;
+  background: transparent;
+}
+
+/* Slider + number input, restyled for the dark capsule. */
+.island-slider {
+  flex: 1 1 auto;
+  min-width: 110px;
+}
+
+.island-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.island-bar {
+  background: var(--mantine-color-orange-5);
+}
+
+.island-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid #0b0b0d;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.island-number {
+  width: 66px;
+  flex: 0 0 auto;
+}
+
+.island-number-input {
+  height: 28px;
+  min-height: 0;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-number-input:focus {
+  background: rgba(255, 255, 255, 0.14);
+  outline: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.island-unit {
+  margin-left: -4px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+}
+
+.island-row-secondary {
+  gap: 12px;
+}
+
+.island-presets {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  padding: 1px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.island-presets::-webkit-scrollbar {
+  display: none;
+}
+
+.island-preset {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.island-preset:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.island-preset[data-threshold] {
+  color: #ffc078;
+  box-shadow: inset 0 0 0 1px rgba(255, 146, 43, 0.45);
+}
+
+.island-preset[data-active] {
+  background: #fff;
+  color: #0b0b0d;
+  box-shadow: none;
+}
+
+.island-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.island-readout {
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.62);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.island-status:hover {
+  color: #fff;
+}
+
+.island-held {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 146, 43, 0.18);
+  color: #ffc078;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.island-held:hover {
+  background: rgba(255, 146, 43, 0.28);
+}
+
+@media (max-width: 820px) {
+  .island-readout {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .island {
+    width: 100%;
+    border-radius: 20px;
+  }
+
+  .island-presets {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  }
+
+  .island-slider {
+    min-width: 88px;
+  }
+
+  .island-meta {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .island-row {
+    gap: 6px;
+  }
+
+  .island-unit {
+    display: none;
+  }
+
+  .island-number {
+    width: 58px;
+  }
+
+  .island-slider {
+    min-width: 60px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Preview stage
+--------------------------------------------------------------------------- */
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 14px;
+  background: #dfe4ec;
+}
+
+.stage-empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  overflow: auto;
+}
+
+.stage-scroll iframe {
+  flex: 1 0 auto;
+  min-height: 480px;
+  margin-inline: auto;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 24, 39, 0.18);
+}
+
+/* ---------------------------------------------------------------------------
+   Config panel + floating button
+--------------------------------------------------------------------------- */
+.config-panel {
+  border: 1px solid var(--mantine-color-default-border);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+}
+
+/* The card rows must be allowed to shrink inside the 440px dock. */
+.config-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.config-panel [class*='TextInput-root'],
+.config-panel [class*='NumberInput-root'],
+.config-panel .bp-item,
+.config-panel .bp-item input {
+  min-width: 0;
+}
+
+.config-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.config-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.config-fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #0b0b0d;
+  color: #fff;
+  box-shadow: 0 14px 30px rgba(9, 12, 20, 0.3);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.config-fab:hover {
+  background: #1b1b1f;
+  transform: translateY(-1px);
+}
+
+.config-fab:active {
+  transform: translateY(0);
+}
+
+.config-fab:focus-visible {
+  outline: 2px solid var(--mantine-color-orange-5);
+  outline-offset: 2px;
+}
+
+.config-fab[data-open] {
+  display: none;
+}
+
+/* Below 1100px the config card is full width and the island is docked to the
+   bottom, so a corner button would sit underneath it. The island's status chip
+   opens the same panel, so nothing is lost. */
+@media (max-width: 1099.98px) {
+  .config-fab {
+    display: none;
+  }
+}
+
+.fab-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #0b0b0d;
+  border-radius: 9px;
+  background: var(--mantine-color-red-6);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.fab-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #0b0b0d;
+  border-radius: 50%;
+  background: var(--mantine-color-yellow-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .config-fab {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Editor details
+--------------------------------------------------------------------------- */
+.bp-list {
+  margin: 4px -12px 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.bp-item {
+  position: relative;
+  scroll-margin-bottom: 76px;
+}
+
+.bp-item + .bp-item {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* The row that owns the current preview width. */
+.bp-item[data-active] {
+  background: var(--mantine-color-orange-0);
+  box-shadow: inset 3px 0 0 var(--mantine-color-orange-5);
+}
+
+.bp-item[data-invalid] {
+  background: var(--mantine-color-red-0);
+  box-shadow: inset 3px 0 0 var(--mantine-color-red-6);
+}
+
+.bp-summary {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px 9px 12px;
+}
+
+.bp-summary:hover {
+  background: var(--mantine-color-gray-0);
+}
+
+/* Keep the tint on active/invalid rows instead of covering it with hover. */
+.bp-item[data-active] .bp-summary:hover,
+.bp-item[data-invalid] .bp-summary:hover {
+  background: transparent;
+}
+
+.bp-toggle {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bp-toggle:focus-visible {
+  border-radius: var(--mantine-radius-sm);
+  outline: 2px solid var(--mantine-color-orange-5);
+  outline-offset: 2px;
+}
+
+.bp-toggle-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bp-index {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--mantine-color-gray-2);
+  color: var(--mantine-color-dimmed);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-index[data-active] {
+  background: var(--mantine-color-orange-5);
+  color: #fff;
+}
+
+.bp-index[data-invalid] {
+  background: var(--mantine-color-red-6);
+  color: #fff;
+}
+
+.bp-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bp-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 90px;
+  overflow: hidden;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bp-label::before {
+  content: '·';
+  margin-right: 5px;
+  color: var(--mantine-color-dimmed);
+}
+
+.bp-toggle-main .mantine-Badge-root {
+  flex: 0 0 auto;
+}
+
+.bp-chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--mantine-color-dimmed);
+  transition: transform 150ms ease;
+}
+
+.bp-item[data-expanded] .bp-chevron {
+  transform: rotate(180deg);
+}
+
+.bp-toggle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-top: 2px;
+  padding-left: 27px;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+}
+
+.bp-toggle-meta b {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+
+.bp-track[data-invalid] {
+  color: var(--mantine-color-red-6);
+}
+
+.bp-grid-meta {
+  margin-left: auto;
+}
+
+.bp-dot {
+  opacity: 0.6;
+}
+
+/* Reordering is secondary: reveal the arrows on hover, focus, or when the
+   row is open. Touch screens keep them visible. */
+.bp-item-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.bp-item:hover .bp-item-actions,
+.bp-item:focus-within .bp-item-actions,
+.bp-item[data-expanded] .bp-item-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .bp-item-actions {
+    opacity: 1;
+  }
+}
+
+/* Keep Add/Revert reachable while scrolling the four rows. The negative
+   margins cancel the card padding so the bar spans the full card width. */
+.bp-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 8px -12px -12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+  box-shadow: 0 -8px 14px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Expanded editor */
+.bp-details {
+  padding: 4px 12px 10px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+  background: var(--mantine-color-gray-0);
+}
+
+.bp-item[data-active] .bp-details {
+  background: var(--mantine-color-orange-0);
+}
+
+.bp-item[data-invalid] .bp-details {
+  background: var(--mantine-color-red-0);
+}
+
+.bp-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  margin-top: 8px;
+}
+
+.bp-derived {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: -1px;
+  padding-left: 2px;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-derived b {
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+
+.bp-derived[data-invalid] b {
+  color: var(--mantine-color-red-6);
+}
+
+/* Labels are secondary; the values should carry the hierarchy. */
+.bp-item .mantine-InputWrapper-label {
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.bp-item input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline delete confirmation. It lives in the expanded area instead of a
+   portal so focus and Escape stay inside the drawer. */
+.bp-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--mantine-color-red-2);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-body);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.bp-confirm-text {
+  color: var(--mantine-color-text);
+}
+
+.issue {
+  padding: 4px 8px;
+  border-radius: var(--mantine-radius-sm);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.issue-err {
+  background: var(--mantine-color-red-0);
+  color: var(--mantine-color-red-9);
+}
+
+.issue-warn {
+  background: var(--mantine-color-yellow-0);
+  color: var(--mantine-color-yellow-9);
+}

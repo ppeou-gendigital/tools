@@ -1,142 +1,147 @@
-# Tools
+# Layout grid studio
 
-A personal collection of small, useful daily tools, apps, and proofs of concept.
+The `layout-grid-helpers` skill plus the interactive studio that visualises it.
+The studio measures real rendered widths inside an iframe, and the generator
+turns a breakpoint config into layout CSS.
 
-Instead of creating a new GitHub repo for every little project, this repo keeps them all together — but not in the usual monorepo way. **Each project lives on its own branch**, and `main` stays almost empty on purpose.
+- Live page: <https://ppeou-gendigital.github.io/tools/layout-grid-studio/>
+- Branch: `tool/layout-grid-studio`
+- Remote: <https://github.com/ppeou-gendigital/tools.git>
 
----
+## What is here
 
-## The convention
-
-Every project branch is named `<category>/<name>`.
-
-| Category   | Meaning                                                       | Example                    |
-| ---------- | ------------------------------------------------------------- | -------------------------- |
-| `poc/`     | Proof of concept — throwaway experiments                      | `poc/myReactApp1`          |
-| `tool/`    | Reusable tools / CLI utilities                                | `tool/xyz`                 |
-| `web/`     | Websites, landing pages, small web apps                       | `web/MyBio`                |
-| `script/`  | One-off scripts (bash, python, node)                          | `script/rename-photos`     |
-| `lib/`     | Reusable libraries / modules meant to be copied or vendored   | `lib/date-utils`           |
-| `doc/`     | Notes, cheatsheets, writeups                                  | `doc/kubernetes-cheatsheet`|
-
-Feel free to invent more categories — the only constraint enforced by `scripts/new-project.sh` is `^[a-z]+/[A-Za-z0-9._-]+$`.
-
-### Web tools from `template/base` → GitHub Pages
-
-For Chrome-extension + web app tools scaffolded from [`template/base`](../../tree/template/base), the live Pages path uses the **repo name** + the **branch name suffix** (not the category):
-
-| Branch | Vite `base` (after init) | Live URL |
-| ------ | ------------------------ | -------- |
-| `tool/loopy` | `/tools/loopy/` | `https://ppeou-gendigital.github.io/tools/loopy/` |
-| `tool/foo` | `/tools/foo/` | `https://ppeou-gendigital.github.io/tools/foo/` |
-
-Workflow: branch off `template/base` → `npm run init -- --name <suffix>` → push to `tool/<suffix>`. That sets `base` / `outDir`, the Pages workflow trigger, and PWA metadata. Full checklist: [`TEMPLATE.md` on `template/base`](../../blob/template/base/TEMPLATE.md).
-
----
-
-## Quick start
-
-Create a new project branch from `main`:
-
-```bash
-scripts/new-project.sh tool/my-new-tool
-```
-
-Create it in a separate directory so `main` stays checked out here:
-
-```bash
-scripts/new-project.sh tool/my-new-tool --worktree
-# -> creates ../my-new-tool/ with the branch tool/my-new-tool checked out
-```
-
-Create it and push to `origin` in one shot:
-
-```bash
-scripts/new-project.sh tool/my-new-tool --worktree --push
-```
-
-List everything you have:
-
-```bash
-scripts/list-projects.sh
-```
-
-Work on an existing project without leaving `main`:
-
-```bash
-git worktree add ../my-new-tool tool/my-new-tool
-```
-
-See [`docs/WORKTREES.md`](docs/WORKTREES.md) for more on worktrees.
-
----
-
-## Project Index
-
-Add a row here every time you create a new project. Replace `<user>/<repo>` with the actual GitHub path once the remote is set up.
-
-### `tool/`
-
-| Name | Description | Branch |
-| ---- | ----------- | ------ |
-| loopy | Chrome browser extension (Manifest V3) | [`tool/loopy`](../../tree/tool/loopy) |
-
-### `poc/`
-
-| Name | Description | Branch |
-| ---- | ----------- | ------ |
-| _(none yet)_ | | |
-
-### `web/`
-
-| Name | Description | Branch |
-| ---- | ----------- | ------ |
-| _(none yet)_ | | |
-
-### `script/`
-
-| Name | Description | Branch |
-| ---- | ----------- | ------ |
-| _(none yet)_ | | |
-
-### `lib/`
-
-| Name | Description | Branch |
-| ---- | ----------- | ------ |
-| _(none yet)_ | | |
-
-### `doc/`
-
-| Name | Description | Branch |
-| ---- | ----------- | ------ |
-| _(none yet)_ | | |
-
-> Tip: `scripts/list-projects.sh` prints branches grouped by category if you ever want to regenerate this index.
-
----
-
-## Rules (read these before you shoot yourself in the foot)
-
-Because each project branch has its own, unrelated file tree, this repo does not behave like a normal one. Follow these rules:
-
-1. **Never `git merge` one project branch into another** (or into `main`). Doing so will fuse two unrelated projects into an unrecoverable mess. If you need code from one project in another, copy the files by hand or extract them into a `lib/<name>` branch that you vendor.
-2. **Pull Requests stay within a single project.** A feature branch like `tool/xyz-feature` should target `tool/xyz`, never `main`.
-3. **`main` only holds scaffolding** — this README, `.gitignore`, `LICENSE`, and `scripts/`. Nothing else lands here.
-4. **Scaffolding changes do not auto-propagate.** If you update `.gitignore` on `main`, existing project branches keep the old one. Cherry-pick if you want the update everywhere.
-5. **CI belongs on the project branch**, not on `main`. `main` has no code to build or test.
-
----
-
-## Layout of `main`
-
-```
+```text
 .
-├── README.md              # this file
-├── LICENSE                # MIT
-├── .gitignore             # common ignores (OS, editors, Node, Python, builds)
-├── scripts/
-│   ├── new-project.sh     # create a new <category>/<name> branch
-│   └── list-projects.sh   # list local + remote branches grouped by category
-└── docs/
-    └── WORKTREES.md       # how to use git worktree with this repo
+├── README.md                         # this file
+├── AGENTS.md                         # merge into a project's AGENTS.md
+├── .github/workflows/
+│   └── deploy-layout-studio-pages.yml # verifies, generates, publishes to gh-pages
+├── layout-grid-helpers/              # the skill: move to .opencode/skills/layout-grid-helpers/
+│   ├── SKILL.md                      # the workflow
+│   ├── references/
+│   │   ├── layout-system.md          # condensed canonical rules + composition table
+│   │   ├── intake-and-conventions.md # Confluence intake, validation, framework adapters
+│   │   ├── verification.md           # sampled widths, assertions, probe usage
+│   │   └── layout-helper-full.md     # the complete source document, offline copy
+│   ├── scripts/
+│   │   ├── layout-core.mjs           # shared validation, derived values, CSS
+│   │   └── generate-layout.mjs       # zero-dependency CLI wrapper
+│   └── templates/
+│       ├── breakpoints.example.json  # config shape
+│       ├── probe.html                # standalone self-check page template
+│       ├── studio.html               # page shell the generator fills
+│       ├── studio.bundle.js          # prebuilt React + Mantine view, inlined
+│       ├── studio.bundle.css         # Mantine styles, inlined
+│       └── studio.bundle.meta.json   # what built the bundle
+└── studio/                           # build-time React source, never shipped
+    ├── package.json
+    ├── vite.config.js
+    ├── postcss.config.cjs
+    ├── index.html                    # Vite dev harness
+    ├── scripts/
+    │   ├── build.mjs                 # writes the three template bundles
+    │   └── check.mjs                 # verifies the committed bundle is current
+    └── src/                          # App, island, cards, panel, theme, styles
 ```
+
+## Install
+
+1. Move the skill folder:
+
+   ```sh
+   mkdir -p .opencode/skills
+   cp -R layout-grid-helpers .opencode/skills/layout-grid-helpers
+   ```
+
+2. Open `AGENTS.md` and merge its **Layout and grid** section into the
+   project `AGENTS.md` (or into a closer `AGENTS.md` for the package that owns
+   the layout styles).
+
+3. Confirm the Confluence MCP server is available. The skill asks for a design
+   spec page and reads it with `confluence_getContent`. Without the MCP it asks
+   the developer to paste the table.
+
+4. Smoke-test the generator with the example config:
+
+   ```sh
+   cd .opencode/skills/layout-grid-helpers
+   node scripts/generate-layout.mjs templates/breakpoints.example.json --target css
+   node scripts/generate-layout.mjs templates/breakpoints.example.json --target probe --out probe.out.html
+   node scripts/generate-layout.mjs templates/breakpoints.example.json --target studio --out studio.out.html
+   open probe.out.html studio.out.html
+   ```
+
+   The studio's React source needs a build only when you change the UI, not to
+   use the skill:
+
+   ```sh
+   cd studio
+   npm install
+   npm run dev      # http://localhost:5173, same app, live reload
+   npm run build    # rewrites layout-grid-helpers/templates/studio.bundle.*
+   npm run check    # fails if the committed bundle is stale
+   ```
+
+## Publishing
+
+`.github/workflows/deploy-layout-studio-pages.yml` runs on every push to
+`tool/layout-grid-studio` that touches `studio/`, `layout-grid-helpers/`, or the
+workflow itself:
+
+1. `verify` installs `studio/` and runs `npm run check`, so a stale committed
+   bundle blocks the deploy.
+2. `deploy` generates the single-file page from
+   `layout-grid-helpers/templates/breakpoints.example.json` with
+   `--target studio` and publishes it to `gh-pages/layout-grid-studio/`.
+3. The publish uses `keep_files: true` and the same concurrency group as the
+   `aics` Storybook deploy, so neither deploy wipes the other's folder.
+
+The page is served by the repository's existing legacy Pages build at
+<https://ppeou-gendigital.github.io/tools/layout-grid-studio/>.
+
+To publish by hand (or if Actions is unavailable):
+
+```sh
+node layout-grid-helpers/scripts/generate-layout.mjs \
+  layout-grid-helpers/templates/breakpoints.example.json \
+  --target studio --out dist/index.html
+
+git fetch origin gh-pages
+git worktree add --detach ../pages origin/gh-pages
+rm -rf ../pages/layout-grid-studio
+mkdir -p ../pages/layout-grid-studio
+cp dist/index.html ../pages/layout-grid-studio/index.html
+cd ../pages
+git add layout-grid-studio
+git commit -m "Deploy layout grid studio"
+git push origin HEAD:gh-pages
+```
+
+## Design notes
+
+- The generator is deterministic. The generated CSS is never hand-edited; you
+  change the JSON and regenerate. That is what keeps the measured tables from
+  drifting.
+- The rules and invariants live in `references/layout-system.md`. The complete
+  original document is bundled at `references/layout-helper-full.md`, so the
+  skill works offline and without Confluence access.
+- Conventions are inputs, not edits: prefix, breakpoint names, variable
+  prefixes, class-name templates, and the target stylesheet all live in the
+  config.
+- `templates/probe.html` is a template that the generator fills with the real
+  config and generated CSS. The generator's `--target probe` writes the ready
+  file.
+- `templates/studio.html` is only the page shell. The generator inlines the
+  current config, `layout-core.mjs`, and the prebuilt React view
+  (`studio.bundle.js` + `studio.bundle.css`), so the page still has no network
+  dependency and the preview uses the same formulas as the CLI. The bundle is
+  built from `studio/` with the same React 19 + Mantine 9 stack as the
+  AEM Jump extension; `npm run check` there catches a stale bundle.
+- The studio opens preview-first: viewport controls sit in a black capsule that
+  floats over the top of the stage, and the editor lives in a floating card
+  behind the bottom-right button. The card is non-modal, inset from the viewport
+  edges, and never resizes the stage, so the slider and presets stay usable
+  while editing.
+- The probe measures inside an iframe, so it can check any viewport width
+  without resizing the browser window, and it reads the real
+  `innerWidth − clientWidth` scrollbar width rather than assuming 15px.

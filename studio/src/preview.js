@@ -1,0 +1,375 @@
+import { getCore } from './core.js'
+
+// The preview is a document of its own: only the demo stylesheet and the CSS
+// the core generates. Mantine never leaks into the measured frame. Every node
+// that reports a width carries an empty .demo-w slot; the studio fills it.
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
+
+export function demoCss(cfg) {
+  const v = cfg.varPrefix
+  return [
+    'html,body{margin:0;padding:0}',
+    "body{font:12px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111827;background:#fff}",
+    '.demo-page{padding-block:6px}',
+    // Section chrome: a chip, a title, and a deck. Each block carries its own
+    // accent and a faint tint, so sections read as separate bands.
+    '.demo-block{--sec:#0f172a;padding-block:16px 18px}',
+    '.demo-block[data-num="02"]{--sec:#2563eb;background:#f2f7fd}',
+    '.demo-block[data-num="03"]{--sec:#7c3aed;background:#f6f2fd}',
+    '.demo-block[data-num="04"]{--sec:#b45309;background:#fdf5ea}',
+    '.demo-block[data-num="05"]{--sec:#15803d;background:#f0f8f1}',
+    '.demo-block + .demo-block{border-top:2px solid var(--sec)}',
+    `.demo-section{width:min(var(--${v}-content-width),100%);margin:0 auto}`,
+    '.demo-sec-head{display:flex;align-items:center;gap:9px}',
+    '.demo-sec-num{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 7px;border:0;border-radius:999px;background:var(--sec);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;box-sizing:border-box}',
+    '.demo-sec-title{font-size:14px;font-weight:700;letter-spacing:-.01em;color:#0f172a}',
+    '.demo-deck{margin:3px 0 0;padding-left:33px;font-size:10.5px;line-height:1.4;color:#64748b}',
+    `.demo-title{width:min(var(--${v}-content-width),100%);margin:9px auto 0;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280}`,
+    '.demo-title .demo-w{margin-left:6px}',
+    // A sample is a card: the helper's own accent marks its title strip, and
+    // the grids stay flush so the measured width never changes.
+    '.demo-sample{margin-block:12px 0;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #dde5f0,0 1px 3px rgba(15,23,42,.06)}',
+    '.demo-band > .demo-title,.demo-band-inner > .demo-title{width:100%;box-sizing:border-box;margin-top:0;padding-left:9px;border-left:3px solid var(--demo-accent,#cbd5e1);color:#334155;font-weight:600}',
+    '.demo-sample > .demo-title{width:100%;box-sizing:border-box;margin:0;padding:4px 10px;background:#f3f6fc;border-left:3px solid var(--demo-accent,#94a3b8);border-bottom:1px solid #e3eaf4;border-radius:10px 10px 0 0;color:#334155;font-weight:600}',
+    // The full-bleed band is background only. No inline padding: a width class
+    // owns its border box, so inline padding would eat the content width.
+    '.demo-band{background:#e8edf6;padding-block:8px;margin-block:10px 0}',
+    '.demo-band-inner{background:#fff;padding-block:6px;outline:1px solid #d7deea}',
+    // Fallback when options.includeGrid is off: plain width boxes, no grid.
+    '.demo-box{height:30px;margin-block:4px;background:#fff;outline:1px solid #dbe3ef;border-radius:8px;box-shadow:inset 3px 0 0 var(--demo-accent,#94a3b8)}',
+    '.demo-box,.demo-cell{display:flex;align-items:center;gap:4px;min-width:0}',
+    '.demo-cell{min-height:30px;background:#eef7ee;outline:1px solid #9ecf9e;font-size:11px;color:#14532d;overflow:hidden}',
+    '.demo-tag{flex:0 1 auto;min-width:0;padding:6px 8px;font-size:11px;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.demo-w{flex:0 0 auto;margin-right:8px;font-size:10px;font-weight:600;color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap}',
+    // The faint stripes are the tracks. They line up with the grid's own columns
+    // because both read the breakpoint-mapped --columns and --gutter.
+    `.demo-grid{margin-block:3px;--demo-track:calc((100% - (var(--${v}-columns) - 1) * var(--${v}-gutter)) / var(--${v}-columns));background-image:repeating-linear-gradient(to right,rgba(15,23,42,.055) 0 var(--demo-track),transparent var(--demo-track) calc(var(--demo-track) + var(--${v}-gutter)))}`,
+    '.demo-cell[data-tone="blue"]{background:#e7f2fd;outline-color:#93bce8;color:#1e3a8a}',
+    '.demo-cell[data-tone="violet"]{background:#f3ecfb;outline-color:#c1a8e8;color:#4c1d95}',
+    '.demo-cell[data-tone="amber"]{background:#fdf3e4;outline-color:#e3bd85;color:#7c2d12}',
+    '.demo-cell .demo-tag{color:inherit}',
+    '.demo-cell .demo-w{color:inherit;opacity:.72}',
+    '.demo-sg{background:rgba(29,78,216,.055);outline:1px dashed rgba(29,78,216,.35)}',
+    '.demo-sg > .demo-cell{background:#fff;color:#1e3a8a}',
+    '.demo-filler{height:120px}',
+  ].join('\n')
+}
+
+/**
+ * One inline style per cell carrying every breakpoint's span (and start, when
+ * given), so the demo reflows by media query exactly like real markup. Both
+ * values are clamped to the breakpoint's column count, and start + span may
+ * never pass the last track.
+ */
+function hooks(cfg, spanFor, startFor) {
+  const v = cfg.varPrefix
+  return cfg.breakpoints
+    .map((bp, index) => {
+      const span = clamp(Math.round(spanFor(bp, index)), 1, bp.columns)
+      const decls = [`--${v}-span-${bp.name}:${span}`]
+      if (startFor) {
+        const start = clamp(Math.round(startFor(bp, span, index)), 1, bp.columns - span + 1)
+        decls.push(`--${v}-start-${bp.name}:${start}`)
+      }
+      return decls.join(';')
+    })
+    .join(';')
+}
+
+/**
+ * Turn a mix of weights (a 12-column idea like [4, 3, 5]) into integer spans
+ * for the current column count. Floors first, then the leftover tracks go to
+ * the cells with the largest fractional part, so the row fills exactly when it
+ * can. Below the cell count (three cells at two columns) each cell still gets
+ * one track and the row wraps — no span may be zero or overflow a track.
+ */
+function distribute(columns, weights) {
+  const total = weights.reduce((sum, weight) => sum + weight, 0)
+  const raw = weights.map((weight) => (columns * weight) / total)
+  const spans = raw.map((value) => Math.max(1, Math.floor(value)))
+  const filled = spans.reduce((sum, span) => sum + span, 0)
+  if (filled > columns) return spans.map(() => 1)
+  const order = raw
+    .map((value, index) => ({
+      index,
+      fraction: value - Math.floor(value),
+      weight: weights[index],
+    }))
+    .sort((a, b) => b.fraction - a.fraction || b.weight - a.weight || a.index - b.index)
+  for (let left = columns - filled, i = 0; left > 0; left -= 1, i += 1) {
+    spans[order[i % order.length].index] += 1
+  }
+  return spans
+}
+
+/** The spans of one cell in a weighted mix, one declaration per breakpoint. */
+function mixHooks(cfg, weights, index) {
+  const v = cfg.varPrefix
+  return cfg.breakpoints
+    .map((bp) => {
+      const span = distribute(bp.columns, weights)[index]
+      return `--${v}-span-${bp.name}:${clamp(span, 1, bp.columns)}`
+    })
+    .join(';')
+}
+
+function cell(cfg, label, { tone, hooks: style } = {}) {
+  const attrs = [tone ? ` data-tone="${tone}"` : '', style ? ` style="${style}"` : ''].join('')
+  return (
+    `<div class="${cfg.names.cell} demo-cell demo-measure"${attrs}>` +
+    `<span class="demo-tag">${label}</span><b class="demo-w"></b>` +
+    '</div>'
+  )
+}
+
+export function demoBody(cfg) {
+  const core = getCore()
+  const names = cfg.names
+  const tones = ['blue', undefined, 'violet', 'amber']
+
+  // One accent per helper, used to tag every row for that width class.
+  const accents = {
+    staticWidth: '#2563eb',
+    fluidWidth: '#0891b2',
+    fullWidth: '#7c3aed',
+    staticBleed: '#b45309',
+    fluidBleed: '#ea580c',
+    fullBleed: '#15803d',
+  }
+  const accent = (key) => ` style="--demo-accent:${accents[key]}"`
+
+  const mix = (weights) =>
+    weights
+      .map((_, index) =>
+        cell(cfg, String(index + 1), { tone: tones[index], hooks: mixHooks(cfg, weights, index) }),
+      )
+      .join('\n')
+
+  const section = (num, title, deck) =>
+    [
+      '<div class="demo-section">',
+      `<div class="demo-sec-head"><span class="demo-sec-num">${num}</span><span class="demo-sec-title">${title}</span></div>`,
+      `<p class="demo-deck">${deck}</p>`,
+      '</div>',
+    ].join('\n')
+
+  // A numbered band: the section header plus its rows. Padding is block-only so
+  // the width classes inside still see the full frame as their containing block.
+  const block = (num, title, deck, items) =>
+    [
+      `<div class="demo-block" data-num="${num}">`,
+      section(num, title, deck),
+      ...items,
+      '</div>',
+    ].join('\n')
+
+  // Each helper owns the width; the grid inside only divides it. The mixes are
+  // uneven on purpose, so the rows are visually distinct and the track maths is
+  // visible at a glance.
+  const spreads = {
+    staticWidth: [4, 3, 5],
+    fluidWidth: [5, 7],
+    fullWidth: [2, 4, 6],
+    staticBleed: [3, 3, 6],
+    fluidBleed: [1, 3, 8],
+    fullBleed: [4, 8],
+  }
+
+  const sample = (key) => {
+    const weights = spreads[key]
+    return [
+      `<div class="${names[key]} demo-sample demo-measure"${accent(key)}>`,
+      `<div class="demo-title">${core.WIDTH_LABELS[key]}<b class="demo-w"></b></div>`,
+      `<div class="demo-grid ${names.grid}">`,
+      mix(weights),
+      '</div>',
+      '</div>',
+    ].join('\n')
+  }
+
+  const parts = ['<div class="demo-page">']
+
+  // 01 — the width classes themselves: six plain boxes, one per helper, each
+  // reporting its resolved width. Nothing else competes with the measurement.
+  const boxes = core.WIDTH_KEYS.map(
+    (key) =>
+      `<div class="demo-box ${names[key]} demo-measure"${accent(key)}><span class="demo-tag">${core.WIDTH_LABELS[key]}</span><b class="demo-w"></b></div>`,
+  )
+  parts.push(
+    block('01', 'six width classes', 'one box per helper · the number is the rendered width', boxes),
+  )
+
+  if (cfg.options.includeGrid) {
+    // 02 — one grid per helper. The helper owns the width; the grid divides it.
+    parts.push(
+      block(
+        '02',
+        'one grid per width class',
+        'the helper owns the width · the grid only divides it',
+        core.WIDTH_KEYS.map(sample),
+      ),
+    )
+
+    // 03 — the wrapper composition: a bleed paints the full band, a width class
+    // inside it owns the content column. Both widths are measured.
+    const layer = (bandKey, childKey, weights) =>
+      [
+        `<div class="${names[bandKey]} demo-band demo-measure"${accent(bandKey)}>`,
+        `<div class="demo-title">${core.WIDTH_LABELS[bandKey]} band<b class="demo-w"></b></div>`,
+        `<div class="${names[childKey]} demo-band-inner demo-measure"${accent(childKey)}>`,
+        `<div class="demo-title">${core.WIDTH_LABELS[childKey]} child<b class="demo-w"></b></div>`,
+        `<div class="demo-grid ${names.grid}">`,
+        mix(weights),
+        '</div>',
+        '</div>',
+        '</div>',
+      ].join('\n')
+
+    parts.push(
+      block(
+        '03',
+        'wrapper compositions',
+        'a bleed parent paints edge to edge · a width child holds the grid',
+        [
+          layer('fluidBleed', 'fluidWidth', [3, 9]),
+          layer('fluidBleed', 'staticWidth', [2, 4, 6]),
+          layer('fullBleed', 'fluidWidth', [4, 8]),
+          layer('fullBleed', 'staticWidth', [5, 7]),
+        ],
+      ),
+    )
+
+    // Spans are fractions of the breakpoint's column count, never fixed
+    // numbers: 1/3 is span 4 at 12 columns, 2 at 6, and 1 at 2.
+    const thirds = hooks(cfg, (bp) => bp.columns / 3)
+    const twoThirds = hooks(cfg, (bp) => (bp.columns * 2) / 3)
+    const offset = hooks(cfg, (bp) => bp.columns - 1, () => 2)
+    const pinned = hooks(cfg, (bp) => bp.columns / 3, (bp, span) => bp.columns - span + 1)
+    // 2-up, 3-up, 4-up as the breakpoints grow: the classic responsive card row.
+    const up = hooks(cfg, (bp, index) => bp.columns / Math.min(4, index + 2))
+    const nestedSpan = (bp) => clamp(Math.round(bp.columns / 2), 1, bp.columns)
+    const nested = hooks(cfg, nestedSpan)
+    const rest = hooks(cfg, (bp) => bp.columns - nestedSpan(bp))
+    // A span set on the subgrid is inherited by its children, so the children
+    // state their own span; the generated child rule only covers the fallback.
+    const child = hooks(cfg, () => 1)
+    // The fallback row clears the inherited breakpoint spans, so the subgrid's
+    // generated `--span-fallback: 1` is what actually resolves for each child.
+    const clearSpans = cfg.breakpoints
+      .map((bp) => `--${cfg.varPrefix}-span-${bp.name}:initial`)
+      .join(';')
+    // A subgrid can also take the whole row and let its children choose spans.
+    const whole = hooks(cfg, (bp) => bp.columns)
+    const bandSpans = [3, 3, 6]
+
+    // One demo per width class: the composition repeats, but the helper under
+    // it changes. The label inside the helper reports that helper's width.
+    // `blocks` may be one cell string or several, each in its own grid, so the
+    // cases stay separated at every viewport.
+    const helperRow = (key, note, blocks) => {
+      const list = Array.isArray(blocks) ? blocks : [blocks]
+      return [
+        `<div class="${names[key]} demo-sample demo-measure"${accent(key)}>`,
+        `<div class="demo-title">${core.WIDTH_LABELS[key]} — ${note}<b class="demo-w"></b></div>`,
+        ...list.map((cells) =>
+          [`<div class="demo-grid ${names.grid}">`, cells, '</div>'].join('\n'),
+        ),
+        '</div>',
+      ].join('\n')
+    }
+
+    const halfRow = [
+      `<div class="${names.subgrid} demo-sg" style="${nested}">`,
+      cell(cfg, '1', { hooks: child }),
+      cell(cfg, '2', { hooks: child }),
+      '</div>',
+      cell(cfg, 'rest of the row', { tone: 'amber', hooks: rest }),
+    ].join('\n')
+
+    const wholeRow = [
+      `<div class="${names.subgrid} demo-sg" style="${whole}">`,
+      bandSpans
+        .map((_, index) =>
+          cell(cfg, String(index + 1), {
+            tone: tones[index],
+            hooks: mixHooks(cfg, bandSpans, index),
+          }),
+        )
+        .join('\n'),
+      '</div>',
+    ].join('\n')
+
+    const fallbackRow = [
+      `<div class="${names.subgrid} demo-sg" style="${nested}">`,
+      cell(cfg, '1', { hooks: clearSpans }),
+      cell(cfg, '2', { hooks: clearSpans }),
+      '</div>',
+      cell(cfg, 'rest of the row', { tone: 'amber', hooks: rest }),
+    ].join('\n')
+
+    // Section 05 cells: the five span mechanics, built once and repeated under
+    // every width class.
+    const bareThirds = [
+      cell(cfg, 'bare cell — full row'),
+      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
+      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
+      cell(cfg, '1/3', { tone: 'blue', hooks: thirds }),
+    ].join('\n')
+
+    const twoThirdsRow = [
+      cell(cfg, '1/3', { tone: 'violet', hooks: thirds }),
+      cell(cfg, '2/3', { hooks: twoThirds }),
+    ].join('\n')
+
+    const offsetRow = [cell(cfg, 'offset 1 · fill', { tone: 'amber', hooks: offset })].join('\n')
+
+    const pinnedRow = [cell(cfg, '1/3 → end', { tone: 'violet', hooks: pinned })].join('\n')
+
+    const upRow = [1, 2, 3, 4]
+      .map((n) => cell(cfg, String(n), { tone: 'blue', hooks: up }))
+      .join('\n')
+
+    // Every helper repeats this exact sequence, so only the width class differs
+    // between section-05 rows. Each case gets its own grid so it stays intact
+    // when the narrow breakpoints reduce the tracks.
+    const spanCases = [bareThirds, twoThirdsRow, offsetRow, pinnedRow, upRow]
+
+    // 04 — the nested grid gets its own section: one demo per width class, so
+    // the same three subgrid behaviours are shown inside every helper.
+    parts.push(
+      block(
+        '04',
+        'subgrid',
+        'a grid inside a grid · the subgrid exposes its parent’s tracks',
+        [
+          helperRow('staticWidth', 'half-row subgrid · two span-1 children', halfRow),
+          helperRow('fluidWidth', 'full-row subgrid · children keep their spans', wholeRow),
+          helperRow('fullWidth', 'children clear the span · fallback one track', fallbackRow),
+          helperRow('staticBleed', 'half-row subgrid · two span-1 children', halfRow),
+          helperRow('fluidBleed', 'full-row subgrid · children keep their spans', wholeRow),
+          helperRow('fullBleed', 'children clear the span · fallback one track', fallbackRow),
+        ],
+      ),
+      // 05 — the span mechanics: every helper repeats the same cases.
+      block(
+        '05',
+        'span basics',
+        'the core span mechanics · one demo per width class',
+        core.WIDTH_KEYS.map((key) => helperRow(key, 'all five span cases', spanCases)),
+      ),
+    )
+  }
+
+  parts.push('<div class="demo-filler"></div>', '</div>')
+  return parts.join('\n')
+}
+
+export function buildFrameDoc(cfg) {
+  const core = getCore()
+  return (
+    '<!doctype html><html><head><meta charset="utf-8">' +
+    `<style>${demoCss(cfg)}</style>` +
+    `<style>${core.generateCss(cfg)}</style>` +
+    `</head><body>${demoBody(cfg)}</body></html>`
+  )
+}

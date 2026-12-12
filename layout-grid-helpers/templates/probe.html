@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout grid probe — __LAYOUT_TITLE__</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f6f7f9; color: #1c2230; }
+  header { padding: 18px 22px; background: #111827; color: #fff; }
+  header h1 { margin: 0 0 4px; font-size: 18px; }
+  header p { margin: 0; color: #c7d0dd; font-size: 12px; }
+  main { padding: 18px 22px 60px; max-width: 1200px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .controls label { font-weight: 600; }
+  input[type=number] { width: 92px; padding: 5px 7px; font: inherit; }
+  button { padding: 6px 11px; font: inherit; cursor: pointer; border: 1px solid #9aa4b2; background: #fff; border-radius: 6px; }
+  button:hover { background: #eef1f5; }
+  button:disabled { opacity: .5; cursor: default; }
+  .status { color: #4b5563; font-size: 12px; }
+  .stage { overflow: auto; border: 1px solid #cbd2dc; background: #fff; border-radius: 8px; margin-bottom: 16px; }
+  iframe { display: block; border: 0; background: #fff; }
+  .card { background: #fff; border: 1px solid #cbd2dc; border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+  .card.bad { border-color: #dc2626; }
+  .card.ok { border-color: #16a34a; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; }
+  .card h3 span { font-weight: 400; color: #6b7280; font-size: 12px; }
+  .card h4 { margin: 12px 0 6px; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; margin-bottom: 10px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #e5e7eb; }
+  th { color: #4b5563; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .pass { color: #15803d; font-weight: 600; }
+  .fail { color: #b91c1c; font-weight: 600; }
+  .summary { font-weight: 600; margin: 10px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Layout grid probe</h1>
+  <p>__LAYOUT_SOURCE__ · measures inside an iframe, so any viewport can be tested without resizing the window</p>
+</header>
+<main>
+  <div class="controls">
+    <label for="w">Viewport</label>
+    <input id="w" type="number" min="240" max="3840" step="1" value="375">
+    <button id="measure" type="button">Measure</button>
+    <button id="runAll" type="button">Run all samples</button>
+    <span class="status" id="status"></span>
+  </div>
+  <div class="controls" id="presets"></div>
+  <div class="stage"><iframe id="frame" title="layout probe" height="700"></iframe></div>
+  <div id="results"></div>
+</main>
+
+<template id="probe-body">
+__LAYOUT_BODY__
+</template>
+
+<script type="text/plain" id="probe-css">__LAYOUT_CSS__</script>
+<script type="application/json" id="probe-config">__LAYOUT_CONFIG__</script>
+
+<script type="text/plain" id="probe-js">
+(function () {
+  "use strict";
+
+  var WIDTH_KEYS = ["staticWidth", "fluidWidth", "fullWidth", "staticBleed", "fluidBleed", "fullBleed"];
+  var WIDTH_LABELS = {
+    staticWidth: "static-width",
+    fluidWidth: "fluid-width",
+    fullWidth: "full-width",
+    staticBleed: "static-bleed",
+    fluidBleed: "fluid-bleed",
+    fullBleed: "full-bleed"
+  };
+
+  var cfg = JSON.parse(document.getElementById("config").textContent);
+  var bps = cfg.breakpoints.slice().sort(function (a, b) { return a.designWidth - b.designWidth; });
+  var last = bps[bps.length - 1];
+
+  function selectBp(viewport) {
+    var selected = bps[0];
+    for (var i = 0; i < bps.length; i += 1) {
+      if (viewport >= bps[i].designWidth) selected = bps[i];
+    }
+    return selected;
+  }
+
+  function expected(bp, viewport, scrollbar) {
+    var visible = Math.max(0, viewport - scrollbar);
+    var C = bp.contentWidth;
+    var M = bp.sideMargin;
+    var Cmax = last.contentWidth;
+    var Fmax = last.designWidth;
+    var widths = {
+      staticWidth: Math.min(C, visible),
+      fluidWidth: Math.min(Math.max(visible - 2 * M, 0), Cmax),
+      fullWidth: Math.max(visible - 2 * M, 0),
+      staticBleed: Math.min(visible, bp.designWidth),
+      fluidBleed: Math.min(visible, Fmax),
+      fullBleed: visible
+    };
+    var out = {};
+    for (var i = 0; i < WIDTH_KEYS.length; i += 1) {
+      var key = WIDTH_KEYS[i];
+      out[key] = { width: widths[key], left: (visible - widths[key]) / 2 };
+    }
+    return out;
+  }
+
+  function measure() {
+    var viewport = window.innerWidth;
+    var visible = document.documentElement.clientWidth;
+    var scrollbar = viewport - visible;
+    var bp = selectBp(viewport);
+    var exp = expected(bp, viewport, scrollbar);
+    var section = document.querySelector(".probe-section");
+    var sectionRect = section.getBoundingClientRect();
+
+    var rows = WIDTH_KEYS.map(function (key) {
+      var el = document.querySelector('[data-probe="' + key + '"]');
+      var rect = el.getBoundingClientRect();
+      var actualWidth = rect.width;
+      var actualLeft = rect.left - sectionRect.left;
+      return {
+        key: key,
+        label: WIDTH_LABELS[key],
+        expectedWidth: exp[key].width,
+        expectedLeft: exp[key].left,
+        actualWidth: actualWidth,
+        actualLeft: actualLeft,
+        ok: Math.abs(actualWidth - exp[key].width) <= 0.5 && Math.abs(actualLeft - exp[key].left) <= 0.5
+      };
+    });
+
+    var gridRows = [];
+    if (cfg.hasGrid) {
+      var grid = document.querySelector(".probe-grid");
+      var full = document.querySelector('[data-probe="grid-full"]');
+      var spanEl = document.querySelector('[data-probe="grid-span"]');
+      var style = window.getComputedStyle(grid);
+      var tracks = style.gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+      var gap = parseFloat(style.columnGap) || 0;
+      var gridWidth = grid.getBoundingClientRect().width;
+      var track = (gridWidth - (bp.columns - 1) * bp.gutter) / bp.columns;
+      var span = Math.min(2, bp.columns);
+      var expectedSpan = span * track + (span - 1) * bp.gutter;
+      var fullWidth = full.getBoundingClientRect().width;
+      var spanWidth = spanEl.getBoundingClientRect().width;
+      gridRows = [
+        { label: "track count", expected: bp.columns, actual: tracks, ok: tracks === bp.columns },
+        { label: "column-gap", expected: bp.gutter, actual: gap, ok: Math.abs(gap - bp.gutter) <= 0.5 },
+        { label: "bare cell width", expected: gridWidth, actual: fullWidth, ok: Math.abs(fullWidth - gridWidth) <= 0.5 },
+        { label: "span " + span + " width", expected: expectedSpan, actual: spanWidth, ok: Math.abs(spanWidth - expectedSpan) <= 0.5 }
+      ];
+    }
+
+    var overflow = document.documentElement.scrollWidth === document.documentElement.clientWidth;
+
+    return {
+      type: "layout-probe-report",
+      viewport: viewport,
+      visible: visible,
+      scrollbar: scrollbar,
+      breakpoint: bp.name,
+      breakpointLabel: bp.label,
+      rows: rows,
+      grid: gridRows,
+      overflow: overflow,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      ok:
+        rows.every(function (row) { return row.ok; }) &&
+        gridRows.every(function (row) { return row.ok; }) &&
+        overflow
+    };
+  }
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "layout-probe-measure") return;
+    var report = measure();
+    report.id = data.id;
+    if (window.parent !== window) window.parent.postMessage(report, "*");
+  });
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  var CONFIG = JSON.parse(document.getElementById("probe-config").textContent);
+  var frame = document.getElementById("frame");
+  var results = document.getElementById("results");
+  var statusEl = document.getElementById("status");
+  var input = document.getElementById("w");
+  var measureButton = document.getElementById("measure");
+  var runAllButton = document.getElementById("runAll");
+  var presetBar = document.getElementById("presets");
+
+  var seq = 0;
+  var pending = null;
+  var busy = false;
+  var readyResolve;
+  var ready = new Promise(function (resolve) { readyResolve = resolve; });
+
+  function fmt(value) {
+    return String(Math.round(value * 10) / 10);
+  }
+
+  function cellValue(width, left) {
+    return Math.round(width) + "@" + fmt(left);
+  }
+
+  function delta(actual, expectedValue) {
+    var value = Math.round((actual - expectedValue) * 10) / 10;
+    return (value > 0 ? "+" : "") + fmt(value);
+  }
+
+  function buildDoc() {
+    var css = document.getElementById("probe-css").textContent;
+    var configText = document.getElementById("probe-config").textContent.replace(/</g, "\\u003c");
+    var inner = document.getElementById("probe-js").textContent;
+    var body = document.getElementById("probe-body").innerHTML;
+    var v = CONFIG.varPrefix;
+
+    var base = [
+      "html,body{margin:0;padding:0}",
+      "body{font:12px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;background:#fff;color:#111}",
+      "html{overflow-y:scroll}",
+      ".probe-section{width:100%}",
+      ".probe-box{height:18px;outline:1px solid rgba(0,0,0,.35);font-size:10px;line-height:18px;overflow:hidden;white-space:nowrap}",
+      ".probe-grid-wrap{width:min(var(--" + v + "-content-width),100%);margin-inline:auto}",
+      '.probe-grid [data-probe^="grid-"]{min-height:18px;outline:1px solid rgba(0,0,0,.35);font-size:10px;padding:2px 4px}',
+      ".probe-spacer{height:1200px}"
+    ].join("");
+
+    return (
+      '<!doctype html><html><head><meta charset="utf-8"><style>' +
+      base +
+      "</style><style>" +
+      css +
+      "</style></head><body>" +
+      body +
+      '<script type="application/json" id="config">' +
+      configText +
+      "<\/script>" +
+      "<script>" +
+      inner +
+      "<\/script></body></html>"
+    );
+  }
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "layout-probe-report") return;
+    if (pending && data.id === pending.id) {
+      var request = pending;
+      pending = null;
+      clearTimeout(request.timer);
+      request.resolve(data);
+    }
+  });
+
+  function measure(width) {
+    return ready.then(function () {
+      return new Promise(function (resolve, reject) {
+        var id = ++seq;
+        frame.style.width = width + "px";
+        var timer = setTimeout(function () {
+          if (pending && pending.id === id) {
+            pending = null;
+            reject(new Error("timeout at " + width + "px"));
+          }
+        }, 3000);
+        pending = { id: id, resolve: resolve, reject: reject, timer: timer };
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            try {
+              frame.contentWindow.postMessage({ type: "layout-probe-measure", id: id }, "*");
+            } catch (error) {
+              pending = null;
+              clearTimeout(timer);
+              reject(error);
+            }
+          });
+        });
+      });
+    });
+  }
+
+  function render(report) {
+    var rows = report.rows
+      .map(function (row) {
+        return (
+          "<tr>" +
+          "<td>" + row.label + "</td>" +
+          '<td class="num">' + cellValue(row.expectedWidth, row.expectedLeft) + "</td>" +
+          '<td class="num">' + cellValue(row.actualWidth, row.actualLeft) + "</td>" +
+          '<td class="num">' + delta(row.actualWidth, row.expectedWidth) + "</td>" +
+          '<td class="num">' + delta(row.actualLeft, row.expectedLeft) + "</td>" +
+          '<td class="' + (row.ok ? "pass" : "fail") + '">' + (row.ok ? "pass" : "fail") + "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+
+    var gridRows = report.grid
+      .map(function (row) {
+        return (
+          "<tr><td>" + row.label + "</td>" +
+          '<td class="num">' + fmt(row.expected) + "</td>" +
+          '<td class="num">' + fmt(row.actual) + "</td>" +
+          '<td class="' + (row.ok ? "pass" : "fail") + '">' + (row.ok ? "pass" : "fail") + "</td></tr>"
+        );
+      })
+      .join("");
+
+    var card = document.createElement("div");
+    card.className = "card " + (report.ok ? "ok" : "bad");
+    card.innerHTML =
+      "<h3>Viewport " + report.viewport +
+      ' <span>visible ' + report.visible + " · scrollbar " + report.scrollbar + " · " + report.breakpointLabel + "</span></h3>" +
+      "<table><thead><tr><th>Class</th><th>Expected</th><th>Actual</th><th>Δ width</th><th>Δ left</th><th>Result</th></tr></thead><tbody>" +
+      rows +
+      "</tbody></table>" +
+      (report.grid.length
+        ? "<h4>Grid</h4><table><thead><tr><th>Check</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead><tbody>" +
+          gridRows +
+          "</tbody></table>"
+        : "") +
+      '<p class="' + (report.overflow ? "pass" : "fail") + '">Overflow: ' +
+      (report.overflow ? "none" : "document scrolls sideways") +
+      " · scrollWidth " + report.scrollWidth + " / clientWidth " + report.clientWidth + "</p>";
+
+    results.appendChild(card);
+  }
+
+  function summarize() {
+    var cards = results.querySelectorAll(".card");
+    var bad = results.querySelectorAll(".card.bad").length;
+    var summary = document.getElementById("summary");
+    if (!summary) {
+      summary = document.createElement("p");
+      summary.id = "summary";
+      results.prepend(summary);
+    }
+    summary.className = "summary " + (bad ? "fail" : "pass");
+    summary.textContent = cards.length + " width(s) checked · " + (cards.length - bad) + " pass · " + bad + " fail";
+  }
+
+  function setBusy(value) {
+    busy = value;
+    measureButton.disabled = value;
+    runAllButton.disabled = value;
+    presetBar.querySelectorAll("button").forEach(function (button) { button.disabled = value; });
+  }
+
+  async function measureOne(width) {
+    if (busy) return;
+    results.innerHTML = "";
+    setBusy(true);
+    statusEl.textContent = "Measuring " + width + "px…";
+    try {
+      render(await measure(width));
+      summarize();
+      statusEl.textContent = "Done.";
+    } catch (error) {
+      statusEl.textContent = "Error: " + error.message;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  measureButton.addEventListener("click", function () {
+    measureOne(Number(input.value));
+  });
+
+  runAllButton.addEventListener("click", async function () {
+    if (busy) return;
+    results.innerHTML = "";
+    setBusy(true);
+    var samples = CONFIG.samples;
+    var failed = false;
+    for (var i = 0; i < samples.length; i += 1) {
+      statusEl.textContent = "Measuring " + samples[i] + "px (" + (i + 1) + "/" + samples.length + ")…";
+      try {
+        render(await measure(samples[i]));
+      } catch (error) {
+        statusEl.textContent = "Error: " + error.message;
+        failed = true;
+        break;
+      }
+    }
+    summarize();
+    if (!failed) statusEl.textContent = "Done.";
+    setBusy(false);
+  });
+
+  [375, 768, 1024, 1440].forEach(function (width) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = String(width);
+    button.addEventListener("click", function () {
+      input.value = String(width);
+      measureOne(width);
+    });
+    presetBar.appendChild(button);
+  });
+
+  frame.addEventListener("load", readyResolve, { once: true });
+  frame.srcdoc = buildDoc();
+})();
+</script>
+</body>
+</html>

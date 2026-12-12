@@ -1,0 +1,49 @@
+{
+  "source": {
+    "title": "Worked example — four breakpoints",
+    "url": "https://confluence.example.com/spaces/LAYOUT/pages/000000000/Layout+helpers",
+    "version": 1
+  },
+  "prefix": "l",
+  "varPrefix": "layout",
+  "configPrefix": "grid",
+  "scrollbar": 15,
+  "breakpoints": [
+    {
+      "name": "sm",
+      "label": "SM",
+      "contentWidth": 343,
+      "sideMargin": 16,
+      "columns": 2,
+      "gutter": 12
+    },
+    {
+      "name": "md",
+      "label": "MD",
+      "contentWidth": 704,
+      "sideMargin": 32,
+      "columns": 6,
+      "gutter": 16
+    },
+    {
+      "name": "lg",
+      "label": "LG",
+      "contentWidth": 936,
+      "sideMargin": 44,
+      "columns": 12,
+      "gutter": 24
+    },
+    {
+      "name": "xl",
+      "label": "XL",
+      "contentWidth": 1312,
+      "sideMargin": 64,
+      "columns": 12,
+      "gutter": 32
+    }
+  ],
+  "options": {
+    "includeGrid": true,
+    "includeScrollbarGutter": true
+  }
+}
