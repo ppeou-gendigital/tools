@@ -1,0 +1,63 @@
+# Build the studio page and publish it to gh-pages/layout-grid-studio/.
+#
+# The repository serves Pages from the gh-pages branch with the legacy builder.
+# Do not switch Pages to "GitHub Actions": the aics Storybook deploy pushes to
+# the same branch. Publishing here uses keep_files so sibling folders (aics/)
+# and .nojekyll survive, and shares the aics concurrency group so the two
+# deploys serialize instead of racing.
+
+name: Deploy layout grid studio to GitHub Pages
+
+on:
+  push:
+    branches:
+      - tool/layout-grid-studio
+    paths:
+      - 'studio/**'
+      - 'layout-grid-helpers/**'
+      - '.github/workflows/deploy-layout-studio-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: github-pages-gh-pages-write
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - name: Install studio dependencies
+        working-directory: studio
+        run: npm ci
+      - name: Check the committed bundle is current
+        working-directory: studio
+        run: npm run check
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the studio page
+        run: |
+          mkdir -p dist
+          node layout-grid-helpers/scripts/generate-layout.mjs \
+            layout-grid-helpers/templates/breakpoints.example.json \
+            --target studio --out dist/index.html
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist
+          destination_dir: layout-grid-studio
+          keep_files: true
+          commit_message: Deploy layout grid studio (${{ github.sha }})
