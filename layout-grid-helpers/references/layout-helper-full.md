@@ -1,19 +1,21 @@
 # Layout helpers
 
-A two-layer layout system for page width and in-section columns. Both layers read the same CSS
-variables and the same breakpoint table, so a width and its columns can never disagree.
+A layout system for page width, in-section columns, and equal-width card decks. All three read the
+same CSS variables and the same breakpoint table, so a width and its columns can never disagree.
 
 - **Width classes** decide how wide an element is. There are six, and you add them by hand.
   `.l-fluid-width` is the default and is applied once, at setup.
 - **The grid** (`.l-grid` and its items) divides that width into the design's columns.
+- **The flex deck** (`.l-flex` and its items) divides that width into a designed number of equal
+  cards, with a trailing row that can align.
 
-Because both layers share one mapping block, neither hard-codes a breakpoint count. N breakpoints
-produce N − 1 media queries, and they appear in only two places: the mapping block and the grid's
-item rule.
+All three share one mapping block, so none hard-codes a breakpoint count. N breakpoints
+produce N − 1 media queries, and they appear in only three places: the mapping block, the grid's
+item rule, and the flex deck.
 
-You supply one row per breakpoint: content width, side margin, column count and gutter. Everything
-else here is copy-paste. The measured tables are generated from those rows, so never retype one by
-hand.
+You supply one row per breakpoint: content width, side margin, column count, gutter, and optionally
+a row gutter. Everything else here is copy-paste. The measured tables are generated from those rows,
+so never retype one by hand.
 
 > **Heads up:** a breakpoint is a media query, and a media query counts the classic scrollbar while a
 > percentage does not. Every width in this document is therefore a **viewport** width, and the
@@ -43,6 +45,10 @@ hand.
 12. Subgrid
 13. Placement
 14. Grid gotchas
+
+**The flex deck**
+
+15. Flex decks
 
 **Appendix**
 
@@ -154,7 +160,10 @@ Do not use a width class for:
 Use the grid for content that must line up with the design's columns: a text-and-media split, a card
 row whose outer edges align with the grid, a footer's link columns. A row of cards that only needs to
 fill the space is simpler as `repeat(auto-fit, minmax(…, 1fr))` in the component's CSS, because it
-does not claim to align with anything.
+does not claim to align with anything. A deck whose count is a design decision per breakpoint, and
+whose short last row has to sit left, centre or right, is the third case: use the flex deck in
+section 15. The grid, the flex deck and `auto-fit` share the same width class and differ only in how
+they divide it.
 
 ## 3. Breakpoints
 
@@ -214,7 +223,8 @@ wiring.
 
 Two layers, one job each.
 
-- **Config** is the design team's data: four numbers per breakpoint, written as literals. The
+- **Config** is the design team's data: four numbers per breakpoint, plus an optional row gutter,
+  written as literals. The
   breakpoint comes first in the name, so the block reads like the design table, one row of values
   per breakpoint. It is declared once in `:root`, and nothing else ever assigns it.
 - **Layout** is the interface the stylesheet reads: one value per property for the current
@@ -243,6 +253,7 @@ media query thresholds, and those are the design widths from the same spec.
   --grid-sm-config-side-margin: <M of SM>;
   --grid-sm-config-columns: <N of SM>;
   --grid-sm-config-gutter: <G of SM>;
+  --grid-sm-config-row-gutter: <RG of SM, or G>;
 
   /* … one group per remaining breakpoint … */
 
@@ -250,6 +261,7 @@ media query thresholds, and those are the design widths from the same spec.
   --grid-xl-config-side-margin: <M of the largest breakpoint>;
   --grid-xl-config-columns: <N of the largest breakpoint>;
   --grid-xl-config-gutter: <G of the largest breakpoint>;
+  --grid-xl-config-row-gutter: <RG of the largest breakpoint, or G>;
 }
 
 /* layout — what the stylesheet reads, resolved for the current breakpoint. */
@@ -258,6 +270,7 @@ media query thresholds, and those are the design widths from the same spec.
   --layout-side-margin: var(--grid-sm-config-side-margin);
   --layout-columns: var(--grid-sm-config-columns);
   --layout-gutter: var(--grid-sm-config-gutter);
+  --layout-row-gutter: var(--grid-sm-config-row-gutter);
 
   /* constants: the caps the fluid classes converge on */
   --layout-content-width-max: var(--grid-xl-config-content-width);
@@ -270,6 +283,7 @@ media query thresholds, and those are the design widths from the same spec.
     --layout-side-margin: var(--grid-md-config-side-margin);
     --layout-columns: var(--grid-md-config-columns);
     --layout-gutter: var(--grid-md-config-gutter);
+    --layout-row-gutter: var(--grid-md-config-row-gutter);
   }
 }
 
@@ -281,6 +295,7 @@ media query thresholds, and those are the design widths from the same spec.
     --layout-side-margin: var(--grid-xl-config-side-margin);
     --layout-columns: var(--grid-xl-config-columns);
     --layout-gutter: var(--grid-xl-config-gutter);
+    --layout-row-gutter: var(--grid-xl-config-row-gutter);
   }
 }
 ```
@@ -293,21 +308,25 @@ Filled in with the four breakpoints above:
   --grid-sm-config-side-margin: 16px;
   --grid-sm-config-columns: 2;
   --grid-sm-config-gutter: 12px;
+  --grid-sm-config-row-gutter: 12px;
 
   --grid-md-config-content-width: 704px;
   --grid-md-config-side-margin: 32px;
   --grid-md-config-columns: 6;
   --grid-md-config-gutter: 16px;
+  --grid-md-config-row-gutter: 16px;
 
   --grid-lg-config-content-width: 936px;
   --grid-lg-config-side-margin: 44px;
   --grid-lg-config-columns: 12;
   --grid-lg-config-gutter: 24px;
+  --grid-lg-config-row-gutter: 24px;
 
   --grid-xl-config-content-width: 1312px;
   --grid-xl-config-side-margin: 64px;
   --grid-xl-config-columns: 12;
   --grid-xl-config-gutter: 32px;
+  --grid-xl-config-row-gutter: 32px;
 }
 
 :root {
@@ -315,6 +334,7 @@ Filled in with the four breakpoints above:
   --layout-side-margin: var(--grid-sm-config-side-margin);
   --layout-columns: var(--grid-sm-config-columns);
   --layout-gutter: var(--grid-sm-config-gutter);
+  --layout-row-gutter: var(--grid-sm-config-row-gutter);
 
   --layout-content-width-max: var(--grid-xl-config-content-width);
   --layout-side-margin-max: var(--grid-xl-config-side-margin);
@@ -326,6 +346,7 @@ Filled in with the four breakpoints above:
     --layout-side-margin: var(--grid-md-config-side-margin);
     --layout-columns: var(--grid-md-config-columns);
     --layout-gutter: var(--grid-md-config-gutter);
+    --layout-row-gutter: var(--grid-md-config-row-gutter);
   }
 }
 
@@ -335,6 +356,7 @@ Filled in with the four breakpoints above:
     --layout-side-margin: var(--grid-lg-config-side-margin);
     --layout-columns: var(--grid-lg-config-columns);
     --layout-gutter: var(--grid-lg-config-gutter);
+    --layout-row-gutter: var(--grid-lg-config-row-gutter);
   }
 }
 
@@ -344,6 +366,7 @@ Filled in with the four breakpoints above:
     --layout-side-margin: var(--grid-xl-config-side-margin);
     --layout-columns: var(--grid-xl-config-columns);
     --layout-gutter: var(--grid-xl-config-gutter);
+    --layout-row-gutter: var(--grid-xl-config-row-gutter);
   }
 }
 ```
@@ -1375,7 +1398,9 @@ blaming the tracks.
 `repeat(auto-fit, minmax(…, 1fr))` inside the component is simpler, adapts without a breakpoint table,
 and is right for a row of cards that may wrap. Use `.l-grid` when the items must land on *these* tracks
 and align with the content around them; the lane count then becomes a design decision rather than a
-function of width.
+function of width. When the count *is* a design decision but the cards do not need to land on the
+page's tracks, section 15's flex deck is the smaller tool: one count hook on the deck instead of one
+span hook per card.
 
 ### 14.6 `1fr` floors at `min-content`
 
@@ -1404,6 +1429,229 @@ three per row — the rows sit flush against each other while the cells in a row
 with `padding-block` on the cells: padding is inside the track, so the cells stop lining up with
 everything stacked above and below them, and that alignment is why the grid was chosen.
 
+## 15. Flex decks
+
+A flex deck divides a width into **equal cards** and lets the count be a design decision per
+breakpoint. It is the third way to divide a width, next to the grid and a component-local `auto-fit`:
+
+```
+width class   how wide: C, or wider, or edge to edge
+flex deck     that width cut into n equal cards, n chosen per breakpoint
+```
+
+Three names, with the same BEM logic as the grid:
+
+| Class | Role |
+|---|---|
+| `.l-flex` | the deck — one per card row |
+| `.l-flex__item` | a card; required, because a deck may hold non-card children |
+| `.l-flex--start`, `.l-flex--center`, `.l-flex--end` | the base alignment; optional |
+
+The deck exists because `repeat(auto-fit, minmax(…, 1fr))` chooses the count from the width, while
+here the count is designed: **1 at SM, 2 at MD, 3 at LG, 4 at XL**. A grid can express that too, but
+then every card needs a span hook. The flex deck puts one count hook on the deck and leaves the cards
+plain.
+
+### 15.1 Counts
+
+The count is a breakpoint-keyed custom property on the deck:
+
+| Hook | Meaning | Unset |
+|---|---|---|
+| `--layout-flex-count-<breakpoint>` | cards per line in that breakpoint | the nearest smaller breakpoint; `1` at the base |
+
+```css
+/* flex — equal-width items, a per-breakpoint count, and a trailing-row alignment */
+.l-flex {
+  /* reset, not default — a nested deck does not inherit its parent's hooks */
+  --layout-flex-count-sm: initial;
+  --layout-flex-count-md: initial;
+  --layout-flex-count-lg: initial;
+  --layout-flex-count-xl: initial;
+  --layout-flex-align-sm: initial;
+  --layout-flex-align-md: initial;
+  --layout-flex-align-lg: initial;
+  --layout-flex-align-xl: initial;
+
+  --layout-flex-count: var(--layout-flex-count-sm, 1);
+  --layout-flex-justify: var(--layout-flex-align-sm, start);
+
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--layout-row-gutter);
+  column-gap: var(--layout-gutter);
+  justify-content: var(--layout-flex-justify);
+}
+```
+
+One media query per breakpoint after the base re-points the two resolved values. The chain is
+cumulative, like the grid's span fallback:
+
+```css
+@media (min-width: 768px) {
+  .l-flex {
+    --layout-flex-count: var(--layout-flex-count-md, var(--layout-flex-count-sm, 1));
+    --layout-flex-justify: var(--layout-flex-align-md, var(--layout-flex-align-sm, start));
+  }
+}
+```
+
+An unset breakpoint inherits the nearest smaller one. Set only the breakpoints where the count
+changes:
+
+```html
+<div class="l-flex"
+     style="--layout-flex-count-sm:1;--layout-flex-count-md:2;--layout-flex-count-lg:3;--layout-flex-count-xl:4">
+```
+
+Counts are capped by common sense, not CSS. More cards per line than the breakpoint has tracks is
+legal — nothing overflows — but the cards stop lining up with the grid around them. Keep `n ≤ N`
+where the deck sits beside grid content.
+
+### 15.2 Items
+
+Every card carries `.l-flex__item`. The item rule is what knows the count:
+
+```css
+.l-flex > .l-flex__item {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  flex: 0 1 calc((100% - (var(--layout-flex-count) - 1) * var(--layout-gutter)) / var(--layout-flex-count) - 0.02px);
+}
+```
+
+- **`flex: 0 1 <basis>`** — do not grow, may shrink, start from one equal share. An item that grows
+  would fill the trailing free space and erase the alignment.
+- **`min-inline-size: 0`** — long content shrinks instead of overflowing, the same reason the grid
+  uses `minmax(0, 1fr)`.
+- **The basis** is `(C − (n − 1) × G) / n`: `n` cards plus the `n − 1` gutters between them.
+- **The `0.02px` reserve** absorbs subpixel rounding. Browsers lay items out at fractional widths, so
+  `3 × 296.0000001` can exceed the line and wrap the third card to a row of its own. The reserve is
+  500× below the 0.5px tolerance the probe uses.
+
+The item class is explicit, unlike the grid's cells, because a deck is also a flex container for
+ordinary content: a caption, a spacer, a "load more" button. Opting in keeps the rule from turning
+those into cards.
+
+### 15.3 Alignment
+
+`justify-content` aligns every flex line inside the deck. A full line has no free space, so only the
+short trailing line visibly moves — which is the effect the design asks for.
+
+Alignment is a hook as well, so it can change per breakpoint:
+
+| Hook | Value | Unset |
+|---|---|---|
+| `--layout-flex-align-<breakpoint>` | `start`, `center`, or `end` | the nearest smaller breakpoint; `start` at the base |
+
+The three classes are shorthand for the **base** breakpoint only:
+
+```css
+.l-flex--start  { --layout-flex-align-sm: start; }
+.l-flex--center { --layout-flex-align-sm: center; }
+.l-flex--end    { --layout-flex-align-sm: end; }
+```
+
+An inline hook beats the class, and every later breakpoint inherits it until another hook overrides
+it. This deck is left at SM, centred from MD through LG, and right at XL:
+
+```html
+<div class="l-flex l-flex--start"
+     style="--layout-flex-count-sm:1;--layout-flex-count-md:2;--layout-flex-count-lg:3;--layout-flex-count-xl:4;
+            --layout-flex-align-md:center;--layout-flex-align-xl:end">
+```
+
+`start` and `end` are logical keywords, so the deck mirrors under `dir="rtl"` with no second
+declaration. Never set `left` or `right`: those do not mirror.
+
+### 15.4 Row gutter
+
+The horizontal gap is the breakpoint's column gutter `G`, the same value the grid uses. The vertical
+gap is a separate value, `rowGutter`, because a card deck usually wants more air between rows than
+between cards, and often a different amount per breakpoint. It defaults to `G`:
+
+```css
+--layout-row-gutter: var(--grid-<bp>-config-row-gutter);
+```
+
+The generated sheet maps it beside `--layout-gutter` and reads it only in the deck:
+
+```css
+row-gap: var(--layout-row-gutter);
+column-gap: var(--layout-gutter);
+```
+
+The grid and the subgrid never read `--layout-row-gutter`, so adding `rowGutter` to a config changes
+flex decks and nothing else. Supply it on the row when the design has one:
+
+```json
+{ "name": "md", "label": "MD", "contentWidth": 704, "sideMargin": 32,
+  "columns": 6, "gutter": 16, "rowGutter": 40 }
+```
+
+### 15.5 Worked example — seven cards
+
+The example config with the user's counts: **1 at SM, 2 at MD, 3 at LG, 4 at XL**.
+
+| Breakpoint | n | RG | Card | Seven cards | Last row | Free |
+|---|---|---|---|---|---|---|
+| SM | 1 | 12 | 343 | seven rows of 1 | 1 of 1 | — |
+| MD | 2 | 16 | 344 | 2 + 2 + 2 + 1 | 1 of 2 | 360 |
+| LG | 3 | 24 | 296 | 3 + 3 + 1 | 1 of 3 | 640 |
+| XL | 4 | 32 | 304 | 4 + 3 | 3 of 4 | 336 |
+
+"Free" is the unused width on the last line: `C − (last × card + (last − 1) × G)`. A centred last
+line splits it evenly, so at MD the single card sits 180px from each edge; `end` puts it flush right;
+`start` flush left. When the last line is full there is no free space, and the alignment has nothing
+to move.
+
+### 15.6 Flex, grid, or auto-fit
+
+| The deck… | Use |
+|---|---|
+| has a designed count per breakpoint, and the trailing row must align | `.l-flex` with count hooks |
+| must land on the page's tracks and align with grid content across rows | `.l-grid` with span hooks |
+| only has to fill the space and wrap when it runs out | `repeat(auto-fit, minmax(…, 1fr))` in the component |
+| needs cards of different widths | the grid, with spans |
+
+A flex deck and a grid look identical while every row is full. They differ at the edges: the grid
+shares the page's tracks exactly, while the deck divides its own width into equal cards. Choose by
+what the neighbouring sections must line up with.
+
+### 15.7 Flex gotchas
+
+**A count larger than the breakpoint's columns is legal but misaligned.** Five cards on a two-track
+breakpoint wrap across the content width; nothing overflows, but the cards no longer match the grid
+above. Clamp the count in the component or add a narrower breakpoint.
+
+**A nested deck needs its own count.** The deck resets both hook families, so a deck inside an
+`l-flex__item` does not inherit the outer count. That is correct — the inner deck divides the card,
+not the page — but the nested deck must sit inside its own item if it should share a line with other
+cards:
+
+```html
+<div class="l-flex" style="--layout-flex-count-lg:3">
+  <div class="l-flex__item">card</div>
+  <div class="l-flex__item">
+    <div class="l-flex" style="--layout-flex-count-lg:2">…</div>
+  </div>
+</div>
+```
+
+Putting `.l-flex` directly on an `.l-flex__item` makes that card a deck; its children start a new
+line inside the card.
+
+**Subpixel rounding.** A card may measure `295.9999` or `296.0001`. Compare with a tolerance (0.5px),
+not equality, and leave the `0.02px` reserve in the formula. Removing it to "fix" a 0.02px difference
+trades a harmless measurement for a card wrapping to its own row.
+
+**RTL.** `row-gap`, `column-gap`, and the logical `start`/`end` values follow the writing mode. If a
+deck reads wrong under `rtl`, look for a physical `margin-left` inside a card, not in the deck.
+
+**Card padding is inside the card.** The basis includes the whole card box and the item rule sets
+`box-sizing: border-box`, so padding does not change the count. Padding on the *deck* would inset the
+first and last card from the content edge, exactly like padding on a grid element.
+
 ---
 
 ## Appendix
@@ -1416,12 +1664,17 @@ are. The grid was verified at thirteen widths from 375 to 3840. The checks cover
 width, gap, full span, span 2, a start in every breakpoint with three or more tracks, the subgrid
 offsets, the nesting reset, and the footer example: a 6 / 6 row whose right half is a subgrid of three
 2-track cells, checked on both routes at the four design widths (viewports 390 / 783 / 1039 / 1455) and
-at every sampled width from 375 to 3840. In that implementation:
+at every sampled width from 375 to 3840. The flex deck was verified at the same sixteen widths: the
+seven-card sample held 1 / 2 / 3 / 4 cards per line with card widths of 343 / 344 / 296 / 304, the
+trailing row landed at start, centre and end, a two-hook sparse deck carried its count through the
+unset breakpoints, and a row-gutter variant of 40 / 8 measured differently from the column gutter. In
+that implementation:
 
 - the config and mapping blocks, contract and matrix live in one global stylesheet, above every
   component;
-- the same sheet carries the grid, item and subgrid rules, three blocks with three media queries between
-  them, and these are the only breakpoint-keyed rules in the file;
+- the same sheet carries the grid, item and subgrid rules, three blocks with three media queries
+  between them, plus the flex deck and its item rule, and these are the only breakpoint-keyed rules
+  in the file;
 - **there is no ancestor container.** Every section's direct child gets one of the six classes once, at
   setup, from a default pass; a block that needs another width replaces it from its own `decorate`
   function. An element with no class fills its parent, which is the one failure mode to watch;
@@ -1452,6 +1705,7 @@ stale table in the documentation is the same failure, one step further from the 
 | `--grid-<breakpoint>-config-side-margin` | side margin `M`, literal px |
 | `--grid-<breakpoint>-config-columns` | column count `N` |
 | `--grid-<breakpoint>-config-gutter` | gutter `G`, literal px |
+| `--grid-<breakpoint>-config-row-gutter` | row gap between flex rows, literal px; defaults to `G` |
 
 **Layout** — the values the stylesheet reads.
 
@@ -1461,6 +1715,7 @@ stale table in the documentation is the same failure, one step further from the 
 | `--layout-side-margin` | mapping block | `M` for the current breakpoint |
 | `--layout-columns` | mapping block | `N` for the current breakpoint |
 | `--layout-gutter` | mapping block | `G` for the current breakpoint |
+| `--layout-row-gutter` | mapping block | the flex deck's `row-gap`; `G` when no `rowGutter` is supplied |
 | `--layout-content-width-max` | base of the mapping block | `C` of the largest breakpoint; the cap for `fluid` |
 | `--layout-side-margin-max` | base of the mapping block | `M` of the largest breakpoint |
 | `--layout-width-min` | contract, then matrix | the element's min-width; `auto` unless the class sets one |
@@ -1468,3 +1723,7 @@ stale table in the documentation is the same failure, one step further from the 
 | `--layout-span-<breakpoint>` | component, inline | tracks the item spans in that breakpoint |
 | `--layout-start-<breakpoint>` | component, inline | start line, 1-based; `auto` when unset |
 | `--layout-span-fallback` | grid and subgrid | span used when no hook matches: full row in a grid, 1 track in a subgrid |
+| `--layout-flex-count-<breakpoint>` | component, inline | cards per line in that breakpoint; unset inherits the nearest smaller |
+| `--layout-flex-align-<breakpoint>` | component, inline or alignment class | trailing-row alignment; unset inherits the nearest smaller, `start` at the base |
+| `--layout-flex-count` | flex deck | the resolved count the item basis reads |
+| `--layout-flex-justify` | flex deck | the resolved `justify-content` |

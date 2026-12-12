@@ -1,14 +1,16 @@
 ---
 name: Layout Grid Helpers
-description: Build, adapt, and verify the two-layer width and grid layout system from a Confluence design spec. Use when a task involves page or section width, breakpoints, responsive columns, gutters, grid spans, bleeds, or composing layout helper classes for a project's own conventions.
+description: Build, adapt, and verify the width, grid, and flex-deck layout system from a Confluence design spec. Use when a task involves page or section width, breakpoints, responsive columns, gutters, grid spans, bleeds, equal-width card decks that align, or composing layout helper classes for a project's own conventions.
 ---
 
 # Layout grid helpers
 
-A two-layer layout system: **width classes** decide how wide an element is, and
-**the grid** divides that width into the design's columns. Both read the same
-CSS variables and the same breakpoint table, so a width and its columns cannot
-disagree.
+A layout system with two core layers: **width classes** decide how wide an
+element is, and **the grid** divides that width into the design's columns. A
+**flex deck** is the third in-section option: it splits a width into a designed
+number of equal cards at each breakpoint, with an alignable trailing row. All
+three read the same CSS variables and the same breakpoint table, so a width and
+its division cannot disagree.
 
 The developer supplies one row per breakpoint. Everything else is generated.
 The operational rules live in `references/layout-system.md`; read it before
@@ -46,7 +48,8 @@ answers in the config:
 - breakpoint names (`sm/md/lg/xl`, or `mobile/tablet/desktop`, or the team's own);
 - variable prefixes (`--layout-*` / `--grid-*` by default);
 - target stylesheet and architecture (EDS, vanilla, Sass, CSS Modules, Tailwind);
-- whether the page needs the grid or only the width classes.
+- whether the page needs the grid, the flex deck, only the width classes, or both
+  division helpers (`options.includeGrid`, `options.includeFlex`).
 
 Framework-specific landing instructions are in
 `references/intake-and-conventions.md`.
@@ -88,9 +91,10 @@ Apply the default width pass from the architecture's adapter (for EDS, the
 Use the decision table in `references/layout-system.md` to choose:
 
 - the one width class an element carries;
-- whether the grid is warranted (alignment) or a component-local `auto-fit`
-  grid is simpler;
+- whether the content needs the grid (tracks), a flex deck (designed count), or
+  a component-local `auto-fit` grid (fill only);
 - the per-breakpoint span and start hooks;
+- the per-breakpoint flex count and alignment hooks, and the row gutter;
 - subgrid versus a plain nested grid.
 
 Apply classes to the element that owns the width: the section's direct child,
@@ -107,7 +111,10 @@ widths. Follow `references/verification.md`. At minimum, assert:
 - `matchMedia('(min-width: <F>px)')` agrees with the breakpoint arithmetic;
 - the grid has exactly `N` tracks, the right gap, a full-row bare cell, and a
   correct span-2 cell;
-- a nested grid does not inherit the outer span.
+- a nested grid does not inherit the outer span;
+- a flex deck has `n` cards per line, the expected card width, the right row and
+  column gaps, and the trailing row at the expected edge.
+- a sparse flex hook carries through the breakpoints it does not name.
 
 Report the source page, the conventions chosen, the files written, and the
 verification result.
@@ -128,6 +135,14 @@ verification result.
 - **Spans are track counts, not ratios.** Check a span against each breakpoint's
   `N`; a larger span creates implicit tracks and sideways scroll.
 - **A wrapping grid has no row gap.** Add `row-gap` from the block's own class.
+- **Flex counts, like spans, are per breakpoint.** Check `n` against the
+  breakpoint's `N`; a larger count does not overflow but loses grid alignment.
+- **Flex items opt in with `.l-flex__item`.** Keep the item rule narrow so a
+  caption or button in the same deck is not treated as a card.
+- **A flex deck's row gap is `rowGutter`, not `G`.** The grid and subgrid never
+  read `--layout-row-gutter`.
+- **Do not remove the 0.02px flex-basis reserve.** It is what keeps the last card
+  of a full line from wrapping under subpixel rounding.
 
 ## Files
 

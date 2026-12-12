@@ -19,16 +19,17 @@ percentage does not. Every `F`, `C`, and `M` in the config is therefore a
 **viewport** width, and the visible width is `F − s` where `s` is the platform
 scrollbar (15px on Windows/Linux at 100% zoom, 0 where scrollbars overlay).
 
-## 2. The two layers
+## 2. The layers
 
 | Layer | Responsibility | Reads |
 |---|---|---|
 | Width classes | how wide an element is | `--layout-content-width`, `--layout-side-margin`, the two caps |
 | Grid | how that width is divided | `--layout-columns`, `--layout-gutter` |
+| Flex deck | how that width is split into equal cards | `--layout-flex-count-*`, `--layout-gutter`, `--layout-row-gutter` |
 
-Both resolve from one mapping block, so a width and its columns cannot disagree.
+All three resolve from one mapping block, so a width and its division cannot disagree.
 N breakpoints produce N − 1 media queries, and they appear only in the mapping
-block and the grid's item rule.
+block, the grid's item rule, and the flex deck.
 
 ## 3. Config and mapping
 
@@ -311,7 +312,81 @@ page's tracks, a footer's columns, a media object whose text starts on the same
 line as the section above. A plain nested grid is right when the inner block only
 needs an even split, because it divides the cell.
 
-## 9. Placement
+## 9. Flex decks
+
+A flex deck divides a width into equal cards with a per-breakpoint count. Use it
+instead of the grid when the count is designed but the cards do not have to land
+on the page's tracks.
+
+| Class | Role |
+|---|---|
+| `.l-flex` | the deck |
+| `.l-flex__item` | a card — explicit, because a deck may hold non-card children |
+| `.l-flex--start` / `--center` / `--end` | base alignment shorthand |
+
+Hooks, set inline by the component:
+
+| Hook | Meaning | Unset |
+|---|---|---|
+| `--layout-flex-count-<bp>` | cards per line | nearest smaller breakpoint; `1` at the base |
+| `--layout-flex-align-<bp>` | trailing-row alignment | nearest smaller; `start` at the base |
+
+```css
+.l-flex {
+  --layout-flex-count-<bp>: initial;   /* one per breakpoint */
+  --layout-flex-align-<bp>: initial;   /* one per breakpoint */
+  --layout-flex-count: var(--layout-flex-count-<base>, 1);
+  --layout-flex-justify: var(--layout-flex-align-<base>, start);
+
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--layout-row-gutter);
+  column-gap: var(--layout-gutter);
+  justify-content: var(--layout-flex-justify);
+}
+
+@media (min-width: <F of next>) {
+  .l-flex {
+    --layout-flex-count: var(--layout-flex-count-<next>, var(--layout-flex-count-<base>, 1));
+    --layout-flex-justify: var(--layout-flex-align-<next>, var(--layout-flex-align-<base>, start));
+  }
+}
+
+.l-flex > .l-flex__item {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  flex: 0 1 calc((100% - (var(--layout-flex-count) - 1) * var(--layout-gutter))
+                 / var(--layout-flex-count) - 0.02px);
+}
+```
+
+Details:
+
+- **Counts are cumulative.** Set only the breakpoints where the count changes.
+  A count above the breakpoint's `N` is legal but stops matching the grid.
+- **Items opt in.** `.l-flex > .l-flex__item` keeps captions and buttons in the
+  same deck out of the card maths.
+- **`flex: 0 1`, not `1 1`.** A growing card fills the trailing free space and
+  there is nothing left to align.
+- **The 0.02px reserve** absorbs subpixel rounding so the nth card cannot wrap on
+  a full line.
+- **Alignment is `justify-content`, per line.** Only a short trailing line has
+  free space; a full line does not move. `start`/`end` are logical, so RTL mirrors.
+- **Row gutter is separate.** `rowGutter` in the JSON defaults to `G` and maps to
+  `--layout-row-gutter`; the grid and subgrid do not read it.
+- **Nesting resets both hook families.** A deck placed directly inside an item
+  needs its own count; to share a line, wrap it in its own `.l-flex__item`.
+
+Worked numbers for the example config, seven cards, 1 · 2 · 3 · 4:
+
+| BP | n | Card | Rows | Free |
+|---|---|---|---|---|
+| SM | 1 | 343 | 7 × 1 | — |
+| MD | 2 | 344 | 2 + 2 + 2 + 1 | 360 |
+| LG | 3 | 296 | 3 + 3 + 1 | 640 |
+| XL | 4 | 304 | 4 + 3 | 336 |
+
+## 10. Placement
 
 Two rules make the system behave:
 
@@ -339,7 +414,7 @@ wider tracks are the intent. A default pass that classes every section child wil
 also class a grid placed there; place the grid inside a width-class element or
 exclude grids from the pass.
 
-## 10. Composition decision table
+## 11. Composition decision table
 
 | Intent | Reach for |
 |---|---|
@@ -350,11 +425,13 @@ exclude grids from the pass.
 | Edge-to-edge on a laptop, capped on a 4K display | `fluid-bleed` |
 | Always edge-to-edge | `full-bleed` |
 | Cards that only need to fill and wrap | component-local `repeat(auto-fit, minmax(…, 1fr))` |
+| Equal cards with a designed count per breakpoint, trailing row aligned | the flex deck |
 | Text/media split, card row, footer columns that must align to the design's tracks | the grid |
 | Item covers several tracks | `--layout-span-<bp>` on the item |
 | Item pinned to a track line | `--layout-start-<bp>` (rare) |
 | Inner rows must land on the parent's tracks | `subgrid` |
 | Inner block only needs an even split of its cell | plain nested grid |
+| Cards in one deck with different widths | the grid, with spans |
 
 A background that only has to reach the screen edge usually needs no width class:
 a section that already spans the screen is full-width for free. Use a width class
@@ -365,7 +442,7 @@ to get a background is how you end up with full-width text.
 Do not use a width class for an element inside running text (that is a `figure`
 or `blockquote` style), the grid, or overlays/modals/anything positioned.
 
-## 11. Gotchas checklist
+## 12. Gotchas checklist
 
 - **Nested width classes rely on the reset.** Without the reset, a `fluid-width`
   inside `static-width` inherits the outer floor and measures the outer width.
@@ -401,8 +478,18 @@ or `blockquote` style), the grid, or overlays/modals/anything positioned.
   the base is the commonest mistake.
 - **The grid divides whatever width it is given.** Check the grid's own inline
   padding before blaming the tracks.
+- **A flex count above the breakpoint's `N` is legal but misaligned.** Nothing
+  overflows, but the cards stop matching the adjacent grid.
+- **Flex items must carry `.l-flex__item`.** The rule is opt-in so a caption in
+  the same deck does not become a card.
+- **A nested flex deck does not inherit the outer count.** The reset is
+  deliberate; give the deck its own hooks.
+- **A flex deck's row gap is `rowGutter`, not `G`.** Set `rowGutter` per
+  breakpoint when the design gives one; the grid ignores it.
+- **Do not remove the 0.02px reserve from the flex basis.** It is what keeps the
+  nth card on the line under subpixel rounding.
 
-## 12. Verification
+## 13. Verification
 
 See `verification.md`. Generate the width matrix with `--target tables`; never
 read the reference table by eye. Use `--target probe` for the live check.

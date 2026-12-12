@@ -100,9 +100,18 @@ with the derived `F`. `Decide` blocks generation.
   ],
   "options": {
     "includeGrid": true,
+    "includeFlex": true,
     "includeScrollbarGutter": true
   }
 }
+```
+
+Optional per-row `rowGutter` sets the flex deck's vertical gap; it defaults to
+`gutter` and never changes the grid:
+
+```json
+{ "name": "md", "label": "MD", "contentWidth": 704, "sideMargin": 32,
+  "columns": 6, "gutter": 16, "rowGutter": 40 }
 ```
 
 Optional:
@@ -118,7 +127,12 @@ Optional:
     "fullBleed": "{prefix}-full-bleed",
     "grid": "{prefix}-grid",
     "cell": "{prefix}-grid__cell",
-    "subgrid": "{prefix}-grid__subgrid"
+    "subgrid": "{prefix}-grid__subgrid",
+    "flex": "{prefix}-flex",
+    "flexItem": "{prefix}-flex__item",
+    "flexStart": "{prefix}-flex--start",
+    "flexCenter": "{prefix}-flex--center",
+    "flexEnd": "{prefix}-flex--end"
   }
 }
 ```
@@ -148,7 +162,7 @@ old hook from applying; that edit reaches content, unlike a width-only change.
 
 The generated file is plain CSS. Put it in one global stylesheet **above every
 component**, in this order: config, mapping, contract, matrix, grid, item,
-subgrid. Do not split the width classes from the grid variables.
+subgrid, flex. Do not split the width classes from the grid variables.
 
 ### EDS (Edge Delivery Services)
 

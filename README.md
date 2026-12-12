@@ -137,6 +137,12 @@ git push origin HEAD:gh-pages
   dependency and the preview uses the same formulas as the CLI. The bundle is
   built from `studio/` with the same React 19 + Mantine 9 stack as the
   AEM Jump extension; `npm run check` there catches a stale bundle.
+- The flex deck is generated from the same rows: counts and trailing-row
+  alignment are breakpoint hooks on the deck (`--layout-flex-count-*`,
+  `--layout-flex-align-*`), and `rowGutter` is a separate per-breakpoint value
+  that only the deck reads. The studio preview shows three seven-card decks
+  (centre, per-breakpoint mix, end) under a width class and reports the live
+  count, trailing-row position, and card width.
 - The studio opens preview-first: viewport controls sit in a black capsule that
   floats over the top of the stage, and the editor lives in a floating card
   behind the bottom-right button. The card is non-modal, inset from the viewport

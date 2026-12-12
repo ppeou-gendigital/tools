@@ -11,11 +11,13 @@ reading the reference table by eye.
 node scripts/generate-layout.mjs breakpoints.json --target tables
 ```
 
-The output has three tables:
+The output has four tables:
 
 - the breakpoint table with derived `F`, query, and track width;
 - the width matrix, one row per sampled viewport, `width@left` per class;
-- the grid table with track width and span widths.
+- the grid table with track width and span widths;
+- the flex table with the seven-card count, card width, row pattern, and trailing free space per
+  breakpoint.
 
 Never type a cell by hand. If a table is stale, regenerate it.
 
@@ -89,7 +91,31 @@ Then:
 
 Both a nested-span leak and an overridden count are invisible in a screenshot.
 
-## 6. The probe
+## 6. Flex checks
+
+Per breakpoint, on a deck of at least `n + 1` cards:
+
+1. the number of cards on the first line equals the live count `n`;
+2. every card measures `(C − (n − 1) × G) / n`, within 0.5px;
+3. `column-gap` equals `G` and `row-gap` equals `rowGutter` (the same `G` when
+   the config omits it);
+4. a partial trailing line starts flush left for `start`, flush right for `end`,
+   and has equal left and right free space for `center`.
+
+Then:
+
+- **Sparse hooks.** Declare a count only at the base and one later breakpoint and
+  assert the breakpoints between them carry the earlier value; the same for
+  alignment. This proves the cumulative chain, not just four explicit hooks.
+- **Full lines do not assert alignment.** A full trailing line has no free space;
+  the check should report the line as full instead of inventing a position.
+- **Nesting.** A deck inside an `l-flex__item` must not inherit the outer count.
+- **Count versus columns.** A count above `N` must not overflow, but record it as
+  a misalignment; the flexible basis clamps the cards, it does not clamp `n`.
+- **Separate row gutter.** Change `rowGutter` on one breakpoint and assert only
+  `row-gap` moves; the grid's `column-gap` and the subgrid's gap must not.
+
+## 7. The probe
 
 ```bash
 node scripts/generate-layout.mjs breakpoints.json --target probe --out probe.html
@@ -107,13 +133,16 @@ of assuming 15px.
 - The report shows viewport, visible width, scrollbar, selected breakpoint, and a
   row per width class with expected, actual, delta, and pass.
 - The grid section shows track count, gap, bare-cell width, and span width.
+- The flex section checks cards per line, card width, row and column gap, and the
+  trailing row's left/right edges for the `center`, `mixed`, `end`, and `sparse`
+  decks.
 
 A passing probe is necessary, not sufficient. It checks the contract, not the
 page's composition. Confirm that each section's direct child carries exactly one
 width class, and that the grid sits in a wrapper at least as wide as the tracks
 it should fill.
 
-## 7. Regression checklist after a breakpoint change
+## 8. Regression checklist after a breakpoint change
 
 - [ ] Config rows updated in the JSON, not in the generated CSS.
 - [ ] `--target css` rerun and the generated file replaced.
@@ -121,6 +150,8 @@ it should fill.
 - [ ] `--target probe` run; all samples pass.
 - [ ] Span/start hook names still match the breakpoint names; a deleted
       breakpoint leaves no orphaned `--layout-span-<old>` in components.
+- [ ] Flex count/alignment hook names match the breakpoint names too, and a
+      deleted breakpoint leaves no orphaned `--layout-flex-count-<old>`.
 - [ ] The default pass still classes every section child, including content added
       after setup.
 - [ ] No `vw`/`dvh` reached the config; the matrix is identical with and without
