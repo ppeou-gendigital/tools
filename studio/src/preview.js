@@ -37,7 +37,8 @@ export function demoCss(cfg) {
     '.demo-band{background:#e8edf6;padding-block:8px;margin-block:10px 0}',
     '.demo-band-inner{background:#fff;padding-block:6px;outline:1px solid #d7deea}',
     // Fallback when options.includeGrid is off: plain width boxes, no grid.
-    '.demo-box{height:30px;margin-block:4px;background:#fff;outline:1px solid #dbe3ef;border-radius:8px;box-shadow:inset 3px 0 0 var(--demo-accent,#94a3b8)}',
+    // Square corners and a straight accent bar; rows are separated by spacing.
+    '.demo-box{height:30px;margin-block:10px;background-color:#fff;background-image:linear-gradient(to right,var(--demo-accent,#94a3b8) 0 2px,transparent 2px);outline:1px solid #dbe3ef}',
     '.demo-box,.demo-cell{display:flex;align-items:center;gap:4px;min-width:0}',
     '.demo-cell{min-height:30px;background:#eef7ee;outline:1px solid #9ecf9e;font-size:11px;color:#14532d;overflow:hidden}',
     '.demo-tag{flex:0 1 auto;min-width:0;padding:6px 8px;font-size:11px;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
