@@ -5,6 +5,8 @@ The studio measures real rendered widths inside an iframe, and the generator
 turns a breakpoint config into layout CSS.
 
 - Live page: <https://ppeou-gendigital.github.io/tools/layout-grid-studio/>
+- Agent entry point:
+  <https://ppeou-gendigital.github.io/tools/layout-grid-studio/AGENTS.md>
 - Branch: `tool/layout-grid-studio`
 - Remote: <https://github.com/ppeou-gendigital/tools.git>
 
@@ -29,6 +31,8 @@ turns a breakpoint config into layout CSS.
 │   └── templates/
 │       ├── breakpoints.example.json  # config shape
 │       ├── probe.html                # standalone self-check page template
+│       ├── agents.md                 # AGENTS.md template published with the page
+│       ├── llms.txt                  # index template published with the page
 │       ├── studio.html               # page shell the generator fills
 │       ├── studio.bundle.js          # prebuilt React + Mantine view, inlined
 │       ├── studio.bundle.css         # Mantine styles, inlined
@@ -88,16 +92,29 @@ turns a breakpoint config into layout CSS.
 `tool/layout-grid-studio` that touches `studio/`, `layout-grid-helpers/`, or the
 workflow itself:
 
-1. `verify` installs `studio/` and runs `npm run check`, so a stale committed
-   bundle blocks the deploy.
-2. `deploy` generates the single-file page from
-   `layout-grid-helpers/templates/breakpoints.example.json` with
-   `--target studio` and publishes it to `gh-pages/layout-grid-studio/`.
+1. `verify` installs `studio/`, runs `npm run check`, and generates both agent
+   documents into a temp dir, so a stale bundle or a broken template blocks the
+   deploy.
+2. `deploy` generates the page and the agent documents from
+   `layout-grid-helpers/templates/breakpoints.example.json` and publishes them
+   to `gh-pages/layout-grid-studio/`:
+
+   | File | Source |
+   |---|---|
+   | `index.html` | `--target studio` |
+   | `AGENTS.md` | `--target agents` (contract, tables, and the full CSS) |
+   | `llms.txt` | `--target llms` (pointers) |
+   | `REFERENCE.md` | a copy of `references/layout-helper-full.md` |
+
+   The page head carries `<link rel="alternate" type="text/markdown">` so an
+   agent that fetches the HTML can find `AGENTS.md`.
 3. The publish uses `keep_files: true` and the same concurrency group as the
    `aics` Storybook deploy, so neither deploy wipes the other's folder.
 
 The page is served by the repository's existing legacy Pages build at
-<https://ppeou-gendigital.github.io/tools/layout-grid-studio/>.
+<https://ppeou-gendigital.github.io/tools/layout-grid-studio/>. Because the
+branch root has `.nojekyll`, the `.md` and `.txt` files are served raw
+(`text/markdown`, `text/plain`), which is what an agent needs.
 
 To publish by hand (or if Actions is unavailable):
 
@@ -105,12 +122,20 @@ To publish by hand (or if Actions is unavailable):
 node layout-grid-helpers/scripts/generate-layout.mjs \
   layout-grid-helpers/templates/breakpoints.example.json \
   --target studio --out dist/index.html
+node layout-grid-helpers/scripts/generate-layout.mjs \
+  layout-grid-helpers/templates/breakpoints.example.json \
+  --target agents --out dist/AGENTS.md
+node layout-grid-helpers/scripts/generate-layout.mjs \
+  layout-grid-helpers/templates/breakpoints.example.json \
+  --target llms --out dist/llms.txt
+cp layout-grid-helpers/references/layout-helper-full.md dist/REFERENCE.md
 
 git fetch origin gh-pages
 git worktree add --detach ../pages origin/gh-pages
 rm -rf ../pages/layout-grid-studio
 mkdir -p ../pages/layout-grid-studio
-cp dist/index.html ../pages/layout-grid-studio/index.html
+cp dist/index.html dist/AGENTS.md dist/llms.txt dist/REFERENCE.md \
+  ../pages/layout-grid-studio/
 cd ../pages
 git add layout-grid-studio
 git commit -m "Deploy layout grid studio"

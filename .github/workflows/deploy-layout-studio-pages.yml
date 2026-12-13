@@ -41,6 +41,17 @@ jobs:
       - name: Check the committed bundle is current
         working-directory: studio
         run: npm run check
+      - name: Check the published documents generate
+        run: |
+          tmp="$(mktemp -d)"
+          node layout-grid-helpers/scripts/generate-layout.mjs \
+            layout-grid-helpers/templates/breakpoints.example.json \
+            --target agents --out "$tmp/AGENTS.md"
+          node layout-grid-helpers/scripts/generate-layout.mjs \
+            layout-grid-helpers/templates/breakpoints.example.json \
+            --target llms --out "$tmp/llms.txt"
+          test -s "$tmp/AGENTS.md"
+          test -s "$tmp/llms.txt"
 
   deploy:
     needs: verify
@@ -53,6 +64,15 @@ jobs:
           node layout-grid-helpers/scripts/generate-layout.mjs \
             layout-grid-helpers/templates/breakpoints.example.json \
             --target studio --out dist/index.html
+      - name: Generate the agent documents
+        run: |
+          node layout-grid-helpers/scripts/generate-layout.mjs \
+            layout-grid-helpers/templates/breakpoints.example.json \
+            --target agents --out dist/AGENTS.md
+          node layout-grid-helpers/scripts/generate-layout.mjs \
+            layout-grid-helpers/templates/breakpoints.example.json \
+            --target llms --out dist/llms.txt
+          cp layout-grid-helpers/references/layout-helper-full.md dist/REFERENCE.md
       - name: Publish to gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:

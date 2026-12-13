@@ -73,8 +73,8 @@ function parseArgs(argv) {
     }
   }
 
-  if (!["css", "tables", "json", "probe", "studio"].includes(args.target)) {
-    die(`unknown target "${args.target}" (expected css, tables, json, probe, or studio)`);
+  if (!["css", "tables", "json", "probe", "studio", "agents", "llms"].includes(args.target)) {
+    die(`unknown target "${args.target}" (expected css, tables, json, probe, studio, agents, or llms)`);
   }
 
   return args;
@@ -82,7 +82,7 @@ function parseArgs(argv) {
 
 function usage() {
   return `Usage:
-  node generate-layout.mjs <breakpoints.json> [--target css|tables|json|probe|studio] [--out <file>]
+  node generate-layout.mjs <breakpoints.json> [--target css|tables|json|probe|studio|agents|llms] [--out <file>]
 
 Targets:
   css      the generated stylesheet section (default)
@@ -90,6 +90,8 @@ Targets:
   json     the derived values, for tooling
   probe    a standalone self-checking HTML page
   studio   a self-contained config editor with a live preview
+  agents   AGENTS.md, the agent-readable contract plus the full CSS
+  llms     llms.txt, a short index of the published documents
 
 Options:
   --out    write to a file instead of stdout
@@ -174,13 +176,15 @@ function flexSample(cfg) {
   };
 }
 
-function generateTables(cfg) {
+/**
+ * The derived tables as sections, without the H1, so the standalone `tables`
+ * target and the agent document embed the same numbers from one source.
+ */
+function tableSections(cfg, { source = true } = {}) {
   const { contentWidthMax, sideMarginMax, designWidthMax } = caps(cfg);
   const lines = [];
 
-  lines.push("# Derived layout tables");
-  lines.push("");
-  if (cfg.source.title) {
+  if (source && cfg.source.title) {
     lines.push(`Source: ${cfg.source.title}${cfg.source.url ? ` <${cfg.source.url}>` : ""}${cfg.source.version != null ? `, version ${cfg.source.version}` : ""}`);
     lines.push("");
   }
@@ -259,6 +263,119 @@ function generateTables(cfg) {
   lines.push("");
 
   return lines.join("\n");
+}
+
+function generateTables(cfg) {
+  return ["# Derived layout tables", "", tableSections(cfg)].join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Agent documents
+// ---------------------------------------------------------------------------
+
+const AGENT_CLASS_ROLES = {
+  staticWidth: "fixed content width, centred",
+  fluidWidth: "content width with fluid side margins",
+  fullWidth: "the section width, C + 2M",
+  staticBleed: "content plus its margins",
+  fluidBleed: "edge to edge on laptops, capped on wide screens",
+  fullBleed: "always edge to edge",
+  grid: "the grid container (N tracks)",
+  cell: "one grid item",
+  subgrid: "an item that is also a grid, exposing the parent's tracks",
+  flex: "the equal-width card deck",
+  flexItem: "one card in the deck",
+  flexStart: "trailing-row alignment: start",
+  flexCenter: "trailing-row alignment: centre",
+  flexEnd: "trailing-row alignment: end",
+};
+
+function agentSource(cfg) {
+  const { title, url, version } = cfg.source;
+  if (!title && !url && version == null) {
+    return "The numbers below come from the example config, not a named design spec.";
+  }
+  const parts = [];
+  if (title) parts.push(title);
+  if (url) parts.push(`<${url}>`);
+  if (version != null) parts.push(`version ${version}`);
+  return `The numbers below come from ${parts.join(" · ")}.`;
+}
+
+function agentNamespaceTable(cfg) {
+  const ns = cfg.namespaces;
+  const base = cfg.breakpoints[0];
+  const next = (cfg.breakpoints[1] ?? base).name;
+  const rows = [
+    ["Design", ns.design, "the spec: literals, declared once in `:root`", `--${ns.design}-${base.name}-columns: ${base.columns};`],
+    ["Layout", ns.layout, "what the stylesheet reads, resolved per breakpoint", `--${ns.layout}-columns: var(--${ns.design}-${base.name}-columns);`],
+    ["Grid", ns.grid, "per-element start and span hooks", `--${ns.grid}-${next}-span: 2;`],
+    ["Flex", ns.flex, "per-deck count and alignment hooks", `--${ns.flex}-${next}-count: 3;`],
+  ];
+  const lines = [
+    "| Layer | Namespace | Owns | Example |",
+    "|---|---|---|---|",
+    ...rows.map((row) => `| ${row[0]} | \`${row[1]}\` | ${row[2]} | \`${row[3]}\` |`),
+  ];
+  return lines.join("\n");
+}
+
+function agentClassTable(cfg) {
+  const names = cfg.names;
+  const keys = [...WIDTH_KEYS, "grid", "cell", "subgrid", "flex", "flexItem", "flexStart", "flexCenter", "flexEnd"];
+  const lines = [
+    "| Class | Role |",
+    "|---|---|",
+    ...keys.map((key) => `| \`.${names[key]}\` | ${AGENT_CLASS_ROLES[key]} |`),
+  ];
+  return lines.join("\n");
+}
+
+const AGENT_PLACEHOLDERS = [
+  "__AGENTS_SOURCE__",
+  "__AGENTS_NAMESPACES__",
+  "__AGENTS_CLASSES__",
+  "__AGENTS_TABLES__",
+  "__AGENTS_CSS__",
+  "__NS_LAYOUT__",
+  "__NS_GRID__",
+  "__NS_FLEX__",
+  "__BP_SECOND__",
+];
+
+function generateAgents(cfg) {
+  const template = readTemplate("agents.md");
+  for (const token of AGENT_PLACEHOLDERS) {
+    if (!template.includes(token)) die(`templates/agents.md must contain ${token}`);
+  }
+
+  const ns = cfg.namespaces;
+  const values = {
+    __AGENTS_SOURCE__: agentSource(cfg),
+    __AGENTS_NAMESPACES__: agentNamespaceTable(cfg),
+    __AGENTS_CLASSES__: agentClassTable(cfg),
+    __AGENTS_TABLES__: tableSections(cfg, { source: false }).replace(/\n+$/, ""),
+    __AGENTS_CSS__: generateCss(cfg),
+    __NS_LAYOUT__: ns.layout,
+    __NS_GRID__: ns.grid,
+    __NS_FLEX__: ns.flex,
+    __BP_SECOND__: (cfg.breakpoints[1] ?? cfg.breakpoints[0]).name,
+  };
+
+  let output = template;
+  for (const [token, value] of Object.entries(values)) {
+    output = output.split(token).join(value);
+  }
+  if (/__[A-Z][A-Z0-9_]*__/.test(output)) {
+    die("templates/agents.md has a placeholder the generator does not fill");
+  }
+  return output;
+}
+
+function generateLlms(cfg) {
+  const template = readTemplate("llms.txt");
+  if (!template.includes("__LLMS_TITLE__")) die("templates/llms.txt must contain __LLMS_TITLE__");
+  return template.split("__LLMS_TITLE__").join(cfg.source.title || "the layout example");
 }
 
 // ---------------------------------------------------------------------------
@@ -432,7 +549,7 @@ function readTemplate(name) {
     return readFileSync(join(HERE, "..", "templates", name), "utf8");
   } catch (error) {
     if (error.code === "ENOENT") {
-      die(`missing templates/${name}; build the studio bundle with: npm --prefix studio run build`);
+      die(`missing templates/${name}; restore it, then rebuild with: npm --prefix studio run build`);
     }
     die(`cannot read templates/${name}: ${error.message}`);
   }
@@ -506,6 +623,8 @@ function main() {
   else if (args.target === "tables") output = generateTables(cfg);
   else if (args.target === "json") output = `${JSON.stringify(derived(cfg), null, 2)}\n`;
   else if (args.target === "probe") output = generateProbe(cfg, generateCss(cfg));
+  else if (args.target === "agents") output = generateAgents(cfg);
+  else if (args.target === "llms") output = generateLlms(cfg);
   else output = generateStudio(cfg, raw);
 
   if (args.out) {

@@ -12,6 +12,11 @@
 - Generate the CSS with `scripts/generate-layout.mjs`; never retype the measured
   tables, and never hand-edit the config, mapping, contract, matrix, grid, or flex
   blocks. Change the JSON and regenerate.
+- The published page and its agent documents come from that same config:
+  `--target studio` (page), `--target agents` (`AGENTS.md` with the contract,
+  tables, and CSS), `--target llms` (`llms.txt`), plus a verbatim copy of
+  `references/layout-helper-full.md` as `REFERENCE.md`. Do not hand-edit them in
+  `dist/`.
 - Keep the generated order: config, mapping, contract, matrix, grid, item,
   subgrid, flex. The contract must come before the matrix.
 - One width class per element, on the element that owns the width. The parent

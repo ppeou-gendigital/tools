@@ -1,0 +1,13 @@
+# Layout grid helper
+
+> Agent entry point for the layout / grid / flex CSS helper.
+> Example data: __LLMS_TITLE__.
+>
+> Covers the token namespaces, the class contract, the measured tables, and the
+> full generated stylesheet. The numbers are a worked example, not a brand.
+
+- [AGENTS.md](https://ppeou-gendigital.github.io/tools/layout-grid-studio/AGENTS.md): contract, tokens, tables, and CSS in one self-contained file
+- [REFERENCE.md](https://ppeou-gendigital.github.io/tools/layout-grid-studio/REFERENCE.md): the full rationale, width rules, and edge cases
+- [index.html](https://ppeou-gendigital.github.io/tools/layout-grid-studio/index.html): the live editor and preview
+
+Read [AGENTS.md](https://ppeou-gendigital.github.io/tools/layout-grid-studio/AGENTS.md) first.
