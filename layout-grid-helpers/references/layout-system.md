@@ -25,7 +25,7 @@ scrollbar (15px on Windows/Linux at 100% zoom, 0 where scrollbars overlay).
 |---|---|---|
 | Width classes | how wide an element is | `--layout-content-width`, `--layout-side-margin`, the two caps |
 | Grid | how that width is divided | `--layout-columns`, `--layout-gutter` |
-| Flex deck | how that width is split into equal cards | `--layout-flex-count-*`, `--layout-gutter`, `--layout-row-gutter` |
+| Flex deck | how that width is split into equal cards | `--flex-<bp>-count`, `--layout-gutter`, `--layout-row-gutter` |
 
 All three resolve from one mapping block, so a width and its division cannot disagree.
 N breakpoints produce N − 1 media queries, and they appear only in the mapping
@@ -38,10 +38,10 @@ block, the grid's item rule, and the flex deck.
 
 ```css
 :root {
-  --grid-<bp>-config-content-width: <C>px;
-  --grid-<bp>-config-side-margin: <M>px;
-  --grid-<bp>-config-columns: <N>;
-  --grid-<bp>-config-gutter: <G>px;
+  --design-<bp>-content-width: <C>px;
+  --design-<bp>-side-margin: <M>px;
+  --design-<bp>-columns: <N>;
+  --design-<bp>-gutter: <G>px;
 }
 ```
 
@@ -49,7 +49,7 @@ block, the grid's item rule, and the flex deck.
 current breakpoint, assigned from config:
 
 ```css
---layout-<name>: var(--grid-<bp>-config-<name>);
+--layout-<name>: var(--design-<bp>-<name>);
 ```
 
 The base breakpoint is assigned in `:root`. Every other breakpoint is a media
@@ -58,8 +58,8 @@ point at the largest breakpoint and are declared in the base block, not inside
 the last query:
 
 ```css
---layout-content-width-max: var(--grid-<last>-config-content-width);
---layout-side-margin-max: var(--grid-<last>-config-side-margin);
+--layout-content-width-max: var(--design-<last>-content-width);
+--layout-side-margin-max: var(--design-<last>-side-margin);
 ```
 
 Four rules:
@@ -71,7 +71,7 @@ Four rules:
 3. **The class layer reads `--layout-*` only.** No media query in the contract or
    matrix. Only the item rule repeats the thresholds, to switch which span hook
    it reads.
-4. **No viewport unit in config.** Every `--grid-*` value is a literal px.
+4. **No viewport unit in config.** Every `--design-*` value is a literal px.
 
 One breakpoint, with no media queries, is valid. `C`, `M`, `N`, `G` become
 constants and the contract, matrix, and grid are unchanged.
@@ -193,11 +193,11 @@ element. The width classes are standalone because each is a complete width.
 ```css
 .l-grid {
   /* reset, not default — custom properties inherit */
-  --layout-start-<bp>: initial;   /* one per breakpoint */
-  --layout-span-<bp>: initial;    /* one per breakpoint */
+  --grid-<bp>-start: initial;   /* one per breakpoint */
+  --grid-<bp>-span: initial;    /* one per breakpoint */
 
   /* an unset span means the breakpoint's whole count */
-  --layout-span-fallback: var(--layout-columns);
+  --grid-span: var(--layout-columns);
 
   display: grid;
   grid-template-columns: repeat(var(--layout-columns), minmax(0, 1fr));
@@ -233,27 +233,27 @@ component that owns the item — never as modifier classes.
 
 | Hook | Meaning | Unset |
 |---|---|---|
-| `--layout-span-<bp>` | tracks the item covers | `--layout-span-fallback` |
-| `--layout-start-<bp>` | track line it starts on, 1-based | `auto` |
+| `--grid-<bp>-span` | tracks the item covers | `--grid-span` |
+| `--grid-<bp>-start` | track line it starts on, 1-based | `auto` |
 
 ```css
 .l-grid__cell,
 .l-grid__subgrid {
   min-inline-size: 0;
-  grid-column: var(--layout-start-<base>, auto)
-             / span var(--layout-span-<base>, var(--layout-span-fallback));
+  grid-column: var(--grid-<base>-start, auto)
+             / span var(--grid-<base>-span, var(--grid-span));
 }
 
 @media (min-width: <F of next>) {
   .l-grid__cell,
   .l-grid__subgrid {
-    grid-column: var(--layout-start-<next>, auto)
-               / span var(--layout-span-<next>, var(--layout-span-fallback));
+    grid-column: var(--grid-<next>-start, auto)
+               / span var(--grid-<next>-span, var(--grid-span));
   }
 }
 ```
 
-The fallback is `--layout-span-fallback`, which the grid sets to the current
+The fallback is `--grid-span`, which the grid sets to the current
 count and a subgrid sets to `1` on its children. It is not a stored count. That
 prevents two failures:
 
@@ -294,7 +294,7 @@ starting a new grid at its own width:
 }
 
 .l-grid__subgrid > * {
-  --layout-span-fallback: 1;
+  --grid-span: 1;
 }
 ```
 
@@ -328,35 +328,35 @@ Hooks, set inline by the component:
 
 | Hook | Meaning | Unset |
 |---|---|---|
-| `--layout-flex-count-<bp>` | cards per line | nearest smaller breakpoint; `1` at the base |
-| `--layout-flex-align-<bp>` | trailing-row alignment | nearest smaller; `start` at the base |
+| `--flex-<bp>-count` | cards per line | nearest smaller breakpoint; `1` at the base |
+| `--flex-<bp>-justify` | trailing-row alignment | nearest smaller; `start` at the base |
 
 ```css
 .l-flex {
-  --layout-flex-count-<bp>: initial;   /* one per breakpoint */
-  --layout-flex-align-<bp>: initial;   /* one per breakpoint */
-  --layout-flex-count: var(--layout-flex-count-<base>, 1);
-  --layout-flex-justify: var(--layout-flex-align-<base>, start);
+  --flex-<bp>-count: initial;   /* one per breakpoint */
+  --flex-<bp>-justify: initial;   /* one per breakpoint */
+  --flex-count: var(--flex-<base>-count, 1);
+  --flex-justify: var(--flex-<base>-justify, start);
 
   display: flex;
   flex-wrap: wrap;
   row-gap: var(--layout-row-gutter);
   column-gap: var(--layout-gutter);
-  justify-content: var(--layout-flex-justify);
+  justify-content: var(--flex-justify);
 }
 
 @media (min-width: <F of next>) {
   .l-flex {
-    --layout-flex-count: var(--layout-flex-count-<next>, var(--layout-flex-count-<base>, 1));
-    --layout-flex-justify: var(--layout-flex-align-<next>, var(--layout-flex-align-<base>, start));
+    --flex-count: var(--flex-<next>-count, var(--flex-<base>-count, 1));
+    --flex-justify: var(--flex-<next>-justify, var(--flex-<base>-justify, start));
   }
 }
 
 .l-flex > .l-flex__item {
   box-sizing: border-box;
   min-inline-size: 0;
-  flex: 0 1 calc((100% - (var(--layout-flex-count) - 1) * var(--layout-gutter))
-                 / var(--layout-flex-count) - 0.02px);
+  flex: 0 1 calc((100% - (var(--flex-count) - 1) * var(--layout-gutter))
+                 / var(--flex-count) - 0.02px);
 }
 ```
 
@@ -427,8 +427,8 @@ exclude grids from the pass.
 | Cards that only need to fill and wrap | component-local `repeat(auto-fit, minmax(…, 1fr))` |
 | Equal cards with a designed count per breakpoint, trailing row aligned | the flex deck |
 | Text/media split, card row, footer columns that must align to the design's tracks | the grid |
-| Item covers several tracks | `--layout-span-<bp>` on the item |
-| Item pinned to a track line | `--layout-start-<bp>` (rare) |
+| Item covers several tracks | `--grid-<bp>-span` on the item |
+| Item pinned to a track line | `--grid-<bp>-start` (rare) |
 | Inner rows must land on the parent's tracks | `subgrid` |
 | Inner block only needs an even split of its cell | plain nested grid |
 | Cards in one deck with different widths | the grid, with spans |

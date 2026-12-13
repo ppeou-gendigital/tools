@@ -46,7 +46,7 @@ answers in the config:
 
 - class prefix (`l-`, `ds-`, `nl-`, …);
 - breakpoint names (`sm/md/lg/xl`, or `mobile/tablet/desktop`, or the team's own);
-- variable prefixes (`--layout-*` / `--grid-*` by default);
+- variable namespaces (`--design-*`, `--layout-*`, `--grid-*`, `--flex-*` by default);
 - target stylesheet and architecture (EDS, vanilla, Sass, CSS Modules, Tailwind);
 - whether the page needs the grid, the flex deck, only the width classes, or both
   division helpers (`options.includeGrid`, `options.includeFlex`).

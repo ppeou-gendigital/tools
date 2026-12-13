@@ -302,7 +302,7 @@ __LAYOUT_BODY__
     var configText = document.getElementById("probe-config").textContent.replace(/</g, "\\u003c");
     var inner = document.getElementById("probe-js").textContent;
     var body = document.getElementById("probe-body").innerHTML;
-    var v = CONFIG.varPrefix;
+    var v = CONFIG.namespaces.layout;
 
     var base = [
       "html,body{margin:0;padding:0}",

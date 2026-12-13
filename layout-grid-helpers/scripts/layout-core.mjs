@@ -159,16 +159,25 @@ export function normalizeConfig(raw) {
     return value;
   };
 
-  const varPrefix = identifier(
-    raw.varPrefix == null ? "layout" : String(raw.varPrefix),
-    "varPrefix",
-    /^[A-Za-z_][A-Za-z0-9_-]*$/,
-  );
-  const configPrefix = identifier(
-    raw.configPrefix == null ? "grid" : String(raw.configPrefix),
-    "configPrefix",
-    /^[A-Za-z_][A-Za-z0-9_-]*$/,
-  );
+  // Every custom property is --<namespace>-<breakpoint>-<property>, or
+  // --<namespace>-<property> when it already resolves for the current viewport.
+  // The namespace names the owner: the design spec, the layout metrics, the
+  // grid hooks, or the flex hooks.
+  const rawNamespaces = isRecord(raw.namespaces) ? raw.namespaces : {};
+  const namespaces = {};
+  for (const key of ["design", "layout", "grid", "flex"]) {
+    namespaces[key] = identifier(
+      rawNamespaces[key] == null ? key : String(rawNamespaces[key]),
+      `namespaces.${key}`,
+      /^[A-Za-z_][A-Za-z0-9_-]*$/,
+    );
+  }
+  const namespaceValues = Object.values(namespaces).filter(Boolean);
+  if (new Set(namespaceValues).size !== namespaceValues.length) {
+    fail("namespaces.design, .layout, .grid and .flex must all differ");
+  }
+  if (raw.varPrefix != null) warnings.push("varPrefix is no longer read; use namespaces.layout");
+  if (raw.configPrefix != null) warnings.push("configPrefix is no longer read; use namespaces.design");
 
   const scrollbar = raw.scrollbar == null ? 15 : toNumber(raw.scrollbar);
   if (!Number.isInteger(scrollbar) || scrollbar < 0 || scrollbar > 40) {
@@ -333,8 +342,7 @@ export function normalizeConfig(raw) {
       version: source.version == null ? null : source.version,
     },
     prefix,
-    varPrefix,
-    configPrefix,
+    namespaces,
     scrollbar,
     breakpoints,
     options,
@@ -425,38 +433,39 @@ function scrollbarBlock() {
 }
 
 function configBlock(cfg) {
+  const d = cfg.namespaces.design;
   const groups = cfg.breakpoints
     .map((bp) =>
       [
-        `  --${cfg.configPrefix}-${bp.name}-config-content-width: ${px(bp.contentWidth)};`,
-        `  --${cfg.configPrefix}-${bp.name}-config-side-margin: ${px(bp.sideMargin)};`,
-        `  --${cfg.configPrefix}-${bp.name}-config-columns: ${bp.columns};`,
-        `  --${cfg.configPrefix}-${bp.name}-config-gutter: ${px(bp.gutter)};`,
-        `  --${cfg.configPrefix}-${bp.name}-config-row-gutter: ${px(bp.rowGutter)};`,
+        `  --${d}-${bp.name}-content-width: ${px(bp.contentWidth)};`,
+        `  --${d}-${bp.name}-side-margin: ${px(bp.sideMargin)};`,
+        `  --${d}-${bp.name}-columns: ${bp.columns};`,
+        `  --${d}-${bp.name}-gutter: ${px(bp.gutter)};`,
+        `  --${d}-${bp.name}-row-gutter: ${px(bp.rowGutter)};`,
       ].join("\n"),
     )
     .join("\n\n");
-  return `/* config — design data, declared once in :root. Never reassigned. */\n:root {\n${groups}\n}`;
+  return `/* design — the spec, declared once in :root. Never reassigned. */\n:root {\n${groups}\n}`;
 }
 
 function assignment(bp, cfg, indent) {
   const pad = " ".repeat(indent);
-  const c = cfg.configPrefix;
-  const v = cfg.varPrefix;
+  const d = cfg.namespaces.design;
+  const v = cfg.namespaces.layout;
   return [
-    `${pad}--${v}-content-width: var(--${c}-${bp.name}-config-content-width);`,
-    `${pad}--${v}-side-margin: var(--${c}-${bp.name}-config-side-margin);`,
-    `${pad}--${v}-columns: var(--${c}-${bp.name}-config-columns);`,
-    `${pad}--${v}-gutter: var(--${c}-${bp.name}-config-gutter);`,
-    `${pad}--${v}-row-gutter: var(--${c}-${bp.name}-config-row-gutter);`,
+    `${pad}--${v}-content-width: var(--${d}-${bp.name}-content-width);`,
+    `${pad}--${v}-side-margin: var(--${d}-${bp.name}-side-margin);`,
+    `${pad}--${v}-columns: var(--${d}-${bp.name}-columns);`,
+    `${pad}--${v}-gutter: var(--${d}-${bp.name}-gutter);`,
+    `${pad}--${v}-row-gutter: var(--${d}-${bp.name}-row-gutter);`,
   ].join("\n");
 }
 
 function mappingBlock(cfg) {
   const base = cfg.breakpoints[0];
   const last = cfg.breakpoints[cfg.breakpoints.length - 1];
-  const c = cfg.configPrefix;
-  const v = cfg.varPrefix;
+  const d = cfg.namespaces.design;
+  const v = cfg.namespaces.layout;
   const medias = cfg.breakpoints
     .slice(1)
     .map((bp) => `@media (min-width: ${px(bp.designWidth)}) {\n  :root {\n${assignment(bp, cfg, 4)}\n  }\n}`)
@@ -468,8 +477,8 @@ function mappingBlock(cfg) {
     assignment(base, cfg, 2),
     "",
     "  /* constants: the caps the fluid classes converge on */",
-    `  --${v}-content-width-max: var(--${c}-${last.name}-config-content-width);`,
-    `  --${v}-side-margin-max: var(--${c}-${last.name}-config-side-margin);`,
+    `  --${v}-content-width-max: var(--${d}-${last.name}-content-width);`,
+    `  --${v}-side-margin-max: var(--${d}-${last.name}-side-margin);`,
     "}",
   ];
   if (medias) parts.push("", medias);
@@ -477,7 +486,7 @@ function mappingBlock(cfg) {
 }
 
 function contractBlock(cfg) {
-  const v = cfg.varPrefix;
+  const v = cfg.namespaces.layout;
   const selectors = `${WIDTH_KEYS.map((key) => `.${cfg.names[key]}`).join(",\n")} {`;
   return [
     "/* contract — the mechanics shared by all six width classes */",
@@ -495,7 +504,7 @@ function contractBlock(cfg) {
 }
 
 function matrixBlock(cfg) {
-  const v = cfg.varPrefix;
+  const v = cfg.namespaces.layout;
   const n = cfg.names;
   return [
     "/* matrix — one class, one row of bounds */",
@@ -528,9 +537,10 @@ function matrixBlock(cfg) {
 }
 
 function gridBlock(cfg) {
-  const v = cfg.varPrefix;
-  const starts = cfg.breakpoints.map((bp) => `  --${v}-start-${bp.name}: initial;`).join("\n");
-  const spans = cfg.breakpoints.map((bp) => `  --${v}-span-${bp.name}: initial;`).join("\n");
+  const g = cfg.namespaces.grid;
+  const v = cfg.namespaces.layout;
+  const starts = cfg.breakpoints.map((bp) => `  --${g}-${bp.name}-start: initial;`).join("\n");
+  const spans = cfg.breakpoints.map((bp) => `  --${g}-${bp.name}-span: initial;`).join("\n");
   return [
     "/* grid — no media query: it reads the mapping block */",
     `.${cfg.names.grid} {`,
@@ -541,7 +551,7 @@ function gridBlock(cfg) {
     "",
     "  /* what an unset span means: the breakpoint's whole count, so a bare cell takes the row.",
     "     A subgrid re-points this for its children. */",
-    `  --${v}-span-fallback: var(--${v}-columns);`,
+    `  --${g}-span: var(--${v}-columns);`,
     "",
     "  display: grid;",
     `  grid-template-columns: repeat(var(--${v}-columns), minmax(0, 1fr));`,
@@ -552,10 +562,10 @@ function gridBlock(cfg) {
 
 function itemRule(cfg, bp, indent, includeMin) {
   const pad = " ".repeat(indent);
-  const v = cfg.varPrefix;
+  const g = cfg.namespaces.grid;
   const body = [
     includeMin ? `${pad}  min-inline-size: 0;` : null,
-    `${pad}  grid-column: var(--${v}-start-${bp.name}, auto) / span var(--${v}-span-${bp.name}, var(--${v}-span-fallback));`,
+    `${pad}  grid-column: var(--${g}-${bp.name}-start, auto) / span var(--${g}-${bp.name}-span, var(--${g}-span));`,
   ].filter(Boolean);
   return [
     `${pad}.${cfg.names.cell},`,
@@ -577,7 +587,8 @@ function itemBlock(cfg) {
 }
 
 function subgridBlock(cfg) {
-  const v = cfg.varPrefix;
+  const g = cfg.namespaces.grid;
+  const v = cfg.namespaces.layout;
   return [
     "/* subgrid — an item that is also a grid, exposing its parent's tracks */",
     `.${cfg.names.subgrid} {`,
@@ -588,7 +599,7 @@ function subgridBlock(cfg) {
     "",
     "/* its children divide the tracks it spans, so an unset span there is one track */",
     `.${cfg.names.subgrid} > * {`,
-    `  --${v}-span-fallback: 1;`,
+    `  --${g}-span: 1;`,
     "}",
   ].join("\n");
 }
@@ -600,23 +611,24 @@ function subgridBlock(cfg) {
  * for spans, just applied to the deck instead of an item.
  */
 function flexBlock(cfg) {
-  const v = cfg.varPrefix;
+  const f = cfg.namespaces.flex;
+  const v = cfg.namespaces.layout;
   const base = cfg.breakpoints[0];
   const counts = [];
-  const aligns = [];
+  const justifies = [];
   let count = "1";
-  let align = "start";
+  let justify = "start";
 
   for (const bp of cfg.breakpoints) {
-    count = `var(--${v}-flex-count-${bp.name}, ${count})`;
-    align = `var(--${v}-flex-align-${bp.name}, ${align})`;
+    count = `var(--${f}-${bp.name}-count, ${count})`;
+    justify = `var(--${f}-${bp.name}-justify, ${justify})`;
     counts.push({ bp, value: count });
-    aligns.push({ bp, value: align });
+    justifies.push({ bp, value: justify });
   }
 
   const resets = [
-    ...cfg.breakpoints.map((bp) => `  --${v}-flex-count-${bp.name}: initial;`),
-    ...cfg.breakpoints.map((bp) => `  --${v}-flex-align-${bp.name}: initial;`),
+    ...cfg.breakpoints.map((bp) => `  --${f}-${bp.name}-count: initial;`),
+    ...cfg.breakpoints.map((bp) => `  --${f}-${bp.name}-justify: initial;`),
   ].join("\n");
 
   const medias = cfg.breakpoints
@@ -625,19 +637,19 @@ function flexBlock(cfg) {
       [
         `@media (min-width: ${px(bp.designWidth)}) {`,
         `  .${cfg.names.flex} {`,
-        `    --${v}-flex-count: ${counts[index + 1].value};`,
-        `    --${v}-flex-justify: ${aligns[index + 1].value};`,
+        `    --${f}-count: ${counts[index + 1].value};`,
+        `    --${f}-justify: ${justifies[index + 1].value};`,
         "  }",
         "}",
       ].join("\n"),
     )
     .join("\n\n");
 
-  const alignmentClasses = [
+  const justifyClasses = [
     [cfg.names.flexStart, "start"],
     [cfg.names.flexCenter, "center"],
     [cfg.names.flexEnd, "end"],
-  ].map(([name, value]) => `.${name} { --${v}-flex-align-${base.name}: ${value}; }`);
+  ].map(([name, value]) => `.${name} { --${f}-${base.name}-justify: ${value}; }`);
 
   const parts = [
     "/* flex — equal-width items, a per-breakpoint count, and a trailing-row alignment */",
@@ -645,14 +657,14 @@ function flexBlock(cfg) {
     "  /* reset, not default — a nested deck does not inherit its parent's count or alignment */",
     resets,
     "",
-    `  --${v}-flex-count: ${counts[0].value};`,
-    `  --${v}-flex-justify: ${aligns[0].value};`,
+    `  --${f}-count: ${counts[0].value};`,
+    `  --${f}-justify: ${justifies[0].value};`,
     "",
     "  display: flex;",
     "  flex-wrap: wrap;",
     `  row-gap: var(--${v}-row-gutter);`,
     `  column-gap: var(--${v}-gutter);`,
-    `  justify-content: var(--${v}-flex-justify);`,
+    `  justify-content: var(--${f}-justify);`,
     "}",
   ];
 
@@ -665,12 +677,12 @@ function flexBlock(cfg) {
     `.${cfg.names.flex} > .${cfg.names.flexItem} {`,
     "  box-sizing: border-box;",
     "  min-inline-size: 0;",
-    `  flex: 0 1 calc((100% - (var(--${v}-flex-count) - 1) * var(--${v}-gutter)) / var(--${v}-flex-count) - 0.02px);`,
+    `  flex: 0 1 calc((100% - (var(--${f}-count) - 1) * var(--${v}-gutter)) / var(--${f}-count) - 0.02px);`,
     "}",
     "",
     "/* alignment — the class sets the base hook; later breakpoints inherit it, and a",
     "   per-breakpoint hook overrides it from that breakpoint on. */",
-    ...alignmentClasses,
+    ...justifyClasses,
   );
 
   return parts.join("\n");

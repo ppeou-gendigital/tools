@@ -223,7 +223,7 @@ wiring.
 
 Two layers, one job each.
 
-- **Config** is the design team's data: four numbers per breakpoint, plus an optional row gutter,
+- **Design** is the design team's data: four numbers per breakpoint, plus an optional row gutter,
   written as literals. The
   breakpoint comes first in the name, so the block reads like the design table, one row of values
   per breakpoint. It is declared once in `:root`, and nothing else ever assigns it.
@@ -234,14 +234,18 @@ Two layers, one job each.
 The mapping always has the same shape, so it is easy to check:
 
 ```
---layout-<name>: var(--grid-<breakpoint>-config-<name>);
+--layout-<name>: var(--design-<breakpoint>-<name>);
 ```
 
 Because the layers are separate, every value the design team supplies stays traceable to the design
 spec, and a breakpoint change never edits the contract or the matrix. The layer is visible in the
-name: `--grid-*` is design data, `--layout-*` is what a rule gives an element. Two mistakes are worth
-naming: a `--grid-*` declared outside `:root`, and a `--layout-*` given a literal number instead of a
+name: `--design-*` is design data, `--layout-*` is what a rule gives an element. Two mistakes are worth
+naming: a `--design-*` declared outside `:root`, and a `--layout-*` given a literal number instead of a
 `var()`.
+
+The rule holds across all four namespaces: the breakpoint sits immediately after the namespace
+(`--grid-md-span`, `--flex-lg-count`), and a token with no breakpoint is already resolved for the
+current viewport (`--layout-columns`, `--flex-count`, `--grid-span`).
 
 The config block is the only place you edit design values. The only other numbers in the file are the
 media query thresholds, and those are the design widths from the same spec.
@@ -249,41 +253,41 @@ media query thresholds, and those are the design widths from the same spec.
 ```css
 /* config — the design team's numbers, one set per breakpoint. Written once, never reassigned. */
 :root {
-  --grid-sm-config-content-width: <C of SM>;
-  --grid-sm-config-side-margin: <M of SM>;
-  --grid-sm-config-columns: <N of SM>;
-  --grid-sm-config-gutter: <G of SM>;
-  --grid-sm-config-row-gutter: <RG of SM, or G>;
+  --design-sm-content-width: <C of SM>;
+  --design-sm-side-margin: <M of SM>;
+  --design-sm-columns: <N of SM>;
+  --design-sm-gutter: <G of SM>;
+  --design-sm-row-gutter: <RG of SM, or G>;
 
   /* … one group per remaining breakpoint … */
 
-  --grid-xl-config-content-width: <C of the largest breakpoint>;
-  --grid-xl-config-side-margin: <M of the largest breakpoint>;
-  --grid-xl-config-columns: <N of the largest breakpoint>;
-  --grid-xl-config-gutter: <G of the largest breakpoint>;
-  --grid-xl-config-row-gutter: <RG of the largest breakpoint, or G>;
+  --design-xl-content-width: <C of the largest breakpoint>;
+  --design-xl-side-margin: <M of the largest breakpoint>;
+  --design-xl-columns: <N of the largest breakpoint>;
+  --design-xl-gutter: <G of the largest breakpoint>;
+  --design-xl-row-gutter: <RG of the largest breakpoint, or G>;
 }
 
 /* layout — what the stylesheet reads, resolved for the current breakpoint. */
 :root {
-  --layout-content-width: var(--grid-sm-config-content-width);
-  --layout-side-margin: var(--grid-sm-config-side-margin);
-  --layout-columns: var(--grid-sm-config-columns);
-  --layout-gutter: var(--grid-sm-config-gutter);
-  --layout-row-gutter: var(--grid-sm-config-row-gutter);
+  --layout-content-width: var(--design-sm-content-width);
+  --layout-side-margin: var(--design-sm-side-margin);
+  --layout-columns: var(--design-sm-columns);
+  --layout-gutter: var(--design-sm-gutter);
+  --layout-row-gutter: var(--design-sm-row-gutter);
 
   /* constants: the caps the fluid classes converge on */
-  --layout-content-width-max: var(--grid-xl-config-content-width);
-  --layout-side-margin-max: var(--grid-xl-config-side-margin);
+  --layout-content-width-max: var(--design-xl-content-width);
+  --layout-side-margin-max: var(--design-xl-side-margin);
 }
 
 @media (min-width: <design width of MD>) {
   :root {
-    --layout-content-width: var(--grid-md-config-content-width);
-    --layout-side-margin: var(--grid-md-config-side-margin);
-    --layout-columns: var(--grid-md-config-columns);
-    --layout-gutter: var(--grid-md-config-gutter);
-    --layout-row-gutter: var(--grid-md-config-row-gutter);
+    --layout-content-width: var(--design-md-content-width);
+    --layout-side-margin: var(--design-md-side-margin);
+    --layout-columns: var(--design-md-columns);
+    --layout-gutter: var(--design-md-gutter);
+    --layout-row-gutter: var(--design-md-row-gutter);
   }
 }
 
@@ -291,11 +295,11 @@ media query thresholds, and those are the design widths from the same spec.
 
 @media (min-width: <design width of the largest breakpoint>) {
   :root {
-    --layout-content-width: var(--grid-xl-config-content-width);
-    --layout-side-margin: var(--grid-xl-config-side-margin);
-    --layout-columns: var(--grid-xl-config-columns);
-    --layout-gutter: var(--grid-xl-config-gutter);
-    --layout-row-gutter: var(--grid-xl-config-row-gutter);
+    --layout-content-width: var(--design-xl-content-width);
+    --layout-side-margin: var(--design-xl-side-margin);
+    --layout-columns: var(--design-xl-columns);
+    --layout-gutter: var(--design-xl-gutter);
+    --layout-row-gutter: var(--design-xl-row-gutter);
   }
 }
 ```
@@ -304,69 +308,69 @@ Filled in with the four breakpoints above:
 
 ```css
 :root {
-  --grid-sm-config-content-width: 343px;
-  --grid-sm-config-side-margin: 16px;
-  --grid-sm-config-columns: 2;
-  --grid-sm-config-gutter: 12px;
-  --grid-sm-config-row-gutter: 12px;
+  --design-sm-content-width: 343px;
+  --design-sm-side-margin: 16px;
+  --design-sm-columns: 2;
+  --design-sm-gutter: 12px;
+  --design-sm-row-gutter: 12px;
 
-  --grid-md-config-content-width: 704px;
-  --grid-md-config-side-margin: 32px;
-  --grid-md-config-columns: 6;
-  --grid-md-config-gutter: 16px;
-  --grid-md-config-row-gutter: 16px;
+  --design-md-content-width: 704px;
+  --design-md-side-margin: 32px;
+  --design-md-columns: 6;
+  --design-md-gutter: 16px;
+  --design-md-row-gutter: 16px;
 
-  --grid-lg-config-content-width: 936px;
-  --grid-lg-config-side-margin: 44px;
-  --grid-lg-config-columns: 12;
-  --grid-lg-config-gutter: 24px;
-  --grid-lg-config-row-gutter: 24px;
+  --design-lg-content-width: 936px;
+  --design-lg-side-margin: 44px;
+  --design-lg-columns: 12;
+  --design-lg-gutter: 24px;
+  --design-lg-row-gutter: 24px;
 
-  --grid-xl-config-content-width: 1312px;
-  --grid-xl-config-side-margin: 64px;
-  --grid-xl-config-columns: 12;
-  --grid-xl-config-gutter: 32px;
-  --grid-xl-config-row-gutter: 32px;
+  --design-xl-content-width: 1312px;
+  --design-xl-side-margin: 64px;
+  --design-xl-columns: 12;
+  --design-xl-gutter: 32px;
+  --design-xl-row-gutter: 32px;
 }
 
 :root {
-  --layout-content-width: var(--grid-sm-config-content-width);
-  --layout-side-margin: var(--grid-sm-config-side-margin);
-  --layout-columns: var(--grid-sm-config-columns);
-  --layout-gutter: var(--grid-sm-config-gutter);
-  --layout-row-gutter: var(--grid-sm-config-row-gutter);
+  --layout-content-width: var(--design-sm-content-width);
+  --layout-side-margin: var(--design-sm-side-margin);
+  --layout-columns: var(--design-sm-columns);
+  --layout-gutter: var(--design-sm-gutter);
+  --layout-row-gutter: var(--design-sm-row-gutter);
 
-  --layout-content-width-max: var(--grid-xl-config-content-width);
-  --layout-side-margin-max: var(--grid-xl-config-side-margin);
+  --layout-content-width-max: var(--design-xl-content-width);
+  --layout-side-margin-max: var(--design-xl-side-margin);
 }
 
 @media (min-width: 768px) {
   :root {
-    --layout-content-width: var(--grid-md-config-content-width);
-    --layout-side-margin: var(--grid-md-config-side-margin);
-    --layout-columns: var(--grid-md-config-columns);
-    --layout-gutter: var(--grid-md-config-gutter);
-    --layout-row-gutter: var(--grid-md-config-row-gutter);
+    --layout-content-width: var(--design-md-content-width);
+    --layout-side-margin: var(--design-md-side-margin);
+    --layout-columns: var(--design-md-columns);
+    --layout-gutter: var(--design-md-gutter);
+    --layout-row-gutter: var(--design-md-row-gutter);
   }
 }
 
 @media (min-width: 1024px) {
   :root {
-    --layout-content-width: var(--grid-lg-config-content-width);
-    --layout-side-margin: var(--grid-lg-config-side-margin);
-    --layout-columns: var(--grid-lg-config-columns);
-    --layout-gutter: var(--grid-lg-config-gutter);
-    --layout-row-gutter: var(--grid-lg-config-row-gutter);
+    --layout-content-width: var(--design-lg-content-width);
+    --layout-side-margin: var(--design-lg-side-margin);
+    --layout-columns: var(--design-lg-columns);
+    --layout-gutter: var(--design-lg-gutter);
+    --layout-row-gutter: var(--design-lg-row-gutter);
   }
 }
 
 @media (min-width: 1440px) {
   :root {
-    --layout-content-width: var(--grid-xl-config-content-width);
-    --layout-side-margin: var(--grid-xl-config-side-margin);
-    --layout-columns: var(--grid-xl-config-columns);
-    --layout-gutter: var(--grid-xl-config-gutter);
-    --layout-row-gutter: var(--grid-xl-config-row-gutter);
+    --layout-content-width: var(--design-xl-content-width);
+    --layout-side-margin: var(--design-xl-side-margin);
+    --layout-columns: var(--design-xl-columns);
+    --layout-gutter: var(--design-xl-gutter);
+    --layout-row-gutter: var(--design-xl-row-gutter);
   }
 }
 ```
@@ -384,7 +388,7 @@ Four rules keep this portable.
 3. **The class layer reads `--layout-*` only.** The contract and matrix have no media query and never
    name a breakpoint, so adding or removing one touches the mapping block alone. Only the item rule
    repeats the thresholds, because it has to switch which span hook it reads.
-4. **No viewport unit may enter config.** Every `--grid-*` value is a literal px from the
+4. **No viewport unit may enter config.** Every `--design-*` value is a literal px from the
    design spec. Derive one from `dvh` or `100vw` and the breakpoint becomes a function of the toolbar
    or the scrollbar: it would change mid-scroll, and the "N breakpoints, N − 1 queries, one mapping"
    property breaks.
@@ -807,8 +811,8 @@ Five things in the table are worth naming:
 Nothing in the contract or matrix changes. The config and mapping blocks change mechanically:
 
 ```
-config        --grid-<breakpoint>-config-<name>, literal px, :root only
-mapping       --layout-<name>: var(--grid-<breakpoint>-config-<name>), one per query
+config        --design-<breakpoint>-<name>, literal px, :root only
+mapping       --layout-<name>: var(--design-<breakpoint>-<name>), one per query
 queries       N − 1
 constants     --layout-content-width-max, --layout-side-margin-max = the last config row, at the base
 from F, M     C = F − 2M          from F, C   M = (F − C) / 2
@@ -884,7 +888,7 @@ breakpoint separates them.
 
 What a breakpoint-count change does touch is the grid's item rule, which has one media block per
 breakpoint and whose hook families are named after the breakpoints. Renaming those hooks is the only
-edit that reaches content: a span set as `--layout-span-md` stops applying if MD is deleted. Choose the
+edit that reaches content: a span set as `--grid-md-span` stops applying if MD is deleted. Choose the
 names when you choose the breakpoints, because authors write them.
 
 ## 8. Verifying your setup
@@ -962,7 +966,7 @@ numbers than a width class and drifts more quietly. Five checks per breakpoint c
 2. each track equals `(C − (N − 1) × G) / N`;
 3. `column-gap` equals `G`;
 4. a cell with no hooks is `C` wide (the unset span is a full row);
-5. an item with `--layout-span-<breakpoint>: 2` is `2 × track + G` wide.
+5. an item with `--grid-<breakpoint>-span: 2` is `2 × track + G` wide.
 
 Add a nested `.l-grid` inside a spanned cell and assert that its cells are *not* the outer span. Then
 override `--layout-columns` on one wrapper and assert that the count follows the override rather than
@@ -1036,7 +1040,7 @@ height axis, which is what toolbars change.
 | Exact visible height, reflow during scroll acceptable (video, canvas, map) | `100dvh` | for anything with text, `dvh` resizes while the user scrolls |
 | The safe default | `min-height: 100svh` | — |
 
-A viewport unit may size an element's height, never config. Every `--grid-*` value is a literal
+A viewport unit may size an element's height, never config. Every `--design-*` value is a literal
 px from the design spec, and the mapping only copies it; derive one from `dvh` and the breakpoint
 becomes a function of the toolbar, changing mid-scroll.
 
@@ -1127,18 +1131,18 @@ standalone class. The width classes are standalone, because each one is a comple
 .l-grid {
   /* reset, not default — custom properties inherit, so without this a nested grid would
      take its ancestor cell's span */
-  --layout-start-sm: initial;
-  --layout-start-md: initial;
-  --layout-start-lg: initial;
-  --layout-start-xl: initial;
-  --layout-span-sm: initial;
-  --layout-span-md: initial;
-  --layout-span-lg: initial;
-  --layout-span-xl: initial;
+  --grid-sm-start: initial;
+  --grid-md-start: initial;
+  --grid-lg-start: initial;
+  --grid-xl-start: initial;
+  --grid-sm-span: initial;
+  --grid-md-span: initial;
+  --grid-lg-span: initial;
+  --grid-xl-span: initial;
 
   /* what an unset span means: the breakpoint's whole count, so a bare cell takes the row.
      A subgrid re-points this for its children. */
-  --layout-span-fallback: var(--layout-columns);
+  --grid-span: var(--layout-columns);
 
   display: grid;
   grid-template-columns: repeat(var(--layout-columns), minmax(0, 1fr));
@@ -1146,7 +1150,7 @@ standalone class. The width classes are standalone, because each one is a comple
 }
 ```
 
-The `--layout-span-fallback` line is what makes the item rule read `var(--layout-span-fallback)`
+The `--grid-span` line is what makes the item rule read `var(--grid-span)`
 instead of `var(--layout-columns)` directly. That looks like extra indirection for one value, and
 it is the only reason a subgrid can mean "one track" to its children while still meaning "full row" to
 itself.
@@ -1192,33 +1196,33 @@ from the component that owns the item, never as modifier classes.
 
 | Hook | Meaning | Unset |
 |---|---|---|
-| `--layout-span-<breakpoint>` | how many tracks the item covers | `--layout-span-fallback`: the breakpoint's count in a grid (full row), `1` in a subgrid |
-| `--layout-start-<breakpoint>` | the track line it starts on, 1-based | `auto` — normal sequential placement |
+| `--grid-<breakpoint>-span` | how many tracks the item covers | `--grid-span`: the breakpoint's count in a grid (full row), `1` in a subgrid |
+| `--grid-<breakpoint>-start` | the track line it starts on, 1-based | `auto` — normal sequential placement |
 
 ```css
 /* item — one block per breakpoint after the base */
 .l-grid__cell,
 .l-grid__subgrid {
   min-inline-size: 0;
-  grid-column: var(--layout-start-sm, auto) / span var(--layout-span-sm, var(--layout-span-fallback));
+  grid-column: var(--grid-sm-start, auto) / span var(--grid-sm-span, var(--grid-span));
 }
 
 @media (min-width: 768px) {
   .l-grid__cell,
   .l-grid__subgrid {
-    grid-column: var(--layout-start-md, auto) / span var(--layout-span-md, var(--layout-span-fallback));
+    grid-column: var(--grid-md-start, auto) / span var(--grid-md-span, var(--grid-span));
   }
 }
 
 /* … one block per remaining breakpoint … */
 ```
 
-The span fallback is **`--layout-span-fallback`**, which the grid sets to the current count
+The span fallback is **`--grid-span`**, which the grid sets to the current count
 (`--layout-columns`) and a subgrid sets to `1` on its children. It is not a stored count. It prevents
 two failures:
 
 - **An overridden count.** If the fallback were a literal, or a config value pinned to one breakpoint
-  such as `var(--grid-sm-config-columns)`, an overridden grid — a seven-track area, a nested deck —
+  such as `var(--design-sm-columns)`, an overridden grid — a seven-track area, a nested deck —
   would span the *base* count, overflow the seven tracks and create implicit ones.
   `var(--layout-columns)` follows the current mapping and any override, so it always matches the grid
   it sits in.
@@ -1234,7 +1238,7 @@ Read the three rules together.
   the same number means different things in different breakpoints. Set the hook per breakpoint wherever
   the meaning must hold.
 - **Nothing carries across a breakpoint.** Each breakpoint reads its own property, so a
-  `--layout-span-sm: 2` says nothing about MD. That is the reason for the breakpoint-keyed form: a span
+  `--grid-sm-span: 2` says nothing about MD. That is the reason for the breakpoint-keyed form: a span
   is not a ratio.
 
 The width of a spanning item, for checking by hand:
@@ -1243,7 +1247,7 @@ The width of a spanning item, for checking by hand:
 span n  →  n × track + (n − 1) × G        track = (C − (N − 1) × G) / N
 ```
 
-`--layout-start-<breakpoint>` exists for the rare item that must not auto-place: a logo pinned to the
+`--grid-<breakpoint>-start` exists for the rare item that must not auto-place: a logo pinned to the
 last tracks, a caption on the right half. Leave it unset for everything else.
 
 ## 12. Subgrid
@@ -1260,7 +1264,7 @@ grid at its own width, so its own children land on the parent's track lines:
 
 /* its children divide the tracks it spans, so an unset span there is one track */
 .l-grid__subgrid > * {
-  --layout-span-fallback: 1;
+  --grid-span: 1;
 }
 ```
 
@@ -1290,17 +1294,17 @@ itself three columns. The newsletter is a plain cell; the link columns live in a
 
   <!-- tracks 1–6: full row at SM and MD, the left half from LG -->
   <div class="l-grid__cell"
-       style="--layout-span-sm: 2; --layout-span-md: 6; --layout-span-lg: 6; --layout-span-xl: 6">…</div>
+       style="--grid-sm-span: 2; --grid-md-span: 6; --grid-lg-span: 6; --grid-xl-span: 6">…</div>
 
   <!-- tracks 7–12: the same hooks, but it opens its parent's track list to its children -->
   <div class="l-grid__subgrid"
-       style="--layout-span-sm: 2; --layout-span-md: 6; --layout-span-lg: 6; --layout-span-xl: 6">
+       style="--grid-sm-span: 2; --grid-md-span: 6; --grid-lg-span: 6; --grid-xl-span: 6">
     <div class="l-grid__cell"
-         style="--layout-span-sm: 1; --layout-span-md: 2; --layout-span-lg: 2; --layout-span-xl: 2">…</div>
+         style="--grid-sm-span: 1; --grid-md-span: 2; --grid-lg-span: 2; --grid-xl-span: 2">…</div>
     <div class="l-grid__cell"
-         style="--layout-span-sm: 1; --layout-span-md: 2; --layout-span-lg: 2; --layout-span-xl: 2">…</div>
+         style="--grid-sm-span: 1; --grid-md-span: 2; --grid-lg-span: 2; --grid-xl-span: 2">…</div>
     <div class="l-grid__cell"
-         style="--layout-span-sm: 1; --layout-span-md: 2; --layout-span-lg: 2; --layout-span-xl: 2">…</div>
+         style="--grid-sm-span: 1; --grid-md-span: 2; --grid-lg-span: 2; --grid-xl-span: 2">…</div>
   </div>
 </div>
 ```
@@ -1376,7 +1380,7 @@ leave the narrow ones unset so they fall back to a full row.
 
 ### 14.2 An explicit start is unsafe in a narrow breakpoint
 
-`--layout-start-<breakpoint>: 7` on a grid with 12 tracks is the seventh line, which is fine. The same
+`--grid-<breakpoint>-start: 7` on a grid with 12 tracks is the seventh line, which is fine. The same
 item on a grid with 2 tracks is out of bounds, and the grid creates implicit tracks to honour it,
 exactly as above. Auto-placement has no such edge, which is why starts should be the exception and
 should be set only on the breakpoints that can hold them.
@@ -1414,7 +1418,7 @@ component, because by then the inheritance has already happened. Paste them with
 
 ### 14.8 Inside a subgrid, an unset span is one track only if you copied the child rule
 
-The item rule falls back to `--layout-span-fallback`, which the grid sets to the page count (`12` at LG)
+The item rule falls back to `--grid-span`, which the grid sets to the page count (`12` at LG)
 and the subgrid re-points to `1` on its children. Copy the subgrid without that second rule and every
 unclassed child reads the page count inside a 6-track span, so the grid appends implicit tracks and the
 inside of the half overflows while the outside looks correctly placed. The fallback is right in both
@@ -1458,29 +1462,29 @@ The count is a breakpoint-keyed custom property on the deck:
 
 | Hook | Meaning | Unset |
 |---|---|---|
-| `--layout-flex-count-<breakpoint>` | cards per line in that breakpoint | the nearest smaller breakpoint; `1` at the base |
+| `--flex-<breakpoint>-count` | cards per line in that breakpoint | the nearest smaller breakpoint; `1` at the base |
 
 ```css
 /* flex — equal-width items, a per-breakpoint count, and a trailing-row alignment */
 .l-flex {
   /* reset, not default — a nested deck does not inherit its parent's hooks */
-  --layout-flex-count-sm: initial;
-  --layout-flex-count-md: initial;
-  --layout-flex-count-lg: initial;
-  --layout-flex-count-xl: initial;
-  --layout-flex-align-sm: initial;
-  --layout-flex-align-md: initial;
-  --layout-flex-align-lg: initial;
-  --layout-flex-align-xl: initial;
+  --flex-sm-count: initial;
+  --flex-md-count: initial;
+  --flex-lg-count: initial;
+  --flex-xl-count: initial;
+  --flex-sm-justify: initial;
+  --flex-md-justify: initial;
+  --flex-lg-justify: initial;
+  --flex-xl-justify: initial;
 
-  --layout-flex-count: var(--layout-flex-count-sm, 1);
-  --layout-flex-justify: var(--layout-flex-align-sm, start);
+  --flex-count: var(--flex-sm-count, 1);
+  --flex-justify: var(--flex-sm-justify, start);
 
   display: flex;
   flex-wrap: wrap;
   row-gap: var(--layout-row-gutter);
   column-gap: var(--layout-gutter);
-  justify-content: var(--layout-flex-justify);
+  justify-content: var(--flex-justify);
 }
 ```
 
@@ -1490,8 +1494,8 @@ cumulative, like the grid's span fallback:
 ```css
 @media (min-width: 768px) {
   .l-flex {
-    --layout-flex-count: var(--layout-flex-count-md, var(--layout-flex-count-sm, 1));
-    --layout-flex-justify: var(--layout-flex-align-md, var(--layout-flex-align-sm, start));
+    --flex-count: var(--flex-md-count, var(--flex-sm-count, 1));
+    --flex-justify: var(--flex-md-justify, var(--flex-sm-justify, start));
   }
 }
 ```
@@ -1501,7 +1505,7 @@ changes:
 
 ```html
 <div class="l-flex"
-     style="--layout-flex-count-sm:2;--layout-flex-count-md:3;--layout-flex-count-lg:3;--layout-flex-count-xl:4">
+     style="--flex-sm-count:2;--flex-md-count:3;--flex-lg-count:3;--flex-xl-count:4">
 ```
 
 Counts are capped by common sense, not CSS. More cards per line than the breakpoint has tracks is
@@ -1516,7 +1520,7 @@ Every card carries `.l-flex__item`. The item rule is what knows the count:
 .l-flex > .l-flex__item {
   box-sizing: border-box;
   min-inline-size: 0;
-  flex: 0 1 calc((100% - (var(--layout-flex-count) - 1) * var(--layout-gutter)) / var(--layout-flex-count) - 0.02px);
+  flex: 0 1 calc((100% - (var(--flex-count) - 1) * var(--layout-gutter)) / var(--flex-count) - 0.02px);
 }
 ```
 
@@ -1542,14 +1546,14 @@ Alignment is a hook as well, so it can change per breakpoint:
 
 | Hook | Value | Unset |
 |---|---|---|
-| `--layout-flex-align-<breakpoint>` | `start`, `center`, or `end` | the nearest smaller breakpoint; `start` at the base |
+| `--flex-<breakpoint>-justify` | `start`, `center`, or `end` | the nearest smaller breakpoint; `start` at the base |
 
 The three classes are shorthand for the **base** breakpoint only:
 
 ```css
-.l-flex--start  { --layout-flex-align-sm: start; }
-.l-flex--center { --layout-flex-align-sm: center; }
-.l-flex--end    { --layout-flex-align-sm: end; }
+.l-flex--start  { --flex-sm-justify: start; }
+.l-flex--center { --flex-sm-justify: center; }
+.l-flex--end    { --flex-sm-justify: end; }
 ```
 
 An inline hook beats the class, and every later breakpoint inherits it until another hook overrides
@@ -1557,8 +1561,8 @@ it. This deck is left at SM, centred from MD through LG, and right at XL:
 
 ```html
 <div class="l-flex l-flex--start"
-     style="--layout-flex-count-sm:2;--layout-flex-count-md:3;--layout-flex-count-lg:3;--layout-flex-count-xl:4;
-            --layout-flex-align-md:center;--layout-flex-align-xl:end">
+     style="--flex-sm-count:2;--flex-md-count:3;--flex-lg-count:3;--flex-xl-count:4;
+            --flex-md-justify:center;--flex-xl-justify:end">
 ```
 
 `start` and `end` are logical keywords, so the deck mirrors under `dir="rtl"` with no second
@@ -1571,7 +1575,7 @@ gap is a separate value, `rowGutter`, because a card deck usually wants more air
 between cards, and often a different amount per breakpoint. It defaults to `G`:
 
 ```css
---layout-row-gutter: var(--grid-<bp>-config-row-gutter);
+--layout-row-gutter: var(--design-<bp>-row-gutter);
 ```
 
 The generated sheet maps it beside `--layout-gutter` and reads it only in the deck:
@@ -1644,10 +1648,10 @@ not the page — but the nested deck must sit inside its own item if it should s
 cards:
 
 ```html
-<div class="l-flex" style="--layout-flex-count-lg:3">
+<div class="l-flex" style="--flex-lg-count:3">
   <div class="l-flex__item">card</div>
   <div class="l-flex__item">
-    <div class="l-flex" style="--layout-flex-count-lg:2">…</div>
+    <div class="l-flex" style="--flex-lg-count:2">…</div>
   </div>
 </div>
 ```
@@ -1715,11 +1719,11 @@ stale table in the documentation is the same failure, one step further from the 
 
 | Variable | Purpose |
 |---|---|
-| `--grid-<breakpoint>-config-content-width` | content width `C`, literal px |
-| `--grid-<breakpoint>-config-side-margin` | side margin `M`, literal px |
-| `--grid-<breakpoint>-config-columns` | column count `N` |
-| `--grid-<breakpoint>-config-gutter` | gutter `G`, literal px |
-| `--grid-<breakpoint>-config-row-gutter` | row gap between flex rows, literal px; defaults to `G` |
+| `--design-<breakpoint>-content-width` | content width `C`, literal px |
+| `--design-<breakpoint>-side-margin` | side margin `M`, literal px |
+| `--design-<breakpoint>-columns` | column count `N` |
+| `--design-<breakpoint>-gutter` | gutter `G`, literal px |
+| `--design-<breakpoint>-row-gutter` | row gap between flex rows, literal px; defaults to `G` |
 
 **Layout** — the values the stylesheet reads.
 
@@ -1734,10 +1738,10 @@ stale table in the documentation is the same failure, one step further from the 
 | `--layout-side-margin-max` | base of the mapping block | `M` of the largest breakpoint |
 | `--layout-width-min` | contract, then matrix | the element's min-width; `auto` unless the class sets one |
 | `--layout-width-max` | contract, then matrix | the element's max-width; `none` unless the class sets one |
-| `--layout-span-<breakpoint>` | component, inline | tracks the item spans in that breakpoint |
-| `--layout-start-<breakpoint>` | component, inline | start line, 1-based; `auto` when unset |
-| `--layout-span-fallback` | grid and subgrid | span used when no hook matches: full row in a grid, 1 track in a subgrid |
-| `--layout-flex-count-<breakpoint>` | component, inline | cards per line in that breakpoint; unset inherits the nearest smaller |
-| `--layout-flex-align-<breakpoint>` | component, inline or alignment class | trailing-row alignment; unset inherits the nearest smaller, `start` at the base |
-| `--layout-flex-count` | flex deck | the resolved count the item basis reads |
-| `--layout-flex-justify` | flex deck | the resolved `justify-content` |
+| `--grid-<breakpoint>-span` | component, inline | tracks the item spans in that breakpoint |
+| `--grid-<breakpoint>-start` | component, inline | start line, 1-based; `auto` when unset |
+| `--grid-span` | grid and subgrid | span used when no hook matches: full row in a grid, 1 track in a subgrid |
+| `--flex-<breakpoint>-count` | component, inline | cards per line in that breakpoint; unset inherits the nearest smaller |
+| `--flex-<breakpoint>-justify` | component, inline or alignment class | trailing-row alignment; unset inherits the nearest smaller, `start` at the base |
+| `--flex-count` | flex deck | the resolved count the item basis reads |
+| `--flex-justify` | flex deck | the resolved `justify-content` |

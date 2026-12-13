@@ -267,7 +267,7 @@ function generateTables(cfg) {
 
 function flexProbe(cfg) {
   const n = cfg.names;
-  const v = cfg.varPrefix;
+  const f = cfg.namespaces.flex;
   const sample = flexSample(cfg);
   const cards = Array.from({ length: sample.cards }, (_, index) =>
     `    <div class="${n.flexItem}" data-flex-item>${index + 1}</div>`,
@@ -276,14 +276,14 @@ function flexProbe(cfg) {
   const countHooks = (values) =>
     cfg.breakpoints
       .map((bp, index) =>
-        values[index] == null ? null : `--${v}-flex-count-${bp.name}:${values[index]};`,
+        values[index] == null ? null : `--${f}-${bp.name}-count:${values[index]};`,
       )
       .filter(Boolean)
       .join("");
 
   const mixed = [];
-  if (cfg.breakpoints[1]) mixed.push(`--${v}-flex-align-${cfg.breakpoints[1].name}:center;`);
-  if (cfg.breakpoints[3]) mixed.push(`--${v}-flex-align-${cfg.breakpoints[3].name}:end;`);
+  if (cfg.breakpoints[1]) mixed.push(`--${f}-${cfg.breakpoints[1].name}-justify:center;`);
+  if (cfg.breakpoints[3]) mixed.push(`--${f}-${cfg.breakpoints[3].name}-justify:end;`);
 
   const deck = (id, alignClass, hooks) =>
     [
@@ -307,7 +307,7 @@ function flexProbe(cfg) {
 
 function probeBody(cfg) {
   const n = cfg.names;
-  const v = cfg.varPrefix;
+  const g = cfg.namespaces.grid;
   const boxes = WIDTH_KEYS
     .map((key) => `  <div class="probe-box ${n[key]}" data-probe="${key}">${WIDTH_LABELS[key]}</div>`)
     .join("\n");
@@ -316,7 +316,7 @@ function probeBody(cfg) {
 
   if (cfg.options.includeGrid) {
     const hooks = cfg.breakpoints
-      .map((bp) => `--${v}-span-${bp.name}:${Math.min(2, bp.columns)};`)
+      .map((bp) => `--${g}-${bp.name}-span:${Math.min(2, bp.columns)};`)
       .join("");
     parts.push(
       [
@@ -348,7 +348,7 @@ function generateProbe(cfg, css) {
   const config = {
     source: cfg.source,
     prefix: cfg.prefix,
-    varPrefix: cfg.varPrefix,
+    namespaces: cfg.namespaces,
     scrollbar: cfg.scrollbar,
     hasGrid: cfg.options.includeGrid,
     flex: flex
@@ -531,8 +531,7 @@ function derived(cfg) {
   return {
     source: cfg.source,
     prefix: cfg.prefix,
-    varPrefix: cfg.varPrefix,
-    configPrefix: cfg.configPrefix,
+    namespaces: cfg.namespaces,
     scrollbar: cfg.scrollbar,
     queries: cfg.breakpoints.length - 1,
     caps: {

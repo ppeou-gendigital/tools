@@ -90,6 +90,7 @@ export function App() {
           state={state}
           issues={global}
           onChange={(field, value) => dispatch({ type: 'convention', field, value })}
+          onNamespace={(field, value) => dispatch({ type: 'namespace', field, value })}
           onOption={(field, value) => dispatch({ type: 'option', field, value })}
         />
         <BreakpointsCard

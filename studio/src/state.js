@@ -15,6 +15,13 @@ export function prepare(raw) {
     includeScrollbarGutter: true,
     ...(isRecord(next.options) ? next.options : {}),
   }
+  next.namespaces = {
+    design: 'design',
+    layout: 'layout',
+    grid: 'grid',
+    flex: 'flex',
+    ...(isRecord(next.namespaces) ? next.namespaces : {}),
+  }
   next.breakpoints = (Array.isArray(next.breakpoints) ? next.breakpoints : []).map((row) => {
     const copy = isRecord(row) ? { ...row } : {}
     delete copy.designWidth
@@ -29,6 +36,8 @@ export function reducer(state, action) {
       return { ...state, source: { ...state.source, [action.field]: action.value } }
     case 'convention':
       return { ...state, [action.field]: action.value }
+    case 'namespace':
+      return { ...state, namespaces: { ...state.namespaces, [action.field]: action.value } }
     case 'option':
       return { ...state, options: { ...state.options, [action.field]: action.value } }
     case 'row':
@@ -85,8 +94,11 @@ export function mapIssues(errors) {
       continue
     }
 
-    const named = /^(prefix|varPrefix|configPrefix|scrollbar|source\.version)\b/.exec(message)
+    const named = /^(prefix|scrollbar|source\.version)\b/.exec(message)
     if (named) global[named[1]] = message
+
+    const namespace = /^namespaces\.([A-Za-z]+)\b/.exec(message)
+    if (namespace) global[`namespaces.${namespace[1]}`] = message
   }
 
   return { byRow, global }

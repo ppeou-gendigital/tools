@@ -1,6 +1,19 @@
 import { Group, NumberInput, Paper, SimpleGrid, Switch, TextInput, Title } from '@mantine/core'
 
-export function ConventionsCard({ state, issues, onChange, onOption }) {
+export function ConventionsCard({ state, issues, onChange, onNamespace, onOption }) {
+  const namespaces = state.namespaces ?? {}
+  const input = (key, label) => (
+    <TextInput
+      key={key}
+      label={label}
+      value={namespaces[key] ?? ''}
+      onChange={(event) => onNamespace(key, event.currentTarget.value)}
+      spellCheck={false}
+      autoComplete="off"
+      error={issues[`namespaces.${key}`]}
+    />
+  )
+
   return (
     <Paper withBorder radius="md" p="sm">
       <Group justify="space-between" align="baseline" gap="sm" mb="xs">
@@ -18,22 +31,10 @@ export function ConventionsCard({ state, issues, onChange, onOption }) {
           autoComplete="off"
           error={issues.prefix}
         />
-        <TextInput
-          label="Variable prefix"
-          value={state.varPrefix ?? ''}
-          onChange={(event) => onChange('varPrefix', event.currentTarget.value)}
-          spellCheck={false}
-          autoComplete="off"
-          error={issues.varPrefix}
-        />
-        <TextInput
-          label="Config prefix"
-          value={state.configPrefix ?? ''}
-          onChange={(event) => onChange('configPrefix', event.currentTarget.value)}
-          spellCheck={false}
-          autoComplete="off"
-          error={issues.configPrefix}
-        />
+        {input('layout', 'Layout namespace')}
+        {input('design', 'Design namespace')}
+        {input('grid', 'Grid namespace')}
+        {input('flex', 'Flex namespace')}
         <NumberInput
           label="Scrollbar px"
           value={state.scrollbar ?? ''}

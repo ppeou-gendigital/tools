@@ -13,7 +13,7 @@ const ROW_GUTTER_RAMP = [8, 16, 24, 32]
 const rowGutters = (cfg) => cfg.breakpoints.map((bp, i) => ROW_GUTTER_RAMP[i] ?? bp.gutter)
 
 export function demoCss(cfg) {
-  const v = cfg.varPrefix
+  const v = cfg.namespaces.layout
   const rg = rowGutters(cfg)
   return [
     'html,body{margin:0;padding:0}',
@@ -93,14 +93,14 @@ export function demoCss(cfg) {
  * never pass the last track.
  */
 function hooks(cfg, spanFor, startFor) {
-  const v = cfg.varPrefix
+  const g = cfg.namespaces.grid
   return cfg.breakpoints
     .map((bp, index) => {
       const span = clamp(Math.round(spanFor(bp, index)), 1, bp.columns)
-      const decls = [`--${v}-span-${bp.name}:${span}`]
+      const decls = [`--${g}-${bp.name}-span:${span}`]
       if (startFor) {
         const start = clamp(Math.round(startFor(bp, span, index)), 1, bp.columns - span + 1)
-        decls.push(`--${v}-start-${bp.name}:${start}`)
+        decls.push(`--${g}-${bp.name}-start:${start}`)
       }
       return decls.join(';')
     })
@@ -135,11 +135,11 @@ function distribute(columns, weights) {
 
 /** The spans of one cell in a weighted mix, one declaration per breakpoint. */
 function mixHooks(cfg, weights, index) {
-  const v = cfg.varPrefix
+  const g = cfg.namespaces.grid
   return cfg.breakpoints
     .map((bp) => {
       const span = distribute(bp.columns, weights)[index]
-      return `--${v}-span-${bp.name}:${clamp(span, 1, bp.columns)}`
+      return `--${g}-${bp.name}-span:${clamp(span, 1, bp.columns)}`
     })
     .join(';')
 }
@@ -374,9 +374,9 @@ export function demoBody(cfg) {
     // state their own span; the generated child rule only covers the fallback.
     const child = hooks(cfg, () => 1)
     // The fallback row clears the inherited breakpoint spans, so the subgrid's
-    // generated `--span-fallback: 1` is what actually resolves for each child.
+    // generated `--grid-span: 1` is what actually resolves for each child.
     const clearSpans = cfg.breakpoints
-      .map((bp) => `--${cfg.varPrefix}-span-${bp.name}:initial`)
+      .map((bp) => `--${cfg.namespaces.grid}-${bp.name}-span:initial`)
       .join(';')
     // A subgrid can also take the whole row and let its children choose spans.
     const whole = hooks(cfg, (bp) => bp.columns)
@@ -442,7 +442,7 @@ export function demoBody(cfg) {
     const countStyle = cfg.breakpoints
       .map((bp, index) => {
         const count = clamp(ramp[index] ?? index + 1, 1, bp.columns)
-        return `--${cfg.varPrefix}-flex-count-${bp.name}:${count}`
+        return `--${cfg.namespaces.flex}-${bp.name}-count:${count}`
       })
       .join(';')
     // Sparse on purpose: only the breakpoints that change are declared, so the
@@ -450,7 +450,7 @@ export function demoBody(cfg) {
     const alignStyle = (overrides) =>
       cfg.breakpoints
         .map((bp, index) =>
-          overrides[index] ? `--${cfg.varPrefix}-flex-align-${bp.name}:${overrides[index]}` : null,
+          overrides[index] ? `--${cfg.namespaces.flex}-${bp.name}-justify:${overrides[index]}` : null,
         )
         .filter(Boolean)
         .join(';')

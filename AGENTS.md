@@ -16,12 +16,12 @@
   subgrid, flex. The contract must come before the matrix.
 - One width class per element, on the element that owns the width. The parent
   must be at least as wide as the widest width the class can take.
-- No viewport unit (`vw`, `dvh`, …) may enter the config. Every `--grid-*`
+- No viewport unit (`vw`, `dvh`, …) may enter the config. Every `--design-*`
   value is a literal px from the design spec.
 - A grid reads `--layout-*` only; it carries no media query. Spans and starts
   are breakpoint-keyed custom properties set by the component, not modifier
   classes.
-- A flex deck (`--layout-flex-count-*`, `--layout-flex-align-*`) has the same
+- A flex deck (`--flex-<bp>-count`, `--flex-<bp>-justify`) has the same
   rule: hooks come from the component. Every card carries `.l-flex__item`, and
   `rowGutter` is a separate per-breakpoint value that only the deck reads.
 - Re-run the generator's validation after any breakpoint change, and run the

@@ -89,8 +89,12 @@ with the derived `F`. `Decide` blocks generation.
     "version": 7
   },
   "prefix": "l",
-  "varPrefix": "layout",
-  "configPrefix": "grid",
+  "namespaces": {
+    "design": "design",
+    "layout": "layout",
+    "grid": "grid",
+    "flex": "flex"
+  },
   "scrollbar": 15,
   "breakpoints": [
     { "name": "sm", "label": "SM", "contentWidth": 343, "sideMargin": 16, "columns": 2, "gutter": 12 },
@@ -141,9 +145,12 @@ Optional:
 Use `names` when the team wants BEM or a different separator; the defaults match
 the reference implementation.
 
-`varPrefix` renames `--layout-*` (for example `--ds-*`). `configPrefix` renames
-`--grid-*`. Change them only when the team already uses those names; the rest of
-the system does not care.
+Every custom property is `--<namespace>-<breakpoint>-<property>`, or
+`--<namespace>-<property>` once it already resolves for the current viewport.
+The four namespaces say who owns the token: `namespaces.design` holds the spec,
+`namespaces.layout` the resolved metrics, `namespaces.grid` the cell hooks, and
+`namespaces.flex` the deck hooks. Change them only when the team already uses
+those names; the rest of the system does not care.
 
 ## 4. Naming examples
 
@@ -154,7 +161,7 @@ the system does not care.
 | Norton LifeLock | `nl` | `.nl-fluid-width`, `.nl-grid__cell` |
 | No prefix (utilities) | `` | `.fluid-width`, `.grid__cell` |
 
-Breakpoint names are part of the item hook names (`--layout-span-<name>`), so
+Breakpoint names are part of the item hook names (`--grid-<name>-span`), so
 choose them before authors write spans. Renaming a breakpoint later stops the
 old hook from applying; that edit reaches content, unlike a width-only change.
 

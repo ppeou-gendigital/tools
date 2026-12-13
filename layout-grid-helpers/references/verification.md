@@ -77,7 +77,7 @@ Five checks per breakpoint catch everything:
 2. each track equals `(C − (N − 1) × G) / N`;
 3. `column-gap` equals `G`;
 4. a cell with no hooks is `C` wide (the unset span is a full row);
-5. an item with `--layout-span-<bp>: 2` is `2 × track + G` wide.
+5. an item with `--grid-<bp>-span: 2` is `2 × track + G` wide.
 
 Then:
 
@@ -149,9 +149,9 @@ it should fill.
 - [ ] `--target tables` rerun; the matrix changed only where expected.
 - [ ] `--target probe` run; all samples pass.
 - [ ] Span/start hook names still match the breakpoint names; a deleted
-      breakpoint leaves no orphaned `--layout-span-<old>` in components.
+      breakpoint leaves no orphaned `--grid-<old>-span` in components.
 - [ ] Flex count/alignment hook names match the breakpoint names too, and a
-      deleted breakpoint leaves no orphaned `--layout-flex-count-<old>`.
+      deleted breakpoint leaves no orphaned `--flex-<old>-count`.
 - [ ] The default pass still classes every section child, including content added
       after setup.
 - [ ] No `vw`/`dvh` reached the config; the matrix is identical with and without

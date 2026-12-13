@@ -5,8 +5,12 @@
     "version": 1
   },
   "prefix": "l",
-  "varPrefix": "layout",
-  "configPrefix": "grid",
+  "namespaces": {
+    "design": "design",
+    "layout": "layout",
+    "grid": "grid",
+    "flex": "flex"
+  },
   "scrollbar": 15,
   "breakpoints": [
     {

@@ -125,8 +125,8 @@ git push origin HEAD:gh-pages
 - The rules and invariants live in `references/layout-system.md`. The complete
   original document is bundled at `references/layout-helper-full.md`, so the
   skill works offline and without Confluence access.
-- Conventions are inputs, not edits: prefix, breakpoint names, variable
-  prefixes, class-name templates, and the target stylesheet all live in the
+- Conventions are inputs, not edits: prefix, breakpoint names, the four token
+  namespaces, class-name templates, and the target stylesheet all live in the
   config.
 - `templates/probe.html` is a template that the generator fills with the real
   config and generated CSS. The generator's `--target probe` writes the ready
@@ -138,8 +138,8 @@ git push origin HEAD:gh-pages
   built from `studio/` with the same React 19 + Mantine 9 stack as the
   AEM Jump extension; `npm run check` there catches a stale bundle.
 - The flex deck is generated from the same rows: counts and trailing-row
-  alignment are breakpoint hooks on the deck (`--layout-flex-count-*`,
-  `--layout-flex-align-*`), and `rowGutter` is a separate per-breakpoint value
+  alignment are breakpoint hooks on the deck (`--flex-<bp>-count`,
+  `--flex-<bp>-justify`), and `rowGutter` is a separate per-breakpoint value
   that only the deck reads. The studio preview shows the same seven-card deck
   under all six width classes on a 2 · 3 · 3 · 4 ramp — centre, per-breakpoint
   mix, and end — and reports the live count, trailing-row position, and card
