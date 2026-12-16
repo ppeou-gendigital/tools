@@ -1,0 +1,12 @@
+{
+  "lanes": [
+    { "id": "aem", "name": "AEM", "items": ["author", "publish"] },
+    { "id": "tools", "name": "Tools", "items": ["browsers", "jobs"] }
+  ],
+  "groups": {
+    "author": { "name": "Author", "tiles": ["service/aem-author"] },
+    "publish": { "name": "Publish", "tiles": ["service/aem-publish"] },
+    "browsers": { "name": "Browsers", "tiles": ["launcher/chrome-dev", "launcher/opera"] },
+    "jobs": { "name": "Jobs", "tiles": ["action/demo-etl"] }
+  }
+}
