@@ -344,13 +344,6 @@ body {
 .board {
   flex: 1;
   min-height: 0;
-  padding: 0 16px;
-}
-/* In a tab the 16px margin is a frame, with the page showing around the board.
-   The popup has no page around it, and that frame reads as a black bar at both
-   edges; the margin is the canvas instead, so the surface reaches the window. */
-html[data-surface='popup'] .board {
-  background: var(--canvas);
 }
 .board-view {
   height: 100%;
@@ -392,7 +385,11 @@ html[data-surface='popup'] .board {
   gap: var(--lane-gap);
   height: calc(100% - 36px);
   width: max-content;
-  padding: 0 2px;
+  /* The inset is padding inside the surface, not a margin around it: the canvas
+     runs to the window edge and the lanes keep the 16px page frame plus the 2px
+     focus bleed, so the first lane still starts 18px in. The board subtracts this
+     padding from the pan before it packs. */
+  padding: 0 18px;
 }
 .board-lane {
   display: flex;
