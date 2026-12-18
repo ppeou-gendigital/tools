@@ -126,6 +126,7 @@ export function Head({
   onFilter,
   onRefresh,
   onTheme,
+  onSettings,
   theme,
   refreshing = false,
 }) {
@@ -178,6 +179,15 @@ export function Head({
           <Icon name="refresh" />
         </button>
         <ThemeMenu theme={theme} onTheme={onTheme} />
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onSettings}
+          aria-label="Open settings"
+          title="Settings"
+        >
+          <Icon name="settings" />
+        </button>
       </div>
     </header>
   )

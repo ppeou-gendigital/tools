@@ -24,6 +24,19 @@ const GLYPHS = {
     </>
   ),
   check: <path d="M5 12l5 5L20 7" />,
+  back: <path d="M19 12H5M11 18l-6-6 6-6" />,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  settings: (
+    <>
+      <path d="M4 7h4M12 7h8" />
+      <rect x="8" y="5" width="4" height="4" rx="1" />
+      <path d="M4 12h10M18 12h2" />
+      <rect x="14" y="10" width="4" height="4" rx="1" />
+      <path d="M4 17h6M14 17h6" />
+      <rect x="10" y="15" width="4" height="4" rx="1" />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 16 }) {
