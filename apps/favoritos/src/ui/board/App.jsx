@@ -10,6 +10,7 @@ import { lanesFrom } from './model.js'
 import { settingsFrom } from './settings.js'
 import { Board } from './Board.jsx'
 import { Head } from './Head.jsx'
+import { Icon } from './icons.jsx'
 import { SelectionBar } from './SelectionBar.jsx'
 import { Settings } from './Settings.jsx'
 import { TagSheet } from './TagSheet.jsx'
@@ -271,6 +272,19 @@ export function App({ api, prefs, launch }) {
               Refresh
             </button>
           </div>
+        )}
+
+        {!selecting && (
+          <footer className="board-foot">
+            <span className="board-foot-note">
+              {data.counts.links} {data.counts.links === 1 ? 'link' : 'links'} · {data.counts.tags}{' '}
+              {data.counts.tags === 1 ? 'tag' : 'tags'}
+            </span>
+            <a className="board-foot-link" href="board.html" target="_blank" rel="noreferrer">
+              Open full page
+              <Icon name="external" size={14} />
+            </a>
+          </footer>
         )}
       </Board>
 
