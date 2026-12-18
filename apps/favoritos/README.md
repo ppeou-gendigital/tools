@@ -17,8 +17,8 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   Favoritos` / `Add link to Favoritos`. The badge reports the save. No content
   script, no bookmark import, no host permissions.
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
-  groups and tiles, panned sideways, in light or dark. The toolbar button opens
-  or focuses it.
+  groups and tiles, panned sideways, in light, dark or by the sun. The toolbar
+  button opens or focuses it.
 - **Tags on links.** Press the select action in the head, click tiles to pick
   them (a link in two groups is one link), then `Tag…`. The sheet groups every
   tag by type; a tag some of the selection has reads as mixed, and pressing it
@@ -87,11 +87,20 @@ stepping down only, never below 64, until the coverage tier's floor plus a peek
 fits the pan. The engine lives in `src/ui/board/engine.js` with the doc's
 worked numbers as tests.
 
-The theme action is a three-way choice: **Light**, **Dark**, **System**. System
-is the default and keeps following the OS monitor after you pick it, so the
-setting is never a one-way door. The choice is stored under `favoritos:prefs` in
-`chrome.storage.local`; the boot script paints the OS theme first so a dark
-window never flashes light while that preference loads.
+The theme action is a four-way choice: **Light**, **Dark**, **System** and
+**Sunrise / sunset**. System is the default and keeps following the OS monitor
+after you pick it, so the setting is never a one-way door. Sunrise / sunset is
+for an OS that never changes on its own: it is light between the two crossings
+and dark otherwise, re-checked every minute.
+
+Those crossings are computed, not fetched: the browser knows its timezone, and
+`solar.js` turns the zone's reference city into sunrise and sunset with the
+sunrise equation. The tests pin Berlin, Sydney and New York against the
+almanac. No location permission, no network, no prompt; a zone outside the table
+falls back to the equator at the zone's own meridian, a plain 06:00 to 18:00
+day. The choice is stored under `favoritos:prefs` in `chrome.storage.local`; the
+boot script paints the OS theme first so a dark window never flashes light while
+that preference loads.
 
 ## Develop
 
@@ -137,7 +146,8 @@ src/ui/board/       the page
   Settings.jsx TagSheet.jsx SelectionBar.jsx
   engine.js model.js      pure: geometry, packing; document -> lanes
   settings.js picker.js   pure: type/tag rows; choices and a batch plan
-  theme.js board.css icons.jsx seed.js
+  theme.js solar.js       pure: theme resolution; sunrise and sunset
+  board.css icons.jsx seed.js
 src/platform/       Chrome-facing glue
   worker.js         MV3 entry: menu + toolbar
   context-menu.js current-page.js feedback.js

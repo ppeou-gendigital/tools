@@ -255,6 +255,7 @@ body {
 }
 .theme-item {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: 10px;
   height: 32px;
