@@ -10,18 +10,25 @@ import { lanesFrom } from './model.js'
 import { settingsFrom } from './settings.js'
 import { Board } from './Board.jsx'
 import { Head } from './Head.jsx'
+import { SelectionBar } from './SelectionBar.jsx'
 import { Settings } from './Settings.jsx'
+import { TagSheet } from './TagSheet.jsx'
 import { isTheme, resolveTheme } from './theme.js'
 
 const EMPTY = { lanes: [], counts: { links: 0, tags: 0 }, revision: 0 }
 const EMPTY_SETTINGS = { types: [], tags: [], archived: [] }
+const EMPTY_RECORDS = { types: [], tags: [], bookmarks: [] }
 
 export function App({ api, prefs, launch }) {
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState(null)
   const [data, setData] = useState(EMPTY)
   const [settings, setSettings] = useState(EMPTY_SETTINGS)
+  const [records, setRecords] = useState(EMPTY_RECORDS)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState(() => new Set())
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [filter, setFilter] = useState('all')
   const [theme, setTheme] = useState('system')
   const [refreshing, setRefreshing] = useState(false)
@@ -35,19 +42,15 @@ export function App({ api, prefs, launch }) {
       try {
         const doc = await api.document.toDocument()
         if (token !== loadToken.current) return
-        const { lanes, counts } = lanesFrom({
+        const next = {
           types: Object.values(doc.types),
           tags: Object.values(doc.tags),
           bookmarks: Object.values(doc.bookmarks),
-        })
+        }
+        const { lanes, counts } = lanesFrom(next)
         setData({ lanes, counts, revision: doc.revision })
-        setSettings(
-          settingsFrom({
-            types: Object.values(doc.types),
-            tags: Object.values(doc.tags),
-            bookmarks: Object.values(doc.bookmarks),
-          }),
-        )
+        setRecords(next)
+        setSettings(settingsFrom(next))
         setError(null)
         setStatus('ready')
       } catch (cause) {
@@ -66,7 +69,19 @@ export function App({ api, prefs, launch }) {
   }, [load])
 
   // A save from the worker, a tag edit from another board tab: same store.
-  useEffect(() => api.onChange(() => void load()), [api, load])
+  // A bulk tag write fires one event per link, so they are coalesced into one
+  // read; the board flickering through ten revisions helps nobody.
+  useEffect(() => {
+    let timer = 0
+    const unsubscribe = api.onChange(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void load(), 60)
+    })
+    return () => {
+      clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [api, load])
 
   useEffect(() => {
     const reload = () => {
@@ -131,6 +146,36 @@ export function App({ api, prefs, launch }) {
     [data.lanes, filter],
   )
 
+  // Every link currently on screen, once, however many groups hold it.
+  const visibleIds = useMemo(() => {
+    const ids = new Set()
+    for (const lane of visible) {
+      for (const group of lane.items) {
+        for (const tile of group.tiles) ids.add(tile.ref)
+      }
+    }
+    return [...ids]
+  }, [visible])
+
+  const selectedIds = useMemo(() => [...selected], [selected])
+
+  // Leaving the mode drops the selection and the sheet with it; entering starts
+  // from an empty selection, never a stale one.
+  const toggleSelecting = useCallback(() => {
+    setSelecting((on) => !on)
+    setSelected(new Set())
+    setSheetOpen(false)
+  }, [])
+
+  const toggleTile = useCallback((tile) => {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(tile.ref)) next.delete(tile.ref)
+      else next.add(tile.ref)
+      return next
+    })
+  }, [])
+
   const openTile = useCallback(
     async (tile) => {
       try {
@@ -171,11 +216,19 @@ export function App({ api, prefs, launch }) {
         onRefresh={() => void load({ announce: true })}
         onTheme={chooseTheme}
         onSettings={() => setSettingsOpen(true)}
+        selecting={selecting}
+        onSelectMode={toggleSelecting}
         theme={theme}
         refreshing={refreshing}
       />
 
-      <Board lanes={visible} onOpen={openTile}>
+      <Board
+        lanes={visible}
+        onOpen={openTile}
+        selecting={selecting}
+        selected={selected}
+        onSelect={toggleTile}
+      >
         {status === 'loading' && (
           <div className="board-note">
             <p>Loading your links…</p>
@@ -205,6 +258,29 @@ export function App({ api, prefs, launch }) {
           </div>
         )}
       </Board>
+
+      {selecting && (
+        <SelectionBar
+          count={selected.size}
+          total={visibleIds.length}
+          onAll={() => setSelected(new Set(visibleIds))}
+          onClear={() => setSelected(new Set())}
+          onTag={() => setSheetOpen(true)}
+          onDone={toggleSelecting}
+        />
+      )}
+
+      {sheetOpen && (
+        <TagSheet
+          api={api}
+          types={records.types}
+          tags={records.tags}
+          bookmarks={records.bookmarks}
+          selectedIds={selectedIds}
+          onClose={() => setSheetOpen(false)}
+          onChanged={load}
+        />
+      )}
     </div>
   )
 }

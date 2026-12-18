@@ -19,6 +19,12 @@ Manifest V3, plain JavaScript, React for the page, Vite through
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
   groups and tiles, panned sideways, in light or dark. The toolbar button opens
   or focuses it.
+- **Tags on links.** Press the select action in the head, click tiles to pick
+  them (a link in two groups is one link), then `Tag…`. The sheet groups every
+  tag by type; a tag some of the selection has reads as mixed, and pressing it
+  applies to all of them. A tag that every selected link has is removed on the
+  second press. Tags and types can be created inside the sheet, so a fresh
+  store never has to visit Settings first.
 - **Settings** behind the gear: create a type, rename it, move it up or down,
   delete it once it has no tags; archive a tag or restore an archived one. The
   board picks every change up as soon as it is made.
@@ -26,9 +32,9 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   search, a versioned document and an IndexedDB adapter. It is complete and
   tested.
 
-There is no tag picker yet, no search box and no sync. A saved link waits in
-the **Inbox** until it has a tag; types can be made in Settings today, and the
-picker that creates and assigns tags is the next slice.
+There is no search box and no sync yet. A saved link waits in the **Inbox**
+until it has a tag; select mode is how it gets one. Renaming, retyping,
+merging and deleting an existing tag is still to come.
 
 ## Tags and tag types
 
@@ -62,7 +68,7 @@ exist, not what could exist.**
 ## The board
 
 The page head is 72px: brand, `Favoritos`, `n links · m tags`, a types filter, a
-state dot with `local · rev N`, refresh and theme. It collapses by width the way
+state dot with `local · rev N`, select, refresh, theme and settings. It collapses by width the way
 `docs/metro.md` §3 says; it never scrolls or overlaps the board.
 
 - **lanes** come from tag types, in `sort_order`; the **Inbox** comes first and
@@ -127,10 +133,11 @@ src/db/             store adapters
   memory.js indexeddb.js
   contract.js       the suite both adapters must pass
 src/ui/board/       the page
-  main.jsx App.jsx Board.jsx Head.jsx Settings.jsx
+  main.jsx App.jsx Board.jsx Head.jsx
+  Settings.jsx TagSheet.jsx SelectionBar.jsx
   engine.js model.js      pure: geometry, packing; document -> lanes
-  settings.js theme.js    pure: document -> type/tag rows; theme resolution
-  board.css icons.jsx seed.js
+  settings.js picker.js   pure: type/tag rows; choices and a batch plan
+  theme.js board.css icons.jsx seed.js
 src/platform/       Chrome-facing glue
   worker.js         MV3 entry: menu + toolbar
   context-menu.js current-page.js feedback.js
