@@ -9,6 +9,11 @@ export const MIN_UNIT = 56
 export const MAX_UNIT = 104
 export const AUTO_MIN = 64
 export const AUTO_MAX = 80
+// The popup pins its unit: a 1×1 tile there has to be the size it is on the
+// home board, whose auto mode never exceeds 80. Manual skips the fit check, so
+// at 800×600 two 350px lanes fill 740 of the 764 available and the third is
+// entirely off-screen (docs/metro.md §10).
+export const POPUP_UNIT = 80
 export const COLUMNS = 8
 export const LANE_PEEK = 0.1
 export const PAN_FOOT = 36

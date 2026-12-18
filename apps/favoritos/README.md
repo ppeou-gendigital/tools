@@ -19,8 +19,9 @@ Manifest V3, plain JavaScript, React for the page, Vite through
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
   groups and tiles, panned sideways, in light, dark or by the sun. The toolbar
   button opens it as the regular action popup, 800×600 — the largest panel
-  Chrome allows — so it stays out of the tab strip. The popup head keeps the
-  line the narrow widths drop and carries the tagline; its foot holds the
+  Chrome allows — so it stays out of the tab strip. The popup pins `u80`, so a
+  tile is the size it is on the home board and two full lanes fill the 764px
+  available; its head drops the subtitle at this width and its foot holds the
   counts and an **Open full page** link that opens the same board in a tab.
 - **Tags on links.** Press the select action in the head, click tiles to pick
   them (a link in two groups is one link), then `Tag…`. The sheet groups every
@@ -87,8 +88,9 @@ state dot with `local · rev N`, select, refresh, theme and settings. It collaps
 
 Geometry is one unit: `u = clamp(64, round(min(vw/16, vh/11)/8)*8, 80)`,
 stepping down only, never below 64, until the coverage tier's floor plus a peek
-fits the pan. The engine lives in `src/ui/board/engine.js` with the doc's
-worked numbers as tests.
+fits the pan. The action popup pins a manual `u80` instead, so a tile is the
+size it is on the home board and two 350px lanes fill the 764px it has. The
+engine lives in `src/ui/board/engine.js` with the doc's worked numbers as tests.
 
 The theme action is a four-way choice: **Light**, **Dark**, **System** and
 **Sunrise / sunset**. System is the default and keeps following the OS monitor
@@ -233,7 +235,8 @@ npm run test:cli     # cli adapter, store, args
 ```
 
 The board's engine tests pin the doc's numbers — 1440×900 is `u80` with 8 rows,
-800×600 is `u64` with 6, the tier edges are exact, auto steps down and never
-below 64, and a wrapped group continues in a new column. Lane tests cover the
+800×600 is `u64` with 6 in a tab and a pinned `u80` with 4 in the popup, the
+tier edges are exact, auto steps down and never below 64, and a wrapped group
+continues in a new column. Lane tests cover the
 Inbox, archived tags, merge redirects and duplicates. Golden CRUD and merge
 scenarios live in `src/api/scenarios/`.

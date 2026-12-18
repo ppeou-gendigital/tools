@@ -66,25 +66,6 @@ html[data-surface='popup'] body {
   width: 800px;
   height: 600px;
 }
-/* The popup head is the Local Ops head at this width: 16px sides, a 28px mark
-   and the tighter gaps, with the subtitle kept on the 72px line instead of
-   collapsed at 1180. The board keeps its own 18px pan gutter, as theirs does. */
-html[data-surface='popup'] .page-head {
-  padding: 0 16px;
-  gap: 10px;
-}
-html[data-surface='popup'] .brand {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-}
-html[data-surface='popup'] .brand svg {
-  width: 17px;
-  height: 17px;
-}
-html[data-surface='popup'] .subtitle {
-  display: block;
-}
 body {
   margin: 0;
   overflow: hidden;
@@ -119,7 +100,7 @@ body {
   height: 72px;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 10px;
   padding: 0 20px;
   background: var(--panel);
   border-bottom: 1px solid var(--panel-border);
@@ -128,9 +109,9 @@ body {
 }
 .brand {
   flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
   background: var(--accent);
   color: #fff;
   display: grid;
@@ -138,8 +119,8 @@ body {
   box-shadow: 0 6px 16px -8px var(--accent);
 }
 .brand svg {
-  width: 21px;
-  height: 21px;
+  width: 17px;
+  height: 17px;
 }
 .titles {
   min-width: 0;
@@ -337,7 +318,7 @@ body {
   }
   .page-head {
     padding: 0 14px;
-    gap: 14px;
+    gap: 8px;
   }
 }
 @media (max-height: 560px) {

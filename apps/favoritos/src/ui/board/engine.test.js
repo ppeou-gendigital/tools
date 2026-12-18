@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {
   AUTO_MIN,
   LANE_PEEK,
+  POPUP_UNIT,
   demote,
   fadeState,
   measureBoard,
@@ -61,6 +62,31 @@ test('an 800×600 board is u64 with 6 rows', () => {
   near(geom.estimate, 2.5)
 })
 
+test('the shipped popup pan is u80: 4 rows, two whole lanes, no peek', () => {
+  const geom = measureBoard({
+    viewportWidth: 800,
+    viewportHeight: 600,
+    panWidth: 764,
+    panHeight: 482,
+    unitMode: 'manual',
+    unit: POPUP_UNIT,
+    laneHeads: true,
+    groupHeads: true,
+  })
+
+  assert.equal(geom.u, 80)
+  assert.equal(geom.gap, 10)
+  assert.equal(geom.half, 35)
+  assert.equal(geom.laneWidth, 350)
+  assert.equal(geom.laneGap, 40)
+  near(geom.laneHeadHeight, 24)
+  assert.equal(geom.maxRows, 4)
+  // 740 of the 764 available: the third lane starts past the edge, so the
+  // estimate is the two whole lanes, with no fractional column.
+  near(geom.estimate, 2)
+  near(geom.target, 2.1)
+})
+
 test('a 390-wide board keeps one full lane and a peek', () => {
   const geom = measureBoard({
     viewportWidth: 390,
@@ -78,7 +104,7 @@ test('a 390-wide board keeps one full lane and a peek', () => {
   assert.ok(geom.estimate >= geom.target, 'the tier floor still fits at the smallest viewport')
 })
 
-test('manual unit 80 leaves 4 rows in an 800×600 popup-sized pan', () => {
+test('the doc’s 489-tall popup pan still gives 4 rows', () => {
   const geom = measureBoard({
     viewportWidth: 800,
     viewportHeight: 600,
