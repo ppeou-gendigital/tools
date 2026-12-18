@@ -361,11 +361,23 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* The gutter is the pan's padding, the way the Local Ops popup does it: the
+     surface reaches the window and the lanes are inset inside it, so a pan
+     slides content under the gutter instead of showing a margin beside the
+     board. */
+  padding: 0 18px;
 }
 
 .board-scroller {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  min-height: 0;
+  /* The 2px bleed is the focus ring's room, taken outside the pan's gutter so
+     the ring never eats a lane column. Horizontal only: a vertical bleed would
+     make the popup 2px taller than its 600 and grow a window scrollbar. */
+  margin: 0 -2px;
+  padding: 0 2px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -385,11 +397,6 @@ body {
   gap: var(--lane-gap);
   height: calc(100% - 36px);
   width: max-content;
-  /* The inset is padding inside the surface, not a margin around it: the canvas
-     runs to the window edge and the lanes keep the 16px page frame plus the 2px
-     focus bleed, so the first lane still starts 18px in. The board subtracts this
-     padding from the pan before it packs. */
-  padding: 0 18px;
 }
 .board-lane {
   display: flex;

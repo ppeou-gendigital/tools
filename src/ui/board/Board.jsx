@@ -147,19 +147,10 @@ export function Board({ lanes, onOpen, selecting = false, selected, onSelect, ch
     const scroller = scrollerRef.current
     if (!scroller) return
 
-    // The lanes carry the board's side inset as padding, so the pan's client
-    // width includes it. Hand the engine the content width: it packs against the
-    // room a column really has, and the estimate agrees with the peek.
-    const lanesEl = lanesRef.current
-    const lanesStyle = lanesEl ? getComputedStyle(lanesEl) : null
-    const inset = lanesStyle
-      ? (parseFloat(lanesStyle.paddingLeft) || 0) + (parseFloat(lanesStyle.paddingRight) || 0)
-      : 0
-
     const next = measureBoard({
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      panWidth: Math.max(scroller.clientWidth - inset, 0),
+      panWidth: scroller.clientWidth,
       panHeight: scroller.clientHeight,
       laneHeads: lanes.some((lane) => Boolean(lane.name)),
       groupHeads: lanes.some((lane) => lane.items.some((item) => Boolean(item.name))),
@@ -204,8 +195,10 @@ export function Board({ lanes, onOpen, selecting = false, selected, onSelect, ch
       return
     }
 
+    // The pan's gutter is padding, and panThumb measures from the scroller, so
+    // the thumb starts one gutter in from the pan's own box.
     thumb.style.width = `${next.width}px`
-    thumb.style.left = `${next.left}px`
+    thumb.style.left = `${THUMB_INSET + next.left}px`
     if (show) {
       thumb.classList.add('show')
       clearTimeout(thumbTimer.current)
