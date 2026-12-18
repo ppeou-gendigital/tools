@@ -19,5 +19,10 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // The board is an extension page, not a manifest HTML entry: it is opened by
+    // the worker with chrome.tabs, so it has to be an explicit rollup input.
+    rollupOptions: {
+      input: { board: 'board.html' },
+    },
   },
 })
