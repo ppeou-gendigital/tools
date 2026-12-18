@@ -1,4 +1,4 @@
-// Builds the extension and packages dist/ into release/jira-capacity-<version>.zip,
+// Builds the extension and packages dist/ into release/<package name>-<version>.zip,
 // where <version> comes from package.json. The zip contains the contents of dist/
 // (manifest.json at the root), so it can be extracted and loaded unpacked as-is.
 import { execFileSync } from 'node:child_process'
@@ -12,10 +12,10 @@ const { version } = pkg
 
 const releaseDir = path.join(root, 'release')
 const distDir = path.join(root, 'dist')
-const zipName = `jira-capacity-${version}.zip`
+const zipName = `${pkg.name}-${version}.zip`
 const zipPath = path.join(releaseDir, zipName)
 
-console.log(`Packaging Jira Capacity v${version}`)
+console.log(`Packaging ${pkg.name} v${version}`)
 
 console.log('Building...')
 execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' })

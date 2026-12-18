@@ -38,14 +38,29 @@ test('no board open creates one and focuses it', async () => {
 test('an open board is focused, not duplicated', async () => {
   const tabs = fakeTabs([
     { id: 1, url: 'https://example.com' },
-    { id: 7, url: BOARD },
+    { id: 7, url: BOARD, windowId: 3 },
   ])
-  const result = await openBoard(tabs, BOARD)
+  const windows = {
+    calls: [],
+    async update(id, props) {
+      this.calls.push({ id, props })
+      return { id, ...props }
+    },
+  }
+
+  const result = await openBoard(tabs, BOARD, windows)
 
   assert.equal(result.created, false)
   assert.equal(result.tab.id, 7)
   assert.deepEqual(tabs.calls.at(-1), { kind: 'update', id: 7, props: { active: true } })
   assert.equal(tabs.calls.filter((call) => call.kind === 'create').length, 0)
+  assert.deepEqual(windows.calls, [{ id: 3, props: { focused: true } }])
+})
+
+test('a window that cannot be focused does not break the open', async () => {
+  const tabs = fakeTabs([{ id: 7, url: BOARD, windowId: 3 }])
+  const result = await openBoard(tabs, BOARD, null)
+  assert.equal(result.created, false)
 })
 
 test('another extension page is not the board', async () => {
