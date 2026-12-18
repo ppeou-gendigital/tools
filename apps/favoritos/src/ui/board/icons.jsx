@@ -52,6 +52,12 @@ const GLYPHS = {
     </>
   ),
   back: <path d="M19 12H5M11 18l-6-6 6-6" />,
+  sort: (
+    <>
+      <path d="M8 10l4-4 4 4" />
+      <path d="M8 14l4 4 4-4" />
+    </>
+  ),
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   settings: (

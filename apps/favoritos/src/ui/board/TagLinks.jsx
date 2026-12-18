@@ -26,9 +26,17 @@ function SortHeading({ columnKey, className, sortKey, direction, onSort }) {
       aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}
       className={className}
     >
-      <button type="button" className="links-sort" onClick={() => onSort(columnKey)}>
+      <button
+        type="button"
+        className="links-sort"
+        data-active={active || undefined}
+        title={`Sort by ${SORT_LABEL[columnKey].toLowerCase()}${active ? (direction === 'asc' ? ', ascending' : ', descending') : ''}`}
+        onClick={() => onSort(columnKey)}
+      >
         <span>{SORT_LABEL[columnKey]}</span>
-        {active ? <Icon name={direction === 'asc' ? 'up' : 'down'} size={12} /> : null}
+        <span className="links-sort-mark">
+          <Icon name={active ? (direction === 'asc' ? 'up' : 'down') : 'sort'} size={12} />
+        </span>
       </button>
     </th>
   )
