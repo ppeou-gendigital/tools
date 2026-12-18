@@ -346,6 +346,12 @@ body {
   min-height: 0;
   padding: 0 16px;
 }
+/* In a tab the 16px margin is a frame, with the page showing around the board.
+   The popup has no page around it, and that frame reads as a black bar at both
+   edges; the margin is the canvas instead, so the surface reaches the window. */
+html[data-surface='popup'] .board {
+  background: var(--canvas);
+}
 .board-view {
   height: 100%;
   min-height: 0;
