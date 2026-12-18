@@ -83,22 +83,30 @@ function Fragment({ fragment, onOpen, selecting, selected, onSelect }) {
               }
               onClick={() => (selecting ? onSelect(tile) : onOpen(tile))}
             >
-              {selecting && (
+              {selecting && tile.size !== 'xs' && (
                 <span className="tile-check" aria-hidden="true">
                   {picked ? <Icon name="check" size={12} /> : null}
                 </span>
               )}
-              <span className="tile-top">
+              {tile.size === 'xs' ? (
                 <span className="tile-mono" aria-hidden="true">
                   {tile.monogram}
                 </span>
-                <span className="tile-verb">Open</span>
-              </span>
-              {tile.content ? <span className="tile-content">{tile.content}</span> : null}
-              <span className="tile-foot">
-                <span className="tile-name">{tile.name}</span>
-                {tile.detail ? <span className="tile-detail">{tile.detail}</span> : null}
-              </span>
+              ) : (
+                <>
+                  <span className="tile-top">
+                    <span className="tile-mono" aria-hidden="true">
+                      {tile.monogram}
+                    </span>
+                    <span className="tile-verb">Open</span>
+                  </span>
+                  {tile.content ? <span className="tile-content">{tile.content}</span> : null}
+                  <span className="tile-foot">
+                    <span className="tile-name">{tile.name}</span>
+                    {tile.detail ? <span className="tile-detail">{tile.detail}</span> : null}
+                  </span>
+                </>
+              )}
             </button>
           )
         })}
