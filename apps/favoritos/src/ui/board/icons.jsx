@@ -32,17 +32,23 @@ const GLYPHS = {
   ),
   check: <path d="M5 12l5 5L20 7" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.2-4.2" />
+    </>
+  ),
+  inbox: (
+    <>
+      <path d="M4 13l2.2-7h11.6L20 13v6H4v-6z" />
+      <path d="M4 13h4.5l.8 2h5.4l.8-2H20" />
+    </>
+  ),
   external: (
     <>
       <path d="M14 4h6v6" />
       <path d="M20 4l-8 8" />
       <path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
-    </>
-  ),
-  select: (
-    <>
-      <path d="M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16" />
-      <path d="M8.6 12.2l2.4 2.4 4.4-5" />
     </>
   ),
   back: <path d="M19 12H5M11 18l-6-6 6-6" />,

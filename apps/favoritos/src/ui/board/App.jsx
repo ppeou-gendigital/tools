@@ -1,4 +1,8 @@
-// The board page: read the document once, derive the lanes, keep them fresh.
+// The board page: read the document once, derive the groups, keep them fresh.
+//
+// A lane is a layout column, a group is a type, and a tile is a tag. Clicking a
+// tag opens its table, which is where links are opened, searched, sorted and
+// tagged in bulk.
 //
 // Freshness is deliberately small in this slice: reload on focus/visibility
 // (the usual reason the store changed is the right-click save in another tab),
@@ -6,18 +10,17 @@
 // polling.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { lanesFrom } from './model.js'
+import { groupsFrom, laneCountFor, lanesFor } from './model.js'
 import { settingsFrom } from './settings.js'
 import { Board } from './Board.jsx'
 import { POPUP_UNIT } from './engine.js'
 import { Head } from './Head.jsx'
 import { Icon } from './icons.jsx'
-import { SelectionBar } from './SelectionBar.jsx'
 import { Settings } from './Settings.jsx'
-import { TagSheet } from './TagSheet.jsx'
+import { TagLinks } from './TagLinks.jsx'
 import { isTheme, resolveTheme } from './theme.js'
 
-const EMPTY = { lanes: [], counts: { links: 0, tags: 0 }, revision: 0 }
+const EMPTY = { groups: [], counts: { links: 0, tags: 0 }, revision: 0 }
 const EMPTY_SETTINGS = { types: [], tags: [], archived: [] }
 const EMPTY_RECORDS = { types: [], tags: [], bookmarks: [] }
 
@@ -28,12 +31,11 @@ export function App({ api, prefs, launch }) {
   const [settings, setSettings] = useState(EMPTY_SETTINGS)
   const [records, setRecords] = useState(EMPTY_RECORDS)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [selecting, setSelecting] = useState(false)
-  const [selected, setSelected] = useState(() => new Set())
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [openRef, setOpenRef] = useState(null)
   const [filter, setFilter] = useState('all')
   const [theme, setTheme] = useState('system')
   const [refreshing, setRefreshing] = useState(false)
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
   const loadToken = useRef(0)
 
   // The action popup is its own board: docs/metro.md pins its unit at 80 so a
@@ -53,8 +55,8 @@ export function App({ api, prefs, launch }) {
           tags: Object.values(doc.tags),
           bookmarks: Object.values(doc.bookmarks),
         }
-        const { lanes, counts } = lanesFrom(next)
-        setData({ lanes, counts, revision: doc.revision })
+        const { groups, counts } = groupsFrom(next)
+        setData({ groups, counts, revision: doc.revision })
         setRecords(next)
         setSettings(settingsFrom(next))
         setError(null)
@@ -100,6 +102,14 @@ export function App({ api, prefs, launch }) {
       document.removeEventListener('visibilitychange', reload)
     }
   }, [load])
+
+  // The lane split asks the viewport for its coverage tier, so a resized tab
+  // re-lanes instead of waiting for the next store read.
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   // Theme: one key in prefs, system by default.
   useEffect(() => {
@@ -152,62 +162,63 @@ export function App({ api, prefs, launch }) {
 
   const types = useMemo(
     () =>
-      data.lanes
-        .filter((lane) => lane.typeKey)
-        .map((lane) => ({ key: lane.typeKey, name: lane.name })),
-    [data.lanes],
+      data.groups
+        .filter((group) => group.typeKey)
+        .map((group) => ({ key: group.typeKey, name: group.name })),
+    [data.groups],
   )
 
   useEffect(() => {
     if (filter !== 'all' && !types.some((type) => type.key === filter)) setFilter('all')
   }, [filter, types])
 
-  const visible = useMemo(
-    () => (filter === 'all' ? data.lanes : data.lanes.filter((lane) => lane.typeKey === filter)),
-    [data.lanes, filter],
+  // A type filter keeps only that type's groups, then the remaining groups are
+  // split across lanes again. Inbox is not a type, so it is visible on "all".
+  const filteredGroups = useMemo(
+    () => (filter === 'all' ? data.groups : data.groups.filter((group) => group.typeKey === filter)),
+    [data.groups, filter],
   )
 
-  // Every link currently on screen, once, however many groups hold it.
-  const visibleIds = useMemo(() => {
-    const ids = new Set()
-    for (const lane of visible) {
-      for (const group of lane.items) {
-        for (const tile of group.tiles) ids.add(tile.ref)
-      }
+  const laneCount = laneCountFor(viewportWidth, filteredGroups.length)
+  const lanes = useMemo(
+    () => lanesFor(filteredGroups, laneCount),
+    [filteredGroups, laneCount],
+  )
+
+  const openItem = useMemo(() => {
+    if (!openRef) return null
+    for (const group of data.groups) {
+      const tile = group.tiles.find((candidate) => candidate.ref === openRef)
+      if (tile) return { group, tile }
     }
-    return [...ids]
-  }, [visible])
+    return null
+  }, [data.groups, openRef])
 
-  const selectedIds = useMemo(() => [...selected], [selected])
+  // Removing the last link from a tag removes its tile; the dialog follows it.
+  useEffect(() => {
+    if (openRef && !openItem) setOpenRef(null)
+  }, [openItem, openRef])
 
-  // Leaving the mode drops the selection and the sheet with it; entering starts
-  // from an empty selection, never a stale one.
-  const toggleSelecting = useCallback(() => {
-    setSelecting((on) => !on)
-    setSelected(new Set())
-    setSheetOpen(false)
-  }, [])
-
-  const toggleTile = useCallback((tile) => {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(tile.ref)) next.delete(tile.ref)
-      else next.add(tile.ref)
-      return next
-    })
-  }, [])
-
-  const openTile = useCallback(
-    async (tile) => {
+  const openLink = useCallback(
+    async (id, url) => {
       try {
-        await api.bookmarks.open(tile.ref)
+        await api.bookmarks.open(id)
       } catch {
         // The open count is a statistic; a link that cannot be counted still opens.
       }
-      await launch(tile.url)
+      await launch(url)
     },
     [api, launch],
   )
+
+  const closeLinks = useCallback(() => {
+    const ref = openRef
+    setOpenRef(null)
+    requestAnimationFrame(() => {
+      if (!ref) return
+      document.querySelector(`.metro-tile[data-tile-ref="${ref}"]`)?.focus()
+    })
+  }, [openRef])
 
   const state = status === 'error' ? 'stuck' : status === 'ready' && data.counts.links > 0 ? 'up' : 'down'
 
@@ -237,18 +248,13 @@ export function App({ api, prefs, launch }) {
         onRefresh={() => void load({ announce: true })}
         onTheme={chooseTheme}
         onSettings={() => setSettingsOpen(true)}
-        selecting={selecting}
-        onSelectMode={toggleSelecting}
         theme={theme}
         refreshing={refreshing}
       />
 
       <Board
-        lanes={visible}
-        onOpen={openTile}
-        selecting={selecting}
-        selected={selected}
-        onSelect={toggleTile}
+        lanes={lanes}
+        onOpen={(tile) => setOpenRef(tile.ref)}
         unitMode={popup ? 'manual' : 'auto'}
         unit={popup ? POPUP_UNIT : undefined}
       >
@@ -281,40 +287,30 @@ export function App({ api, prefs, launch }) {
           </div>
         )}
 
-        {!selecting && (
-          <footer className="board-foot">
-            <span className="board-foot-note">
-              {data.counts.links} {data.counts.links === 1 ? 'link' : 'links'} · {data.counts.tags}{' '}
-              {data.counts.tags === 1 ? 'tag' : 'tags'}
-            </span>
-            <a className="board-foot-link" href="board.html" target="_blank" rel="noreferrer">
-              Open full page
-              <Icon name="external" size={14} />
-            </a>
-          </footer>
-        )}
+        <footer className="board-foot">
+          <span className="board-foot-note">
+            {data.counts.links} {data.counts.links === 1 ? 'link' : 'links'} · {data.counts.tags}{' '}
+            {data.counts.tags === 1 ? 'tag' : 'tags'}
+          </span>
+          <a className="board-foot-link" href="board.html" target="_blank" rel="noreferrer">
+            Open full page
+            <Icon name="external" size={14} />
+          </a>
+        </footer>
       </Board>
 
-      {selecting && (
-        <SelectionBar
-          count={selected.size}
-          total={visibleIds.length}
-          onAll={() => setSelected(new Set(visibleIds))}
-          onClear={() => setSelected(new Set())}
-          onTag={() => setSheetOpen(true)}
-          onDone={toggleSelecting}
-        />
-      )}
-
-      {sheetOpen && (
-        <TagSheet
+      {openItem && (
+        <TagLinks
+          key={openItem.tile.ref}
           api={api}
+          group={openItem.group}
+          tile={openItem.tile}
+          bookmarks={records.bookmarks}
           types={records.types}
           tags={records.tags}
-          bookmarks={records.bookmarks}
-          selectedIds={selectedIds}
-          onClose={() => setSheetOpen(false)}
+          onOpen={openLink}
           onChanged={load}
+          onClose={closeLinks}
         />
       )}
     </div>
