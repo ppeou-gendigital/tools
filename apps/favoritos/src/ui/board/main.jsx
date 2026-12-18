@@ -14,6 +14,13 @@ import './board.css'
 
 const DEV = import.meta.env.DEV && !globalThis.chrome?.runtime?.id
 
+// The action popup is a fixed surface: Chrome sizes the panel to its content,
+// so the page asks for the largest popup Chrome allows. A tab, the dev server
+// and the board window all fill their window instead.
+if (new URLSearchParams(location.search).has('popup')) {
+  document.documentElement.dataset.surface = 'popup'
+}
+
 // The themes hang off data-theme; take the OS guess before React mounts so a
 // dark window never flashes light. App replaces this with the stored choice.
 document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches
