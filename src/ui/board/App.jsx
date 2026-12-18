@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lanesFrom } from './model.js'
 import { Board } from './Board.jsx'
 import { Head } from './Head.jsx'
+import { isTheme, resolveTheme } from './theme.js'
 
 const EMPTY = { lanes: [], counts: { links: 0, tags: 0 }, revision: 0 }
 
@@ -18,7 +19,6 @@ export function App({ api, prefs, launch }) {
   const [data, setData] = useState(EMPTY)
   const [filter, setFilter] = useState('all')
   const [theme, setTheme] = useState('system')
-  const [resolved, setResolved] = useState('dark')
   const [refreshing, setRefreshing] = useState(false)
   const loadToken = useRef(0)
 
@@ -72,19 +72,19 @@ export function App({ api, prefs, launch }) {
   useEffect(() => {
     let alive = true
     void prefs.get('theme').then((value) => {
-      if (alive && ['system', 'light', 'dark'].includes(value)) setTheme(value)
+      if (alive && isTheme(value)) setTheme(value)
     })
     return () => {
       alive = false
     }
   }, [prefs])
 
+  // "System" is not a colour, it is a question asked of the OS, and the answer
+  // can change while the page is open.
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
-      const next = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
-      setResolved(next)
-      document.documentElement.dataset.theme = next
+      document.documentElement.dataset.theme = resolveTheme(theme, media.matches)
     }
 
     apply()
@@ -93,11 +93,14 @@ export function App({ api, prefs, launch }) {
     return () => media.removeEventListener('change', apply)
   }, [theme])
 
-  const toggleTheme = useCallback(() => {
-    const next = resolved === 'dark' ? 'light' : 'dark'
-    setTheme(next)
-    void prefs.set('theme', next)
-  }, [prefs, resolved])
+  const chooseTheme = useCallback(
+    (next) => {
+      if (!isTheme(next)) return
+      setTheme(next)
+      void prefs.set('theme', next)
+    },
+    [prefs],
+  )
 
   const types = useMemo(
     () =>
@@ -140,8 +143,8 @@ export function App({ api, prefs, launch }) {
         filter={filter}
         onFilter={setFilter}
         onRefresh={() => void load({ announce: true })}
-        onTheme={toggleTheme}
-        theme={resolved}
+        onTheme={chooseTheme}
+        theme={theme}
         refreshing={refreshing}
       />
 

@@ -17,6 +17,13 @@ const GLYPHS = {
     </>
   ),
   moon: <path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z" />,
+  monitor: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="1.5" />
+      <path d="M8 20h8M12 16v4" />
+    </>
+  ),
+  check: <path d="M5 12l5 5L20 7" />,
 }
 
 export function Icon({ name, size = 16 }) {

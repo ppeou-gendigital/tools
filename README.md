@@ -77,8 +77,11 @@ stepping down only, never below 64, until the coverage tier's floor plus a peek
 fits the pan. The engine lives in `src/ui/board/engine.js` with the doc's
 worked numbers as tests.
 
-The theme follows the system until you toggle it; the choice is stored under
-`favoritos:prefs` in `chrome.storage.local`.
+The theme action is a three-way choice: **Light**, **Dark**, **System**. System
+is the default and keeps following the OS monitor after you pick it, so the
+setting is never a one-way door. The choice is stored under `favoritos:prefs` in
+`chrome.storage.local`; the boot script paints the OS theme first so a dark
+window never flashes light while that preference loads.
 
 ## Develop
 

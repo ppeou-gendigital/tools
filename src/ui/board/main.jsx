@@ -14,6 +14,12 @@ import './board.css'
 
 const DEV = import.meta.env.DEV && !globalThis.chrome?.runtime?.id
 
+// The themes hang off data-theme; take the OS guess before React mounts so a
+// dark window never flashes light. App replaces this with the stored choice.
+document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches
+  ? 'dark'
+  : 'light'
+
 async function createStore() {
   if (!DEV) return createIndexedDbStore()
   const { createMemoryStore } = await import('../../db/memory.js')

@@ -231,6 +231,62 @@ body {
   height: 15px;
 }
 
+/* The theme menu: a small panel under the trigger, one row per choice. */
+.theme {
+  position: relative;
+}
+.theme-menu {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  z-index: 20;
+  min-width: 156px;
+  padding: 4px;
+  display: grid;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 0.28);
+}
+.theme-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--page-ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-item:hover {
+  background: var(--field);
+}
+.theme-item:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.theme-item > svg:first-child {
+  color: var(--page-dim);
+}
+.theme-item[data-checked] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.theme-item[data-checked]:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.theme-check {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--accent);
+}
+
 @media (max-width: 1180px) {
   .subtitle {
     display: none;
