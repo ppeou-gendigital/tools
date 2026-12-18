@@ -359,6 +359,10 @@ html[data-surface='popup'] .board {
   flex-direction: column;
   background: var(--canvas);
   position: relative;
+  /* The lane name line sits at the bottom of its own 0.3u, which leaves only a
+     few pixels under the page head. The inset comes out of the pan, not out of
+     the packing: the engine measures the pan, so the rows follow. */
+  padding-top: 10px;
 }
 .board-pan {
   position: relative;
@@ -639,6 +643,48 @@ html[data-surface='popup'] .board {
 }
 .pan-thumb.show {
   opacity: 1;
+}
+
+/* The popup's foot, inside the 36px the pan already reserves for the thumb: the
+   counts the collapsed head hides on the left, the way out to a full page on
+   the right. A tab is already a full page, so it gets nothing. */
+.board-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  height: 36px;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  font-size: 11.5px;
+  color: var(--dim);
+  pointer-events: none;
+}
+html[data-surface='popup'] .board-foot {
+  display: flex;
+}
+.board-foot-note {
+  font-variant-numeric: tabular-nums;
+}
+.board-foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  text-decoration: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.board-foot-link:hover {
+  color: var(--ink);
+}
+.board-foot-link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 /* ── empty and error notes ──────────────────────────────────────────────── */
