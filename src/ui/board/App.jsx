@@ -7,16 +7,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lanesFrom } from './model.js'
+import { settingsFrom } from './settings.js'
 import { Board } from './Board.jsx'
 import { Head } from './Head.jsx'
+import { Settings } from './Settings.jsx'
 import { isTheme, resolveTheme } from './theme.js'
 
 const EMPTY = { lanes: [], counts: { links: 0, tags: 0 }, revision: 0 }
+const EMPTY_SETTINGS = { types: [], tags: [], archived: [] }
 
 export function App({ api, prefs, launch }) {
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState(null)
   const [data, setData] = useState(EMPTY)
+  const [settings, setSettings] = useState(EMPTY_SETTINGS)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [filter, setFilter] = useState('all')
   const [theme, setTheme] = useState('system')
   const [refreshing, setRefreshing] = useState(false)
@@ -36,6 +41,13 @@ export function App({ api, prefs, launch }) {
           bookmarks: Object.values(doc.bookmarks),
         })
         setData({ lanes, counts, revision: doc.revision })
+        setSettings(
+          settingsFrom({
+            types: Object.values(doc.types),
+            tags: Object.values(doc.tags),
+            bookmarks: Object.values(doc.bookmarks),
+          }),
+        )
         setError(null)
         setStatus('ready')
       } catch (cause) {
@@ -133,6 +145,20 @@ export function App({ api, prefs, launch }) {
 
   const state = status === 'error' ? 'stuck' : status === 'ready' && data.counts.links > 0 ? 'up' : 'down'
 
+  if (settingsOpen) {
+    return (
+      <Settings
+        api={api}
+        status={status}
+        types={settings.types}
+        tags={settings.tags}
+        archived={settings.archived}
+        onBack={() => setSettingsOpen(false)}
+        onChanged={load}
+      />
+    )
+  }
+
   return (
     <div className="page">
       <Head
@@ -144,6 +170,7 @@ export function App({ api, prefs, launch }) {
         onFilter={setFilter}
         onRefresh={() => void load({ announce: true })}
         onTheme={chooseTheme}
+        onSettings={() => setSettingsOpen(true)}
         theme={theme}
         refreshing={refreshing}
       />

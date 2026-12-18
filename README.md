@@ -19,12 +19,16 @@ Manifest V3, plain JavaScript, React for the page, Vite through
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
   groups and tiles, panned sideways, in light or dark. The toolbar button opens
   or focuses it.
+- **Settings** behind the gear: create a type, rename it, move it up or down,
+  delete it once it has no tags; archive a tag or restore an archived one. The
+  board picks every change up as soon as it is made.
 - **The model** below the board: types, tags, bookmarks, merges, validation,
   search, a versioned document and an IndexedDB adapter. It is complete and
-  tested; the tag-editing UI is the next slice.
+  tested.
 
-There is no tag picker, no search box, no settings screen and no sync yet. A
-saved link waits in the **Inbox** until it has a tag.
+There is no tag picker yet, no search box and no sync. A saved link waits in
+the **Inbox** until it has a tag; types can be made in Settings today, and the
+picker that creates and assigns tags is the next slice.
 
 ## Tags and tag types
 
@@ -123,8 +127,9 @@ src/db/             store adapters
   memory.js indexeddb.js
   contract.js       the suite both adapters must pass
 src/ui/board/       the page
-  main.jsx App.jsx Board.jsx Head.jsx
+  main.jsx App.jsx Board.jsx Head.jsx Settings.jsx
   engine.js model.js      pure: geometry, packing; document -> lanes
+  settings.js theme.js    pure: document -> type/tag rows; theme resolution
   board.css icons.jsx seed.js
 src/platform/       Chrome-facing glue
   worker.js         MV3 entry: menu + toolbar
