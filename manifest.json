@@ -1,11 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Jira Capacity",
+  "name": "Favoritos",
   "version": "2.0.0",
-  "description": "Export Jira capacity reports and ticket comments from the logged-in Jira tab.",
+  "description": "Save pages with tags instead of folders. Local-first, no account.",
   "action": {
-    "default_title": "Jira Capacity",
-    "default_popup": "popup.html",
+    "default_title": "Open Favoritos",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
@@ -19,21 +18,7 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["contextMenus", "tabs", "storage", "clipboardWrite", "scripting"],
-  "host_permissions": [
-    "https://jira.corp.nortonlifelock.com/*",
-    "http://jira.corp.nortonlifelock.com/*"
-  ],
-  "content_scripts": [
-    {
-      "matches": [
-        "https://jira.corp.nortonlifelock.com/*",
-        "http://jira.corp.nortonlifelock.com/*"
-      ],
-      "js": ["src/runtime/runner/index.js"],
-      "run_at": "document_idle"
-    }
-  ],
+  "permissions": ["contextMenus", "tabs", "storage"],
   "background": {
     "service_worker": "src/platform/worker.js",
     "type": "module"
