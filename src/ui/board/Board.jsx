@@ -147,10 +147,19 @@ export function Board({ lanes, onOpen, selecting = false, selected, onSelect, ch
     const scroller = scrollerRef.current
     if (!scroller) return
 
+    // The lanes carry the board's side inset as padding, so the pan's client
+    // width includes it. Hand the engine the content width: it packs against the
+    // room a column really has, and the estimate agrees with the peek.
+    const lanesEl = lanesRef.current
+    const lanesStyle = lanesEl ? getComputedStyle(lanesEl) : null
+    const inset = lanesStyle
+      ? (parseFloat(lanesStyle.paddingLeft) || 0) + (parseFloat(lanesStyle.paddingRight) || 0)
+      : 0
+
     const next = measureBoard({
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      panWidth: scroller.clientWidth,
+      panWidth: Math.max(scroller.clientWidth - inset, 0),
       panHeight: scroller.clientHeight,
       laneHeads: lanes.some((lane) => Boolean(lane.name)),
       groupHeads: lanes.some((lane) => lane.items.some((item) => Boolean(item.name))),
