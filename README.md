@@ -24,12 +24,13 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   764px available; its head drops the subtitle at this width and its foot holds
   the counts and an **Open full page** link that opens the same board in a tab.
 - **A tag's table.** Click a tag mark and its links open in a searchable table:
-  name, URL, visits and the date it was added. Click a header to sort, click a
-  row to open the link, or tick rows and press `Tag…`. The sheet groups every
-  tag by type; a tag some of the selection has reads as mixed, and pressing it
-  applies to all of them. A tag that every selected link has is removed on the
-  second press. Tags and types can be created inside the sheet, so a fresh
-  store never has to visit Settings first.
+  name, URL, visits and the date it was added. Click a header to sort by that
+  column, then again to reverse the order; click a row to open the link, or tick
+  rows and press `Tag…`. The sheet groups every tag by type; a tag some of the
+  selection has reads as mixed, and pressing it applies to all of them. A tag
+  that every selected link has is removed on the second press. Tags and types
+  can be created inside the sheet, so a fresh store never has to visit Settings
+  first.
 - **Settings** behind the gear: create a type, rename it, move it up or down,
   delete it once it has no tags; archive a tag or restore an archived one. The
   board picks every change up as soon as it is made.

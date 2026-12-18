@@ -1154,6 +1154,20 @@ html[data-surface='popup'] .board-foot {
 .links-sort:hover {
   color: var(--page-ink);
 }
+.links-sort-mark {
+  display: inline-flex;
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+}
+.links-sort:hover .links-sort-mark {
+  opacity: 0.85;
+}
+.links-sort[data-active] {
+  color: var(--page-ink);
+}
+.links-sort[data-active] .links-sort-mark {
+  opacity: 1;
+}
 .links-sort:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 2px;
