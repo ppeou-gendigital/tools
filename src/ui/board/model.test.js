@@ -162,12 +162,12 @@ test('a description widens the tile and fills its content region', () => {
   assert.equal(tile.monogram, 'At')
 })
 
-test('an untitled link shows its domain once and starts with a readable monogram', () => {
+test('an untitled plain link is an xs mark and shows its domain once', () => {
   const tile = tileFor(bookmark({ title: '', url: 'https://www.github.com/openai' }))
   assert.equal(tile.name, 'github.com')
   assert.equal(tile.detail, '')
   assert.equal(tile.monogram, 'Gi')
-  assert.equal(tile.size, '2x2')
+  assert.equal(tile.size, 'xs')
 })
 
 test('tombstones never paint: a deleted link is not on the board', () => {

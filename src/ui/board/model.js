@@ -52,7 +52,10 @@ export function tileFor(bookmark) {
 
   return {
     ref: bookmark.id,
-    size: content ? '4x2' : '2x2',
+    // A plain link is a destination mark, the doc's xs footprint: the monogram
+    // is the tile. Only a description earns the wide tile, because the content
+    // region is the one thing an xs mark cannot print.
+    size: content ? '4x2' : 'xs',
     name,
     detail,
     content: content || null,

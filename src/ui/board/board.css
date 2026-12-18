@@ -514,6 +514,23 @@ body {
 .metro-tile[data-size='1x1'] {
   padding: calc(var(--u) * 0.11);
 }
+.metro-tile[data-size='xs'] {
+  padding: calc(var(--u) * 0.05);
+  align-items: center;
+  justify-content: center;
+}
+.metro-tile[data-size='xs'] .tile-mono {
+  font-size: calc(var(--u) * 0.24);
+  line-height: 1;
+}
+/* A mark has no room for the selection badge: the fill says it instead. */
+.metro-tile[data-size='xs'][data-selected='true'] {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.metro-tile[data-size='xs'][data-selected='true'] .tile-mono {
+  color: #fff;
+}
 .metro-tile[data-size='2x2'],
 .metro-tile[data-size='4x2'] {
   padding: calc(var(--u) * 0.15);

@@ -79,9 +79,11 @@ state dot with `local · rev N`, select, refresh, theme and settings. It collaps
   only when something is in it.
 - **groups** are tags with at least one live link. The head shows the label and
   the link count; a long group continues in a new column with `↳`.
-- **tiles** are links: monogram, uppercased title (the domain when untitled),
-  `Open`, and the domain. A link with a description takes a `4×2` footprint, a
-  plain one `2×2`. Clicking records the open and launches the URL.
+- **tiles** are links. A plain link is an `xs` mark: the monogram alone,
+  centred, with its name in the tooltip and accessible name. A link with a
+  description takes a `4×2` tile — monogram, uppercased title (the domain when
+  untitled), `Open`, the domain and the description. Clicking records the open
+  and launches the URL.
 - **panning**: no native scrollbar. The wheel pans sideways, `←`/`→` jump lane
   starts, `Home`/`End` go to the ends, edge fades mark the sides with more
   content, and a 3px thumb appears while panning.
