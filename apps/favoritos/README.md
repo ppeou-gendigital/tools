@@ -18,7 +18,8 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   script, no bookmark import, no host permissions.
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
   groups and tiles, panned sideways, in light, dark or by the sun. The toolbar
-  button opens or focuses it.
+  button opens it as an 800×600 popup window and raises that window when it is
+  already open, so the board never ends up duplicated or hidden behind a tab.
 - **Tags on links.** Press the select action in the head, click tiles to pick
   them (a link in two groups is one link), then `Tag…`. The sheet groups every
   tag by type; a tag some of the selection has reads as mixed, and pressing it
