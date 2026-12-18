@@ -1,0 +1,122 @@
+{
+  "revision": 12,
+  "document": {
+    "schema_version": "1.0.0",
+    "revision": 12,
+    "updated_at": "2026-12-17T09:00:05.500Z",
+    "types": {
+      "it": {
+        "key": "it",
+        "name": "IT",
+        "icon": "server",
+        "color_token": "cyan",
+        "sort_order": 60,
+        "updated_at": "2026-12-17T09:00:02.500Z",
+        "deleted_at": null
+      },
+      "people": {
+        "key": "people",
+        "name": "People",
+        "icon": "users",
+        "color_token": "purple",
+        "sort_order": 20,
+        "updated_at": "2026-12-17T09:00:00.500Z",
+        "deleted_at": null
+      },
+      "place": {
+        "key": "place",
+        "name": "Place",
+        "icon": "map-pin",
+        "color_token": "blue",
+        "sort_order": 10,
+        "updated_at": "2026-12-17T09:00:00.000Z",
+        "deleted_at": null
+      },
+      "project": {
+        "key": "project",
+        "name": "Project",
+        "icon": "folders",
+        "color_token": "orange",
+        "sort_order": 30,
+        "updated_at": "2026-12-17T09:00:01.000Z",
+        "deleted_at": null
+      },
+      "sector": {
+        "key": "sector",
+        "name": "Sector",
+        "icon": "building",
+        "color_token": "teal",
+        "sort_order": 40,
+        "updated_at": "2026-12-17T09:00:01.500Z",
+        "deleted_at": null
+      },
+      "technology": {
+        "key": "technology",
+        "name": "Technology",
+        "icon": "cpu",
+        "color_token": "green",
+        "sort_order": 50,
+        "updated_at": "2026-12-17T09:00:02.000Z",
+        "deleted_at": null
+      }
+    },
+    "tags": {
+      "01a2833a-de38-7000-8000-000000000001": {
+        "id": "01a2833a-de38-7000-8000-000000000001",
+        "type_key": "place",
+        "label": "austin",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:03.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e02c-7000-8000-000000000002": {
+        "id": "01a2833a-e02c-7000-8000-000000000002",
+        "type_key": "people",
+        "label": "mom",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:03.500Z",
+        "deleted_at": null
+      },
+      "01a2833a-e220-7000-8000-000000000003": {
+        "id": "01a2833a-e220-7000-8000-000000000003",
+        "type_key": "project",
+        "label": "favoritos",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:04.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e414-7000-8000-000000000004": {
+        "id": "01a2833a-e414-7000-8000-000000000004",
+        "type_key": "technology",
+        "label": "ai",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:04.500Z",
+        "deleted_at": null
+      },
+      "01a2833a-e608-7000-8000-000000000005": {
+        "id": "01a2833a-e608-7000-8000-000000000005",
+        "type_key": "technology",
+        "label": "frontend",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:05.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e7fc-7000-8000-000000000006": {
+        "id": "01a2833a-e7fc-7000-8000-000000000006",
+        "type_key": "it",
+        "label": "llm",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:05.500Z",
+        "deleted_at": null
+      }
+    },
+    "bookmarks": {}
+  },
+  "lastMigration": null
+}
