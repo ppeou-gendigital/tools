@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://favoritos.local/schema/bookmark-store-1.0.0.json",
+  "title": "Favoritos bookmark store",
+  "description": "Synced and exported document. Maps are keyed by type key, tag UUID and bookmark UUID. Bookmarks reference tags by full key.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "revision", "updated_at", "types", "tags", "bookmarks"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updated_at": { "$ref": "#/$defs/Timestamp" },
+    "types": {
+      "type": "object",
+      "description": "Map keyed by immutable type key.",
+      "propertyNames": { "$ref": "#/$defs/TypeKey" },
+      "additionalProperties": { "$ref": "#/$defs/TagType" }
+    },
+    "tags": {
+      "type": "object",
+      "description": "Map keyed by tag UUID. One live tag per (type_key, label).",
+      "propertyNames": { "$ref": "#/$defs/Uuid" },
+      "additionalProperties": { "$ref": "#/$defs/Tag" }
+    },
+    "bookmarks": {
+      "type": "object",
+      "description": "Map keyed by bookmark UUID.",
+      "propertyNames": { "$ref": "#/$defs/Uuid" },
+      "additionalProperties": { "$ref": "#/$defs/Bookmark" }
+    }
+  },
+  "$defs": {
+    "Timestamp": {
+      "type": "string",
+      "description": "ISO-8601 UTC, millisecond precision. Compare as instants, never as strings.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "NullableTimestamp": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "Uuid": {
+      "type": "string",
+      "description": "Canonical lowercase UUID. The app generates version 7 so ids sort by creation time.",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "TypeKey": {
+      "type": "string",
+      "description": "Namespace inside every tag key. Lowercase, hyphenated, immutable once created.",
+      "minLength": 2,
+      "maxLength": 24,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "Slug": {
+      "type": "string",
+      "description": "Tag label: one concept, lowercase, hyphenated.",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "FullKey": {
+      "type": "string",
+      "description": "type_key:label. Uniquely names one live tag.",
+      "minLength": 4,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "IconName": {
+      "type": "string",
+      "description": "Tabler icon name from the bundled map. Unknown names resolve to 'tag' at render time and never invalidate the document.",
+      "minLength": 2,
+      "maxLength": 48,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "ColorToken": {
+      "type": "string",
+      "description": "Design token resolved by the theme. Unknown tokens fall back to 'gray'.",
+      "minLength": 2,
+      "maxLength": 24,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "UrlHash": {
+      "type": "string",
+      "description": "sha256(utf8(canonical(url))), lowercase hex. The algorithm is frozen; the value is recomputed on import and never trusted.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "TagType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "icon", "color_token", "sort_order", "updated_at", "deleted_at"],
+      "properties": {
+        "key": { "$ref": "#/$defs/TypeKey" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "icon": { "$ref": "#/$defs/IconName" },
+        "color_token": { "$ref": "#/$defs/ColorToken" },
+        "sort_order": { "type": "integer" },
+        "updated_at": { "$ref": "#/$defs/Timestamp" },
+        "deleted_at": { "$ref": "#/$defs/NullableTimestamp" }
+      }
+    },
+    "Tag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type_key", "label", "is_archived", "merged_into", "updated_at", "deleted_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "type_key": { "$ref": "#/$defs/TypeKey" },
+        "label": { "$ref": "#/$defs/Slug" },
+        "is_archived": {
+          "type": "boolean",
+          "description": "Hidden from pickers and suggestions; stays filterable and resolves normally."
+        },
+        "merged_into": {
+          "description": "Redirect target. Must be a live, non-merged tag; readers follow at most three hops.",
+          "anyOf": [{ "$ref": "#/$defs/FullKey" }, { "type": "null" }]
+        },
+        "updated_at": { "$ref": "#/$defs/Timestamp" },
+        "deleted_at": { "$ref": "#/$defs/NullableTimestamp" }
+      }
+    },
+    "Bookmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "url", "url_hash", "title", "description", "tag_keys", "created_at", "updated_at", "last_opened_at", "open_count", "deleted_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "http(s) only in v1.",
+          "maxLength": 2048,
+          "pattern": "^https?://"
+        },
+        "url_hash": { "$ref": "#/$defs/UrlHash" },
+        "title": { "type": "string", "maxLength": 512 },
+        "description": { "type": ["string", "null"], "maxLength": 4000 },
+        "tag_keys": {
+          "type": "array",
+          "description": "Zero or more full keys. A link may be untagged. Stored sorted and deduped.",
+          "items": { "$ref": "#/$defs/FullKey" },
+          "uniqueItems": true,
+          "maxItems": 50
+        },
+        "created_at": { "$ref": "#/$defs/Timestamp" },
+        "updated_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Last content edit. Opening a link never changes it."
+        },
+        "last_opened_at": { "$ref": "#/$defs/NullableTimestamp" },
+        "open_count": { "type": "integer", "minimum": 0 },
+        "deleted_at": { "$ref": "#/$defs/NullableTimestamp" }
+      }
+    }
+  }
+}

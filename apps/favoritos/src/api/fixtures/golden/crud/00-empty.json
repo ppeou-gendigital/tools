@@ -1,0 +1,12 @@
+{
+  "revision": 0,
+  "document": {
+    "schema_version": "1.0.0",
+    "revision": 0,
+    "updated_at": null,
+    "types": {},
+    "tags": {},
+    "bookmarks": {}
+  },
+  "lastMigration": null
+}

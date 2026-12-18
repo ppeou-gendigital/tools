@@ -1,0 +1,221 @@
+{
+  "revision": 26,
+  "document": {
+    "schema_version": "1.0.0",
+    "revision": 26,
+    "updated_at": "2026-12-17T09:00:20.000Z",
+    "types": {
+      "it": {
+        "key": "it",
+        "name": "IT",
+        "icon": "server",
+        "color_token": "cyan",
+        "sort_order": 60,
+        "updated_at": "2026-12-17T09:00:02.500Z",
+        "deleted_at": null
+      },
+      "people": {
+        "key": "people",
+        "name": "People",
+        "icon": "users",
+        "color_token": "purple",
+        "sort_order": 20,
+        "updated_at": "2026-12-17T09:00:00.500Z",
+        "deleted_at": null
+      },
+      "place": {
+        "key": "place",
+        "name": "Place",
+        "icon": "map-pin",
+        "color_token": "blue",
+        "sort_order": 10,
+        "updated_at": "2026-12-17T09:00:00.000Z",
+        "deleted_at": null
+      },
+      "project": {
+        "key": "project",
+        "name": "Project",
+        "icon": "folders",
+        "color_token": "orange",
+        "sort_order": 30,
+        "updated_at": "2026-12-17T09:00:01.000Z",
+        "deleted_at": null
+      },
+      "sector": {
+        "key": "sector",
+        "name": "Sector",
+        "icon": "building",
+        "color_token": "teal",
+        "sort_order": 40,
+        "updated_at": "2026-12-17T09:00:01.500Z",
+        "deleted_at": null
+      },
+      "technology": {
+        "key": "technology",
+        "name": "Technology",
+        "icon": "cpu",
+        "color_token": "green",
+        "sort_order": 50,
+        "updated_at": "2026-12-17T09:00:02.000Z",
+        "deleted_at": null
+      }
+    },
+    "tags": {
+      "01a2833a-de38-7000-8000-000000000001": {
+        "id": "01a2833a-de38-7000-8000-000000000001",
+        "type_key": "place",
+        "label": "austin",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:03.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e02c-7000-8000-000000000002": {
+        "id": "01a2833a-e02c-7000-8000-000000000002",
+        "type_key": "people",
+        "label": "mom",
+        "is_archived": true,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:18.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e220-7000-8000-000000000003": {
+        "id": "01a2833a-e220-7000-8000-000000000003",
+        "type_key": "project",
+        "label": "favoritos",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:04.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e414-7000-8000-000000000004": {
+        "id": "01a2833a-e414-7000-8000-000000000004",
+        "type_key": "technology",
+        "label": "ai",
+        "is_archived": true,
+        "merged_into": "it:llm",
+        "updated_at": "2026-12-17T09:00:20.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e608-7000-8000-000000000005": {
+        "id": "01a2833a-e608-7000-8000-000000000005",
+        "type_key": "technology",
+        "label": "css",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:16.000Z",
+        "deleted_at": null
+      },
+      "01a2833a-e7fc-7000-8000-000000000006": {
+        "id": "01a2833a-e7fc-7000-8000-000000000006",
+        "type_key": "it",
+        "label": "llm",
+        "is_archived": false,
+        "merged_into": null,
+        "updated_at": "2026-12-17T09:00:05.500Z",
+        "deleted_at": null
+      }
+    },
+    "bookmarks": {
+      "01a2833a-e9f0-7000-8000-000000000007": {
+        "id": "01a2833a-e9f0-7000-8000-000000000007",
+        "url": "https://example.com/untagged",
+        "url_hash": "3d05c46342a3ad9478d8048001942953e818376ed33dba0e709fed00b7e6035a",
+        "title": "Untagged link",
+        "description": null,
+        "tag_keys": [],
+        "created_at": "2026-12-17T09:00:06.000Z",
+        "updated_at": "2026-12-17T09:00:06.000Z",
+        "last_opened_at": "2026-12-17T09:00:15.000Z",
+        "open_count": 2,
+        "deleted_at": null
+      },
+      "01a2833a-edd8-7000-8000-000000000008": {
+        "id": "01a2833a-edd8-7000-8000-000000000008",
+        "url": "https://austin.example/parks",
+        "url_hash": "cd5b4f2437f036cab55a2ada5ad2c1432682df99723cc083c7afb3ed22e8089d",
+        "title": "Austin parks and trails",
+        "description": "Trail map and closures",
+        "tag_keys": [
+          "people:mom",
+          "place:austin"
+        ],
+        "created_at": "2026-12-17T09:00:07.000Z",
+        "updated_at": "2026-12-17T09:00:13.000Z",
+        "last_opened_at": null,
+        "open_count": 0,
+        "deleted_at": null
+      },
+      "01a2833a-f1c0-7000-8000-000000000009": {
+        "id": "01a2833a-f1c0-7000-8000-000000000009",
+        "url": "https://llm.example/guide",
+        "url_hash": "c338d51a5d43e847f25b2f415ef6b57506a3e0b4147cf2ebd5c5f67a95caf5f9",
+        "title": "LLM guide",
+        "description": "Prompting notes",
+        "tag_keys": [
+          "it:llm",
+          "project:favoritos"
+        ],
+        "created_at": "2026-12-17T09:00:08.000Z",
+        "updated_at": "2026-12-17T09:00:14.000Z",
+        "last_opened_at": null,
+        "open_count": 0,
+        "deleted_at": null
+      },
+      "01a2833a-f990-7000-8000-00000000000a": {
+        "id": "01a2833a-f990-7000-8000-00000000000a",
+        "url": "https://frontend.example/css",
+        "url_hash": "9dc393768c49e8a4cd4b20c420439a925eb1e4361d0fa59bfcf0f677d428afe3",
+        "title": "CSS reference",
+        "description": null,
+        "tag_keys": [
+          "technology:css"
+        ],
+        "created_at": "2026-12-17T09:00:10.000Z",
+        "updated_at": "2026-12-17T09:00:16.000Z",
+        "last_opened_at": null,
+        "open_count": 0,
+        "deleted_at": null
+      },
+      "01a2833a-fd78-7000-8000-00000000000b": {
+        "id": "01a2833a-fd78-7000-8000-00000000000b",
+        "url": "https://ai.example/paper",
+        "url_hash": "baf77cef746871effc33de1ee80fa1d764857a1bf10f503bca4695cac72c0884",
+        "title": "Attention paper",
+        "description": null,
+        "tag_keys": [
+          "it:llm"
+        ],
+        "created_at": "2026-12-17T09:00:11.000Z",
+        "updated_at": "2026-12-17T09:00:20.000Z",
+        "last_opened_at": null,
+        "open_count": 0,
+        "deleted_at": null
+      },
+      "01a2833b-0160-7000-8000-00000000000c": {
+        "id": "01a2833b-0160-7000-8000-00000000000c",
+        "url": "https://example.com/temp",
+        "url_hash": "c6c095ae2a753379ea5eacd5379032e151cee2940a749b96afb31618440b2a34",
+        "title": "Temporary",
+        "description": null,
+        "tag_keys": [
+          "project:favoritos"
+        ],
+        "created_at": "2026-12-17T09:00:12.000Z",
+        "updated_at": "2026-12-17T09:00:17.000Z",
+        "last_opened_at": null,
+        "open_count": 0,
+        "deleted_at": "2026-12-17T09:00:17.000Z"
+      }
+    }
+  },
+  "lastMigration": {
+    "from": "technology:ai",
+    "to": "it:llm",
+    "source": "archive",
+    "appliedAt": "2026-12-17T09:00:20.000Z",
+    "bookmarkIds": [
+      "01a2833a-fd78-7000-8000-00000000000b"
+    ]
+  }
+}
