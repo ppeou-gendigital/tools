@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lanesFrom } from './model.js'
 import { settingsFrom } from './settings.js'
 import { Board } from './Board.jsx'
+import { POPUP_UNIT } from './engine.js'
 import { Head } from './Head.jsx'
 import { Icon } from './icons.jsx'
 import { SelectionBar } from './SelectionBar.jsx'
@@ -34,6 +35,10 @@ export function App({ api, prefs, launch }) {
   const [theme, setTheme] = useState('system')
   const [refreshing, setRefreshing] = useState(false)
   const loadToken = useRef(0)
+
+  // The action popup is its own board: docs/metro.md pins its unit at 80 so a
+  // tile is the size it is on the home board. A tab keeps the auto unit.
+  const popup = document.documentElement.dataset.surface === 'popup'
 
   const load = useCallback(
     async ({ announce = false } = {}) => {
@@ -236,7 +241,6 @@ export function App({ api, prefs, launch }) {
         onSelectMode={toggleSelecting}
         theme={theme}
         refreshing={refreshing}
-        popup={document.documentElement.dataset.surface === 'popup'}
       />
 
       <Board
@@ -245,6 +249,8 @@ export function App({ api, prefs, launch }) {
         selecting={selecting}
         selected={selected}
         onSelect={toggleTile}
+        unitMode={popup ? 'manual' : 'auto'}
+        unit={popup ? POPUP_UNIT : undefined}
       >
         {status === 'loading' && (
           <div className="board-note">

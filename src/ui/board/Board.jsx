@@ -134,7 +134,16 @@ function Lane({ lane, columns, index, onOpen, selecting, selected, onSelect }) {
   )
 }
 
-export function Board({ lanes, onOpen, selecting = false, selected, onSelect, children }) {
+export function Board({
+  lanes,
+  onOpen,
+  selecting = false,
+  selected,
+  onSelect,
+  unitMode = 'auto',
+  unit,
+  children,
+}) {
   const picked = selected ?? EMPTY_SET
   const panRef = useRef(null)
   const scrollerRef = useRef(null)
@@ -152,11 +161,13 @@ export function Board({ lanes, onOpen, selecting = false, selected, onSelect, ch
       viewportHeight: window.innerHeight,
       panWidth: scroller.clientWidth,
       panHeight: scroller.clientHeight,
+      unitMode,
+      unit,
       laneHeads: lanes.some((lane) => Boolean(lane.name)),
       groupHeads: lanes.some((lane) => lane.items.some((item) => Boolean(item.name))),
     })
     setGeom((previous) => (sameGeometry(previous, next) ? previous : next))
-  }, [lanes])
+  }, [lanes, unitMode, unit])
 
   // Measure on mount, when the lanes change, when the pan resizes, and when the
   // window does (the unit and the tier read the viewport, not the pan).
