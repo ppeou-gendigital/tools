@@ -236,6 +236,7 @@ export function App({ api, prefs, launch }) {
         onSelectMode={toggleSelecting}
         theme={theme}
         refreshing={refreshing}
+        popup={document.documentElement.dataset.surface === 'popup'}
       />
 
       <Board

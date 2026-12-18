@@ -131,6 +131,7 @@ export function Head({
   onSelectMode,
   theme,
   refreshing = false,
+  popup = false,
 }) {
   const links = counts.links
   const tags = counts.tags
@@ -142,8 +143,11 @@ export function Head({
       </div>
       <div className="titles">
         <h1 className="title">Favoritos</h1>
+        {/* The popup keeps the line the 1180 collapse would drop, the way the
+            Local Ops popup does, and says what the app is; the counts it would
+            have carried already sit in the foot, beside the board. */}
         <p className="subtitle">
-          {links} {links === 1 ? 'link' : 'links'} · {tags} {tags === 1 ? 'tag' : 'tags'}
+          {popup ? 'Tags instead of folders' : `${links} ${links === 1 ? 'link' : 'links'} · ${tags} ${tags === 1 ? 'tag' : 'tags'}`}
         </p>
       </div>
 

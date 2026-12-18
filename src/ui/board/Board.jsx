@@ -195,10 +195,11 @@ export function Board({ lanes, onOpen, selecting = false, selected, onSelect, ch
       return
     }
 
-    // The pan's gutter is padding, and panThumb measures from the scroller, so
-    // the thumb starts one gutter in from the pan's own box.
+    // panThumb already offsets by the inset, and it measures from the scroller,
+    // which sits two pixels left of the pan's gutter for the focus bleed. Pan
+    // coordinates therefore line up with the numbers it returns.
     thumb.style.width = `${next.width}px`
-    thumb.style.left = `${THUMB_INSET + next.left}px`
+    thumb.style.left = `${next.left}px`
     if (show) {
       thumb.classList.add('show')
       clearTimeout(thumbTimer.current)
@@ -312,12 +313,12 @@ export function Board({ lanes, onOpen, selecting = false, selected, onSelect, ch
             </div>
           </div>
 
-          {children}
-
           <span className="edge start" aria-hidden="true" />
           <span className="edge end" aria-hidden="true" />
           <span className="pan-thumb" ref={thumbRef} aria-hidden="true" />
         </div>
+
+        {children}
       </div>
     </div>
   )
