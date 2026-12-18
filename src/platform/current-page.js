@@ -1,6 +1,6 @@
 // Turns a context-menu click into what the bookmark store needs: a URL and a
-// title. Kept separate from the menu plumbing so the popup can reuse the page
-// half for an "add this tab" button.
+// title. Kept separate from the menu plumbing so a later "add this tab" control
+// can reuse the page half without knowing about menus.
 
 export function pageTarget(info, tab) {
   const url = info.pageUrl ?? tab?.url ?? null
