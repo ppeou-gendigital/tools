@@ -18,8 +18,8 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   script, no bookmark import, no host permissions.
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
   groups and tiles, panned sideways, in light, dark or by the sun. The toolbar
-  button opens it as an 800×600 popup window and raises that window when it is
-  already open, so the board never ends up duplicated or hidden behind a tab.
+  button opens it as the regular action popup, 800×600 — the largest panel
+  Chrome allows — so it stays out of the tab strip.
 - **Tags on links.** Press the select action in the head, click tiles to pick
   them (a link in two groups is one link), then `Tag…`. The sheet groups every
   tag by type; a tag some of the selection has reads as mixed, and pressing it
@@ -150,9 +150,9 @@ src/ui/board/       the page
   theme.js solar.js       pure: theme resolution; sunrise and sunset
   board.css icons.jsx seed.js
 src/platform/       Chrome-facing glue
-  worker.js         MV3 entry: menu + toolbar
+  worker.js         MV3 entry: the save menu
   context-menu.js current-page.js feedback.js
-  open-board.js open-link.js prefs.js
+  open-link.js prefs.js
 src/lib/jira/       the report engine, still used by the CLI
 cli/                PAT-driven companion (a separate, shipped tool)
 schema/             bookmark-store-1.0.0.json
