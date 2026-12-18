@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { groupsFrom, laneCountFor, lanesFor } from './model.js'
 import { settingsFrom } from './settings.js'
+import { AllLinks } from './AllLinks.jsx'
 import { Board } from './Board.jsx'
 import { POPUP_UNIT } from './engine.js'
 import { Head } from './Head.jsx'
@@ -23,6 +24,29 @@ import { isTheme, resolveTheme } from './theme.js'
 const EMPTY = { groups: [], counts: { links: 0, tags: 0 }, revision: 0 }
 const EMPTY_SETTINGS = { types: [], tags: [], archived: [] }
 const EMPTY_RECORDS = { types: [], tags: [], bookmarks: [] }
+const VIEWS = ['links', 'types']
+
+function viewFromUrl() {
+  return new URLSearchParams(window.location.search).get('view') === 'types' ? 'types' : 'links'
+}
+
+// The popup's foot outlives whichever view is open: the counts and the link to
+// the full page stay put while the board and the list take turns above it.
+function Foot({ counts, view }) {
+  const href = view === 'types' ? 'board.html?view=types' : 'board.html'
+  return (
+    <footer className="board-foot">
+      <span className="board-foot-note">
+        {counts.links} {counts.links === 1 ? 'link' : 'links'} · {counts.tags}{' '}
+        {counts.tags === 1 ? 'tag' : 'tags'}
+      </span>
+      <a className="board-foot-link" href={href} target="_blank" rel="noreferrer">
+        Open full page
+        <Icon name="external" size={14} />
+      </a>
+    </footer>
+  )
+}
 
 export function App({ api, prefs, launch }) {
   const [status, setStatus] = useState('loading')
@@ -32,6 +56,7 @@ export function App({ api, prefs, launch }) {
   const [records, setRecords] = useState(EMPTY_RECORDS)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [openRef, setOpenRef] = useState(null)
+  const [view, setView] = useState(viewFromUrl)
   const [filter, setFilter] = useState('all')
   const [theme, setTheme] = useState('system')
   const [refreshing, setRefreshing] = useState(false)
@@ -160,6 +185,34 @@ export function App({ api, prefs, launch }) {
     [prefs],
   )
 
+  // The view is part of the address so a reload, a bookmarked tab, or the "Open
+  // full page" link can land on the same board. The popup has no address bar,
+  // but the parameter costs nothing there. Nothing is rewritten when the
+  // address already says what the view says, so the popup's own `?popup` is
+  // left exactly as Chrome wrote it.
+  useEffect(() => {
+    document.title = view === 'types' ? 'Favoritos · Types & tags' : 'Favoritos · All links'
+
+    const url = new URL(window.location.href)
+    const wanted = view === 'types' ? 'types' : null
+    if ((url.searchParams.get('view') ?? null) === wanted) return
+    if (wanted) url.searchParams.set('view', wanted)
+    else url.searchParams.delete('view')
+    window.history.replaceState(null, '', url)
+  }, [view])
+
+  useEffect(() => {
+    const onPop = () => setView(viewFromUrl())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  const chooseView = useCallback((next) => {
+    if (!VIEWS.includes(next)) return
+    setView(next)
+    if (next === 'links') setOpenRef(null)
+  }, [])
+
   const types = useMemo(
     () =>
       data.groups
@@ -248,56 +301,64 @@ export function App({ api, prefs, launch }) {
         onRefresh={() => void load({ announce: true })}
         onTheme={chooseTheme}
         onSettings={() => setSettingsOpen(true)}
+        view={view}
+        onView={chooseView}
+        showFilter={view === 'types'}
         theme={theme}
         refreshing={refreshing}
       />
 
-      <Board
-        lanes={lanes}
-        onOpen={(tile) => setOpenRef(tile.ref)}
-        unitMode={popup ? 'manual' : 'auto'}
-        unit={popup ? POPUP_UNIT : undefined}
-      >
-        {status === 'loading' && (
-          <div className="board-note">
-            <p>Loading your links…</p>
-          </div>
-        )}
+      {view === 'links' ? (
+        <AllLinks
+          groups={data.groups}
+          bookmarks={records.bookmarks}
+          status={status}
+          error={error}
+          counts={data.counts}
+          filter={filter}
+          onFilter={setFilter}
+          onOpen={openLink}
+          onRetry={() => void load({ announce: true })}
+        />
+      ) : (
+        <Board
+          lanes={lanes}
+          onOpen={(tile) => setOpenRef(tile.ref)}
+          unitMode={popup ? 'manual' : 'auto'}
+          unit={popup ? POPUP_UNIT : undefined}
+        >
+          {status === 'loading' && (
+            <div className="board-note">
+              <p>Loading your links…</p>
+            </div>
+          )}
 
-        {status === 'error' && (
-          <div className="board-note" role="alert">
-            <strong>The board could not read its database.</strong>
-            <p>{String(error?.message ?? error ?? 'Unknown storage error')}</p>
-            <button type="button" className="note-action" onClick={() => void load({ announce: true })}>
-              Try again
-            </button>
-          </div>
-        )}
+          {status === 'error' && (
+            <div className="board-note" role="alert">
+              <strong>The board could not read its database.</strong>
+              <p>{String(error?.message ?? error ?? 'Unknown storage error')}</p>
+              <button type="button" className="note-action" onClick={() => void load({ announce: true })}>
+                Try again
+              </button>
+            </div>
+          )}
 
-        {status === 'ready' && data.counts.links === 0 && (
-          <div className="board-note">
-            <strong>Nothing saved yet.</strong>
-            <p>
-              Right-click any page or link → <code>Favoritos</code> →{' '}
-              <code>Add page to Favoritos</code>. It lands here, in the Inbox, until you tag it.
-            </p>
-            <button type="button" className="note-action" onClick={() => void load({ announce: true })}>
-              Refresh
-            </button>
-          </div>
-        )}
+          {status === 'ready' && data.counts.links === 0 && (
+            <div className="board-note">
+              <strong>Nothing saved yet.</strong>
+              <p>
+                Right-click any page or link → <code>Favoritos</code> →{' '}
+                <code>Add page to Favoritos</code>. It lands here, in the Inbox, until you tag it.
+              </p>
+              <button type="button" className="note-action" onClick={() => void load({ announce: true })}>
+                Refresh
+              </button>
+            </div>
+          )}
+        </Board>
+      )}
 
-        <footer className="board-foot">
-          <span className="board-foot-note">
-            {data.counts.links} {data.counts.links === 1 ? 'link' : 'links'} · {data.counts.tags}{' '}
-            {data.counts.tags === 1 ? 'tag' : 'tags'}
-          </span>
-          <a className="board-foot-link" href="board.html" target="_blank" rel="noreferrer">
-            Open full page
-            <Icon name="external" size={14} />
-          </a>
-        </footer>
-      </Board>
+      <Foot counts={data.counts} view={view} />
 
       {openItem && (
         <TagLinks
