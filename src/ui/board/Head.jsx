@@ -127,8 +127,6 @@ export function Head({
   onRefresh,
   onTheme,
   onSettings,
-  selecting = false,
-  onSelectMode,
   theme,
   refreshing = false,
 }) {
@@ -173,17 +171,6 @@ export function Head({
       </div>
 
       <div className="actions">
-        <button
-          type="button"
-          className="icon-btn"
-          data-active={selecting || undefined}
-          aria-pressed={selecting}
-          onClick={onSelectMode}
-          aria-label={selecting ? 'Leave selection mode' : 'Select links to tag'}
-          title={selecting ? 'Leave selection mode' : 'Select links to tag'}
-        >
-          <Icon name="select" />
-        </button>
         <button
           type="button"
           className="icon-btn"

@@ -70,7 +70,8 @@ test('the shipped popup pan is u80: 4 rows, two whole lanes, no peek', () => {
     panHeight: 482,
     unitMode: 'manual',
     unit: POPUP_UNIT,
-    laneHeads: true,
+    // The board has no lane names: the type group head is the label, so the
+    // lane-head line is gone and the pan gives its 24px to the groups.
     groupHeads: true,
   })
 
@@ -79,7 +80,7 @@ test('the shipped popup pan is u80: 4 rows, two whole lanes, no peek', () => {
   assert.equal(geom.half, 35)
   assert.equal(geom.laneWidth, 350)
   assert.equal(geom.laneGap, 40)
-  near(geom.laneHeadHeight, 24)
+  assert.equal(geom.laneHeadHeight, 0)
   assert.equal(geom.maxRows, 4)
   // 740 of the 764 available: the third lane starts past the edge, so the
   // estimate is the two whole lanes, with no fractional column.

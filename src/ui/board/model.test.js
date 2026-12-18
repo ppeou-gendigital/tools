@@ -3,7 +3,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lanesFrom, tileFor } from './model.js'
+import { groupsFrom, laneCountFor, lanesFor, lanesFrom } from './model.js'
 
 const type = (key, name, sortOrder) => ({
   key,
@@ -72,29 +72,50 @@ function fixture() {
   }
 }
 
-test('a type is a lane, a tag is a group, a bookmark is a tile', () => {
-  const { lanes, counts } = lanesFrom(fixture())
+test('a type is a group, a tag is an xs tile, a bookmark waits in the table', () => {
+  const { groups, counts } = groupsFrom(fixture())
 
-  assert.deepEqual(lanes.map((lane) => lane.name), ['Inbox', 'IT', 'Work'])
+  assert.deepEqual(groups.map((group) => group.name), ['Inbox', 'IT', 'Work'])
   assert.equal(counts.links, 6)
   assert.equal(counts.tags, 2)
+
+  const it = groups.find((group) => group.name === 'IT')
+  assert.equal(it.aside, '1 tag · 3 links')
+  assert.equal(it.tiles.length, 1)
+  assert.equal(it.tiles[0].label, 'llm')
+  assert.equal(it.tiles[0].size, 'xs')
+  assert.equal(it.tiles[0].count, 3)
+  assert.deepEqual(it.tiles[0].bookmarkIds, ['b1', 'b2', 'b3'])
+
+  const work = groups.find((group) => group.name === 'Work')
+  assert.equal(work.aside, '1 tag · 2 links')
+  assert.deepEqual(work.tiles[0].bookmarkIds, ['b3', 'b6'])
 })
 
-test('the newest links lead each group', () => {
-  const { lanes } = lanesFrom(fixture())
-  const it = lanes.find((lane) => lane.name === 'IT')
-  assert.deepEqual(it.items[0].tiles.map((tile) => tile.name), ['C', 'B', 'A'])
-  assert.equal(it.items[0].name, 'llm')
-  assert.equal(it.items[0].aside, '3 links')
+test('untagged, archived-only and unresolvable links land in the Inbox tile', () => {
+  const { groups } = groupsFrom(fixture())
+  const inbox = groups[0]
 
-  const work = lanes.find((lane) => lane.name === 'Work')
-  assert.deepEqual(work.items[0].tiles.map((tile) => tile.name), ['Paper', 'C'])
+  assert.equal(inbox.kind, 'inbox')
+  assert.equal(inbox.aside, '2 links')
+  assert.equal(inbox.tiles.length, 1)
+  assert.equal(inbox.tiles[0].label, 'untagged')
+  assert.equal(inbox.tiles[0].kind, 'inbox')
+  assert.equal(inbox.tiles[0].count, 2)
+  assert.deepEqual(inbox.tiles[0].bookmarkIds, ['b4', 'b5'])
 })
 
-test('untagged, archived-only and unresolvable links land in Inbox', () => {
-  const { lanes } = lanesFrom(fixture())
-  assert.deepEqual(lanes[0].items[0].tiles.map((tile) => tile.name), ['Archived only', 'Untagged'])
-  assert.equal(lanes[0].items[0].name, null)
+test('a tag with no live link makes no tile, and its type makes no group', () => {
+  const { groups } = groupsFrom(fixture())
+  const it = groups.find((group) => group.name === 'IT')
+  assert.deepEqual(it.tiles.map((tile) => tile.label), ['llm'])
+
+  const odd = groupsFrom({
+    types: [type('it', 'IT', 10)],
+    tags: [tag('t1', 'it', 'unused')],
+    bookmarks: [],
+  })
+  assert.deepEqual(odd, { groups: [], counts: { links: 0, tags: 0 } })
 })
 
 test('merged keys resolve to the target tag, up to three hops', () => {
@@ -103,84 +124,101 @@ test('merged keys resolve to the target tag, up to three hops', () => {
     tag('t2', 'it', 'old', { is_archived: true, merged_into: 'it:llm' }),
     tag('t3', 'it', 'older', { is_archived: true, merged_into: 'it:old' }),
   ]
-  const bookmarks = [bookmark({ title: 'Chained', tag_keys: ['it:older'] })]
-  const { lanes, counts } = lanesFrom({ types: [type('it', 'IT', 10)], tags, bookmarks })
-  assert.deepEqual(lanes.map((lane) => lane.name), ['IT'])
-  assert.deepEqual(lanes[0].items[0].tiles.map((tile) => tile.name), ['Chained'])
+  const bookmarks = [bookmark({ id: 'chained', title: 'Chained', tag_keys: ['it:older'] })]
+  const { groups, counts } = groupsFrom({
+    types: [type('it', 'IT', 10)],
+    tags,
+    bookmarks,
+  })
+
+  assert.deepEqual(groups.map((group) => group.name), ['IT'])
+  assert.equal(groups[0].tiles[0].label, 'llm')
+  assert.equal(groups[0].tiles[0].count, 1)
   assert.equal(counts.tags, 1)
 })
 
-test('empty tags and empty types make no lane', () => {
-  const odd = {
-    types: [type('it', 'IT', 10), type('work', 'Work', 20)],
-    tags: [tag('t1', 'it', 'unused'), tag('t2', 'work', 'also-unused')],
-    bookmarks: [],
-  }
-  assert.deepEqual(lanesFrom(odd), { lanes: [], counts: { links: 0, tags: 0 } })
-})
-
-test('a store with only untagged links is a single Inbox lane', () => {
-  const { lanes } = lanesFrom({
+test('a store with only untagged links is a single Inbox group', () => {
+  const { groups } = groupsFrom({
     types: [type('it', 'IT', 10)],
     tags: [tag('t1', 'it', 'llm')],
-    bookmarks: [bookmark({ title: 'Loose' })],
+    bookmarks: [bookmark({ id: 'loose', title: 'Loose' })],
   })
-  assert.deepEqual(lanes.map((lane) => lane.name), ['Inbox'])
-  assert.deepEqual(lanes[0].items[0].tiles.map((tile) => tile.name), ['Loose'])
+
+  assert.deepEqual(groups.map((group) => group.name), ['Inbox'])
+  assert.equal(groups[0].tiles[0].kind, 'inbox')
+  assert.deepEqual(groups[0].tiles[0].bookmarkIds, ['loose'])
 })
 
 test('a tag whose type is gone does not hide its links', () => {
-  const { lanes } = lanesFrom({
+  const { groups } = groupsFrom({
     types: [type('it', 'IT', 10)],
     tags: [tag('t1', 'ghost', 'lost')],
-    bookmarks: [bookmark({ title: 'Orphan', tag_keys: ['ghost:lost'] })],
+    bookmarks: [bookmark({ id: 'orphan', title: 'Orphan', tag_keys: ['ghost:lost'] })],
   })
-  assert.equal(lanes[0].name, 'Inbox')
-  assert.deepEqual(lanes[0].items[0].tiles.map((tile) => tile.name), ['Orphan'])
+
+  assert.equal(groups[0].name, 'Inbox')
+  assert.equal(groups[0].tiles[0].count, 1)
 })
 
 test('the tag label is shown with spaces, not hyphens', () => {
-  const { lanes } = lanesFrom({
+  const { groups } = groupsFrom({
     types: [type('reading', 'Reading', 10)],
     tags: [tag('t1', 'reading', 'long-reads')],
-    bookmarks: [bookmark({ title: 'X', tag_keys: ['reading:long-reads'] })],
+    bookmarks: [bookmark({ id: 'x', title: 'X', tag_keys: ['reading:long-reads'] })],
   })
-  assert.equal(lanes[0].items[0].name, 'long reads')
+
+  assert.equal(groups[0].tiles[0].label, 'long reads')
+  assert.equal(groups[0].tiles[0].monogram, 'Lo')
 })
 
-test('a description widens the tile and fills its content region', () => {
-  const tile = tileFor(
-    bookmark({
-      title: 'Attention',
-      description: 'Transformers, but readable.',
-      url: 'https://arxiv.org/abs/1706.03762',
-    }),
+test('a lane holds several type groups: four groups over three lanes read 2·1·1', () => {
+  const groups = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
+  const lanes = lanesFor(groups, 3)
+
+  assert.deepEqual(
+    lanes.map((lane) => lane.items.map((item) => item.id)),
+    [['a', 'b'], ['c'], ['d']],
   )
-  assert.equal(tile.size, '4x2')
-  assert.equal(tile.content, 'Transformers, but readable.')
-  assert.equal(tile.detail, 'arxiv.org')
-  assert.equal(tile.monogram, 'At')
+  assert.deepEqual(lanes.map((lane) => lane.name), [null, null, null])
 })
 
-test('an untitled plain link is an xs mark and shows its domain once', () => {
-  const tile = tileFor(bookmark({ title: '', url: 'https://www.github.com/openai' }))
-  assert.equal(tile.name, 'github.com')
-  assert.equal(tile.detail, '')
-  assert.equal(tile.monogram, 'Gi')
-  assert.equal(tile.size, 'xs')
+test('lanes ask the viewport for its coverage tier, capped by the groups there are', () => {
+  assert.equal(laneCountFor(390, 7), 2)
+  assert.equal(laneCountFor(800, 7), 3)
+  assert.equal(laneCountFor(1440, 7), 4)
+  assert.equal(laneCountFor(1440, 2), 2)
+  assert.equal(laneCountFor(1440, 0), 0)
+})
+
+test('lanesFrom keeps the Settings order: Inbox first, then types by sort order', () => {
+  const { groups, lanes } = lanesFrom(fixture(), { laneCount: 3 })
+
+  assert.deepEqual(groups.map((group) => group.name), ['Inbox', 'IT', 'Work'])
+  assert.deepEqual(
+    lanes.map((lane) => lane.items.map((item) => item.name)),
+    [['Inbox'], ['IT'], ['Work']],
+  )
+})
+
+test('a group order with two groups in one lane keeps the order on the board', () => {
+  const { lanes } = lanesFrom(fixture(), { laneCount: 2 })
+  assert.deepEqual(
+    lanes.map((lane) => lane.items.map((item) => item.name)),
+    [['Inbox', 'IT'], ['Work']],
+  )
 })
 
 test('tombstones never paint: a deleted link is not on the board', () => {
-  const { lanes, counts } = lanesFrom({
+  const { groups, counts } = groupsFrom({
     types: [type('it', 'IT', 10)],
     tags: [tag('t1', 'it', 'llm')],
     bookmarks: [
-      bookmark({ title: 'Live', tag_keys: ['it:llm'] }),
-      bookmark({ title: 'Gone', tag_keys: ['it:llm'], deleted_at: '2026-12-17T10:00:00.000Z' }),
+      bookmark({ id: 'live', title: 'Live', tag_keys: ['it:llm'] }),
+      bookmark({ id: 'gone', title: 'Gone', tag_keys: ['it:llm'], deleted_at: '2026-12-17T10:00:00.000Z' }),
     ],
   })
 
   assert.equal(counts.links, 1)
-  assert.deepEqual(lanes[0].items[0].tiles.map((tile) => tile.name), ['Live'])
-  assert.equal(lanes.length, 1)
+  assert.deepEqual(groups[0].tiles[0].bookmarkIds, ['live'])
+  assert.equal(groups.length, 1)
 })

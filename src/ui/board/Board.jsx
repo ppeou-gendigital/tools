@@ -9,8 +9,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fadeState, measureBoard, packBoard, panThumb } from './engine.js'
 import { Icon } from './icons.jsx'
 
-const EMPTY_SET = new Set()
-
 const THUMB_INSET = 18
 const THUMB_MIN = 28
 const THUMB_VISIBLE_MS = 900
@@ -33,7 +31,7 @@ function sameGeometry(a, b) {
   )
 }
 
-function Fragment({ fragment, onOpen, selecting, selected, onSelect }) {
+function Fragment({ fragment, onOpen }) {
   return (
     <div className="board-fragment">
       {fragment.head ? (
@@ -57,83 +55,50 @@ function Fragment({ fragment, onOpen, selecting, selected, onSelect }) {
         className="fragment-grid"
         style={{ gridTemplateRows: `repeat(${fragment.used}, var(--half))` }}
       >
-        {fragment.tiles.map((tile) => {
-          const picked = selecting && selected.has(tile.ref)
-          return (
-            <button
-              key={tile.ref}
-              type="button"
-              className="metro-tile"
-              data-size={tile.size}
-              data-selected={selecting ? (picked ? 'true' : 'false') : undefined}
-              style={{
-                gridColumn: `${tile.x + 1} / span ${tile.w}`,
-                gridRow: `${tile.r + 1} / span ${tile.h}`,
-              }}
-              aria-label={
-                selecting ? `${tile.aria} · ${picked ? 'selected' : 'not selected'}` : tile.aria
-              }
-              aria-pressed={selecting ? picked : undefined}
-              title={
-                selecting
-                  ? picked
-                    ? 'Remove from the selection'
-                    : 'Add to the selection'
-                  : tile.aria
-              }
-              onClick={() => (selecting ? onSelect(tile) : onOpen(tile))}
-            >
-              {selecting && tile.size !== 'xs' && (
-                <span className="tile-check" aria-hidden="true">
-                  {picked ? <Icon name="check" size={12} /> : null}
-                </span>
-              )}
-              {tile.size === 'xs' ? (
-                <span className="tile-mono" aria-hidden="true">
-                  {tile.monogram}
-                </span>
-              ) : (
-                <>
-                  <span className="tile-top">
-                    <span className="tile-mono" aria-hidden="true">
-                      {tile.monogram}
-                    </span>
-                    <span className="tile-verb">Open</span>
-                  </span>
-                  {tile.content ? <span className="tile-content">{tile.content}</span> : null}
-                  <span className="tile-foot">
-                    <span className="tile-name">{tile.name}</span>
-                    {tile.detail ? <span className="tile-detail">{tile.detail}</span> : null}
-                  </span>
-                </>
-              )}
-            </button>
-          )
-        })}
+        {fragment.tiles.map((tile) => (
+          <button
+            key={tile.ref}
+            type="button"
+            className="metro-tile"
+            data-size={tile.size}
+            data-kind={tile.kind}
+            data-tile-ref={tile.ref}
+            style={{
+              gridColumn: `${tile.x + 1} / span ${tile.w}`,
+              gridRow: `${tile.r + 1} / span ${tile.h}`,
+            }}
+            aria-label={tile.aria}
+            title={tile.aria}
+            onClick={() => onOpen(tile)}
+          >
+            {tile.glyph ? (
+              <span className="tile-glyph" aria-hidden="true">
+                <Icon name={tile.glyph} />
+              </span>
+            ) : (
+              <span className="tile-mono" aria-hidden="true">
+                {tile.monogram}
+              </span>
+            )}
+          </button>
+        ))}
       </div>
     </div>
   )
 }
 
-function Lane({ lane, columns, index, onOpen, selecting, selected, onSelect }) {
+function Lane({ lane, columns, index, onOpen }) {
   const firstNamed = lane.items.find((item) => item.name)
   const label = lane.name ?? firstNamed?.name ?? `Lane ${index + 1}`
 
   return (
     <section className="board-lane" aria-label={label}>
-      {lane.name ? <span className="lane-name">{lane.name}</span> : <span className="lane-name" aria-hidden="true" />}
+      {lane.name ? <span className="lane-name">{lane.name}</span> : null}
       <div className="lane-columns">
         {columns.map((column, columnIndex) => (
           <div className="lane-column" key={columnIndex}>
             {column.fragments.map((fragment) => (
-              <Fragment
-                key={fragment.id}
-                fragment={fragment}
-                onOpen={onOpen}
-                selecting={selecting}
-                selected={selected}
-                onSelect={onSelect}
-              />
+              <Fragment key={fragment.id} fragment={fragment} onOpen={onOpen} />
             ))}
           </div>
         ))}
@@ -145,14 +110,10 @@ function Lane({ lane, columns, index, onOpen, selecting, selected, onSelect }) {
 export function Board({
   lanes,
   onOpen,
-  selecting = false,
-  selected,
-  onSelect,
   unitMode = 'auto',
   unit,
   children,
 }) {
-  const picked = selected ?? EMPTY_SET
   const panRef = useRef(null)
   const scrollerRef = useRef(null)
   const lanesRef = useRef(null)
@@ -324,9 +285,6 @@ export function Board({
                   columns={columns}
                   index={index}
                   onOpen={onOpen}
-                  selecting={selecting}
-                  selected={picked}
-                  onSelect={onSelect}
                 />
               ))}
             </div>

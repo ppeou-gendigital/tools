@@ -17,14 +17,15 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   Favoritos` / `Add link to Favoritos`. The badge reports the save. No content
   script, no bookmark import, no host permissions.
 - **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
-  groups and tiles, panned sideways, in light, dark or by the sun. The toolbar
-  button opens it as the regular action popup, 800×600 — the largest panel
-  Chrome allows — so it stays out of the tab strip. The popup pins `u80`, so a
-  tile is the size it is on the home board and two full lanes fill the 764px
-  available; its head drops the subtitle at this width and its foot holds the
-  counts and an **Open full page** link that opens the same board in a tab.
-- **Tags on links.** Press the select action in the head, click tiles to pick
-  them (a link in two groups is one link), then `Tag…`. The sheet groups every
+  type groups and tag marks, panned sideways, in light, dark or by the sun. The
+  toolbar button opens it as the regular action popup, 800×600 — the largest
+  panel Chrome allows — so it stays out of the tab strip. The popup pins `u80`,
+  so a tile is the size it is on the home board and two full lanes fill the
+  764px available; its head drops the subtitle at this width and its foot holds
+  the counts and an **Open full page** link that opens the same board in a tab.
+- **A tag's table.** Click a tag mark and its links open in a searchable table:
+  name, URL, visits and the date it was added. Click a header to sort, click a
+  row to open the link, or tick rows and press `Tag…`. The sheet groups every
   tag by type; a tag some of the selection has reads as mixed, and pressing it
   applies to all of them. A tag that every selected link has is removed on the
   second press. Tags and types can be created inside the sheet, so a fresh
@@ -36,9 +37,10 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   search, a versioned document and an IndexedDB adapter. It is complete and
   tested.
 
-There is no search box and no sync yet. A saved link waits in the **Inbox**
-until it has a tag; select mode is how it gets one. Renaming, retyping,
-merging and deleting an existing tag is still to come.
+There is no global search and no sync yet. A saved link waits in the **Inbox**
+until it has a tag; open the Inbox's `untagged` tile and tag the rows in its
+table. Renaming, retyping, merging and deleting an existing tag from the table
+header is still to come; Settings handles archive and restore today.
 
 ## Tags and tag types
 
@@ -66,24 +68,29 @@ type  label
   instead. Renaming or retyping into an existing key is a merge, not an error.
 - Redirects resolve up to three hops, so a merged tag can itself be merged.
 
-A type with no tags is legal. It simply has no lane: **lanes are what links
+A type with no tags is legal. It simply has no group: **groups are what links
 exist, not what could exist.**
 
 ## The board
 
 The page head is 72px: brand, `Favoritos`, `n links · m tags`, a types filter, a
-state dot with `local · rev N`, select, refresh, theme and settings. It collapses by width the way
-`docs/metro.md` §3 says; it never scrolls or overlaps the board.
+state dot with `local · rev N`, refresh, theme and settings. It collapses by
+width the way `docs/metro.md` §3 says; it never scrolls or overlaps the board.
 
-- **lanes** come from tag types, in `sort_order`; the **Inbox** comes first and
-  only when something is in it.
-- **groups** are tags with at least one live link. The head shows the label and
-  the link count; a long group continues in a new column with `↳`.
-- **tiles** are links. A plain link is an `xs` mark: the monogram alone,
-  centred, with its name in the tooltip and accessible name. A link with a
-  description takes a `4×2` tile — monogram, uppercased title (the domain when
-  untitled), `Open`, the domain and the description. Clicking records the open
-  and launches the URL.
+- **lanes** are layout columns, not types. The groups are split left to right
+  across the coverage tier's floor plus one peek lane, as evenly as whole groups
+  allow: four groups over three lanes reads 2 · 1 · 1. The first lane gets the
+  extra group.
+- **groups** are types with at least one visible tag; the head shows the type
+  name and `n tags · m links`. Inbox comes first, only when something is in it,
+  and holds the links no visible tag claims.
+- **tiles** are tags, always at `xs`: a two-letter mark with the full key in the
+  tooltip and accessible name. Clicking opens the tag's table. A tag with no
+  live link makes no tile, and its type makes no group.
+- **the table** is the link surface. It has name, URL, visits and added date,
+  a search box over name/URL/description, four sortable headers, and a checkbox
+  column with select-all. The header's `Tag…` opens the same sheet the board
+  used to, and every write lands on the selected rows.
 - **panning**: no native scrollbar. The wheel pans sideways, `←`/`→` jump lane
   starts, `Home`/`End` go to the ends, edge fades mark the sides with more
   content, and a 3px thumb appears while panning.
@@ -150,8 +157,9 @@ src/db/             store adapters
   contract.js       the suite both adapters must pass
 src/ui/board/       the page
   main.jsx App.jsx Board.jsx Head.jsx
-  Settings.jsx TagSheet.jsx SelectionBar.jsx
-  engine.js model.js      pure: geometry, packing; document -> lanes
+  Settings.jsx TagSheet.jsx TagLinks.jsx
+  engine.js model.js      pure: geometry, packing; document -> groups and lanes
+  tagLinks.js             pure: a tag's rows, search and sort
   settings.js picker.js   pure: type/tag rows; choices and a batch plan
   theme.js solar.js       pure: theme resolution; sunrise and sunset
   board.css icons.jsx seed.js
@@ -239,6 +247,6 @@ npm run test:cli     # cli adapter, store, args
 The board's engine tests pin the doc's numbers — 1440×900 is `u80` with 8 rows,
 800×600 is `u64` with 6 in a tab and a pinned `u80` with 4 in the popup, the
 tier edges are exact, auto steps down and never below 64, and a wrapped group
-continues in a new column. Lane tests cover the
-Inbox, archived tags, merge redirects and duplicates. Golden CRUD and merge
-scenarios live in `src/api/scenarios/`.
+continues in a new column. Board-model tests cover the lane split, the Inbox,
+archived tags, merge redirects and duplicates. Golden CRUD and merge scenarios
+live in `src/api/scenarios/`.
