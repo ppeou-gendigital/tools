@@ -127,6 +127,9 @@ export function Head({
   onRefresh,
   onTheme,
   onSettings,
+  view = 'links',
+  onView,
+  showFilter = true,
   theme,
   refreshing = false,
 }) {
@@ -148,7 +151,24 @@ export function Head({
         </p>
       </div>
 
-      {types.length > 0 && (
+      <nav className="view-tabs" aria-label="Views">
+        <button
+          type="button"
+          aria-current={view === 'links' ? 'page' : undefined}
+          onClick={() => onView('links')}
+        >
+          All links
+        </button>
+        <button
+          type="button"
+          aria-current={view === 'types' ? 'page' : undefined}
+          onClick={() => onView('types')}
+        >
+          Types &amp; tags
+        </button>
+      </nav>
+
+      {showFilter && types.length > 0 && (
         <label className="types">
           <span className="sr-only">Filter by type</span>
           <select value={filter} onChange={(event) => onFilter(event.target.value)}>
@@ -176,7 +196,7 @@ export function Head({
           className="icon-btn"
           onClick={onRefresh}
           disabled={refreshing}
-          aria-label="Refresh the board"
+          aria-label="Refresh"
           title="Refresh"
         >
           <Icon name="refresh" />

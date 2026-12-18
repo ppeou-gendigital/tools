@@ -16,13 +16,24 @@ Manifest V3, plain JavaScript, React for the page, Vite through
 - **Right-click to save.** On a page or a link: `Favoritos` → `Add page to
   Favoritos` / `Add link to Favoritos`. The badge reports the save. No content
   script, no bookmark import, no host permissions.
-- **The board** at `board.html` — a Metro board (`docs/metro.md`) with lanes,
-  type groups and tag marks, panned sideways, in light, dark or by the sun. The
-  toolbar button opens it as the regular action popup, 800×600 — the largest
-  panel Chrome allows — so it stays out of the tab strip. The popup pins `u80`,
-  so a tile is the size it is on the home board and two full lanes fill the
-  764px available; its head drops the subtitle at this width and its foot holds
-  the counts and an **Open full page** link that opens the same board in a tab.
+- **All links** at `board.html` — the landing view, and what the toolbar opens.
+  One flat list, one row per link, three lines to a row: the name, the URL, then
+  the tags with the visits and the date it was added. Search runs over the name,
+  URL, description and tags; a type filter and a tag filter (grouped by type,
+  with `Untagged`) combine; the sort is newest, oldest, name, URL or visits.
+  Click a row to open the link and its visit count updates in place. A link with
+  three tags is still one row.
+- **Types & tags** at `board.html?view=types` — the Metro board
+  (`docs/metro.md`) with lanes, type groups and tag marks, panned sideways, in
+  light, dark or by the sun. The head's two tabs switch views, and the address
+  keeps the choice, so a reload or the **Open full page** link lands on the same
+  one.
+- **The action popup.** The toolbar button opens the same page as the regular
+  action popup, 800×600 — the largest panel Chrome allows — so it stays out of
+  the tab strip; it lands on All links, and its head reaches Types & tags. The
+  popup pins `u80`, so a tile is the size it is on the home board and two full
+  lanes fill the 764px available; its head drops the subtitle at this width and
+  its foot holds the counts and the **Open full page** link.
 - **A tag's table.** Click a tag mark and its links open in a searchable table:
   name, URL, visits and the date it was added. Click a header to sort by that
   column, then again to reverse the order; click a row to open the link, or tick
@@ -30,16 +41,17 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   selection has reads as mixed, and pressing it applies to all of them. A tag
   that every selected link has is removed on the second press. Tags and types
   can be created inside the sheet, so a fresh store never has to visit Settings
-  first.
+  first. This table is where bulk tagging lives; the board itself has no select
+  mode.
 - **Settings** behind the gear: create a type, rename it, move it up or down,
   delete it once it has no tags; archive a tag or restore an archived one. The
-  board picks every change up as soon as it is made.
-- **The model** below the board: types, tags, bookmarks, merges, validation,
+  page picks every change up as soon as it is made.
+- **The model** below the page: types, tags, bookmarks, merges, validation,
   search, a versioned document and an IndexedDB adapter. It is complete and
   tested.
 
-There is no global search and no sync yet. A saved link waits in the **Inbox**
-until it has a tag; open the Inbox's `untagged` tile and tag the rows in its
+There is no sync yet. A saved link waits in the **Inbox** until it has a tag:
+All links lists it as `untagged`, and the Inbox's `untagged` tile opens its
 table. Renaming, retyping, merging and deleting an existing tag from the table
 header is still to come; Settings handles archive and restore today.
 
@@ -72,11 +84,42 @@ type  label
 A type with no tags is legal. It simply has no group: **groups are what links
 exist, not what could exist.**
 
+## All links
+
+The landing view is a list, not a canvas: one row per live link, and the tags
+are a line inside the row rather than a column, which keeps every row readable
+at the popup's 800px and on a narrow tab.
+
+- **The row** is a button with three lines: the name (monogram and domain when
+  the title is empty), the URL, then its `type:label` tags followed by the
+  visits and the added date. A link with three tags is one row, not three.
+- **Search** reads the name, URL, description and tags, so `jira` finds the
+  links tagged `work:jira` as well as the ones whose URL contains it.
+- **The filters** are a type select and a tag select; the tag select is grouped
+  by type and offers `Untagged` for links no visible tag claims. They combine,
+  and changing the type drops a tag from another type. **Clear** appears once
+  anything is set.
+- **Sort** is one select: added newest (the default) or oldest, name A–Z or Z–A,
+  URL A–Z or Z–A, visits most or fewest. The order is the tag table's, via the
+  shared `rowComparator`, so both views always agree on what "newest" means.
+- **A click** opens the link and records the visit, and the row's count changes
+  in place. Bulk tagging stays in the tag table and Settings, so this view has
+  no checkboxes and no selection bar.
+- A link whose only tags are archived reads as `untagged` and stays listed; a
+  tag with no live link is not offered in the filter.
+
+The rows and the filter/sort pass live in `allLinks.js`, pure and tested, the
+same way `tagLinks.js` is: the page already holds the records, so a keystroke
+never waits on the store.
+
 ## The board
 
-The page head is 72px: brand, `Favoritos`, `n links · m tags`, a types filter, a
-state dot with `local · rev N`, refresh, theme and settings. It collapses by
-width the way `docs/metro.md` §3 says; it never scrolls or overlaps the board.
+The page head is 72px: brand, `Favoritos`, `n links · m tags`, the **All links**
+and **Types & tags** tabs, a types filter on the board view, a state dot with
+`local · rev N`, refresh, theme and settings. It collapses by width the way
+`docs/metro.md` §3 says; it never scrolls or overlaps the board. All links hides
+the head's type filter because its own toolbar owns one; the tabs stay on both
+views.
 
 - **lanes** are layout columns, not types. The groups are split left to right
   across the coverage tier's floor plus one peek lane, as evenly as whole groups
@@ -121,7 +164,7 @@ that preference loads.
 
 ```bash
 npm install     # .npmrc sets legacy-peer-deps=true, see below
-npm run dev     # Vite; the board renders at /board.html
+npm run dev     # Vite; the page renders at /board.html (?view=types for the board)
 npm run build   # dist/, loadable unpacked
 npm run test:model  # model, adapters, platform, board engine
 npm test            # the Jira report engine (still used by the CLI)
@@ -129,7 +172,7 @@ npm run test:cli    # the CLI
 npm run zip         # build + release/favoritos-<version>.zip
 ```
 
-On the dev server there is no `chrome.runtime`, so the board runs against a
+On the dev server there is no `chrome.runtime`, so the page runs against a
 memory store with a small seed (`?empty` for the other state) and preferences
 fall back to `localStorage`. The seed and the memory adapter are compiled out of
 the extension build.
@@ -157,10 +200,10 @@ src/db/             store adapters
   memory.js indexeddb.js
   contract.js       the suite both adapters must pass
 src/ui/board/       the page
-  main.jsx App.jsx Board.jsx Head.jsx
+  main.jsx App.jsx Board.jsx Head.jsx AllLinks.jsx
   Settings.jsx TagSheet.jsx TagLinks.jsx
   engine.js model.js      pure: geometry, packing; document -> groups and lanes
-  tagLinks.js             pure: a tag's rows, search and sort
+  allLinks.js tagLinks.js pure: rows, filters, search and sort for both views
   settings.js picker.js   pure: type/tag rows; choices and a batch plan
   theme.js solar.js       pure: theme resolution; sunrise and sunset
   board.css icons.jsx seed.js
@@ -249,5 +292,7 @@ The board's engine tests pin the doc's numbers — 1440×900 is `u80` with 8 row
 800×600 is `u64` with 6 in a tab and a pinned `u80` with 4 in the popup, the
 tier edges are exact, auto steps down and never below 64, and a wrapped group
 continues in a new column. Board-model tests cover the lane split, the Inbox,
-archived tags, merge redirects and duplicates. Golden CRUD and merge scenarios
-live in `src/api/scenarios/`.
+archived tags, merge redirects and duplicates; the list's tests cover one row
+per link, the tag line, the type/tag search and filters, and all four sort keys
+with their tie-breaks. Golden CRUD and merge scenarios live in
+`src/api/scenarios/`.

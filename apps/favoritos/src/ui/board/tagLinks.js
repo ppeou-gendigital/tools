@@ -57,7 +57,9 @@ export function rowFor(bookmark) {
   }
 }
 
-function comparator(key, direction) {
+// The row order is shared with the landing list, so it is exported rather than
+// copied: "newest", "most visited" and their tie-breaks must mean one thing.
+export function rowComparator(key, direction) {
   const sign = direction === 'asc' ? 1 : -1
   switch (key) {
     case 'name':
@@ -109,6 +111,6 @@ export function linkRows({
     rows.push(row)
   }
 
-  rows.sort(comparator(sortKey, direction))
+  rows.sort(rowComparator(sortKey, direction))
   return rows
 }
