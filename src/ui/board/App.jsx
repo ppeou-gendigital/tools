@@ -106,18 +106,33 @@ export function App({ api, prefs, launch }) {
     }
   }, [prefs])
 
-  // "System" is not a colour, it is a question asked of the OS, and the answer
-  // can change while the page is open.
+  // "System" is a question asked of the OS and "sunrise / sunset" one asked of
+  // the clock; both answers can change while the page is open. The sun is
+  // re-asked every minute rather than at one computed boundary: a laptop that
+  // was asleep has to catch up, and a minute of wrong theme is not a bug.
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
     const apply = () => {
-      document.documentElement.dataset.theme = resolveTheme(theme, media.matches)
+      document.documentElement.dataset.theme = resolveTheme(theme, media.matches, { timeZone })
     }
 
     apply()
-    if (theme !== 'system') return undefined
-    media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
+    if (theme === 'system') {
+      media.addEventListener('change', apply)
+      return () => media.removeEventListener('change', apply)
+    }
+    if (theme !== 'sun') return undefined
+
+    const timer = setInterval(apply, 60_000)
+    const onVisible = () => {
+      if (!document.hidden) apply()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [theme])
 
   const chooseTheme = useCallback(

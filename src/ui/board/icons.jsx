@@ -17,6 +17,13 @@ const GLYPHS = {
     </>
   ),
   moon: <path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z" />,
+  sunrise: (
+    <>
+      <path d="M3 18h18" />
+      <path d="M7.5 18a4.5 4.5 0 019 0" />
+      <path d="M12 3.5v3M4.8 7.3l2.1 2.1M19.2 7.3l-2.1 2.1" />
+    </>
+  ),
   monitor: (
     <>
       <rect x="3" y="4" width="18" height="12" rx="1.5" />
