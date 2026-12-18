@@ -19,7 +19,7 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["tabs", "storage", "clipboardWrite", "scripting"],
+  "permissions": ["contextMenus", "tabs", "storage", "clipboardWrite", "scripting"],
   "host_permissions": [
     "https://jira.corp.nortonlifelock.com/*",
     "http://jira.corp.nortonlifelock.com/*"
@@ -33,5 +33,9 @@
       "js": ["src/runtime/runner/index.js"],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "background": {
+    "service_worker": "src/platform/worker.js",
+    "type": "module"
+  }
 }
