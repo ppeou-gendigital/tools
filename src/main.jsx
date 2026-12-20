@@ -1,5 +1,6 @@
 import '@mantine/core/styles.css'
 import './styles.css'
+import './media.css'
 
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -7,37 +8,8 @@ import { MantineProvider } from '@mantine/core'
 import App from './App.jsx'
 import { theme } from './theme.js'
 import { useChromeStorage } from './hooks/useChromeStorage.js'
-
-const SUNRISE_HOUR = 6
-const SUNSET_HOUR = 18
-
-function isDaytime(date) {
-  const hour = date.getHours()
-  return hour >= SUNRISE_HOUR && hour < SUNSET_HOUR
-}
-
-function resolveColorScheme(colorScheme, systemDark, now) {
-  if (colorScheme === 'light') return 'light'
-  if (colorScheme === 'dark') return 'dark'
-  if (colorScheme === 'sunrise') return isDaytime(now) ? 'light' : 'dark'
-  return systemDark ? 'dark' : 'light'
-}
-
-function useSystemDark() {
-  const [dark, setDark] = useState(
-    () =>
-      window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ?? false,
-  )
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = (event) => setDark(event.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [])
-
-  return dark
-}
+import { useSystemDark } from './hooks/useSystemDark.js'
+import { resolveColorScheme } from './lib/color-mode.js'
 
 function Root() {
   const [colorScheme, setColorScheme] = useChromeStorage(

@@ -1,0 +1,150 @@
+/* Shared media list styles: used by the popup Media view and the DevTools panel. */
+.media-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-row:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.media-row.is-selected {
+  background: rgba(249, 115, 22, 0.12);
+  border-color: rgba(249, 115, 22, 0.45);
+}
+
+.media-row:focus-visible {
+  outline: 1px solid var(--mantine-color-orange-6);
+  outline-offset: -1px;
+}
+
+.media-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  overflow: hidden;
+  color: rgba(127, 127, 127, 0.9);
+  background-color: rgba(127, 127, 127, 0.18);
+  background-image:
+    linear-gradient(45deg, rgba(127, 127, 127, 0.18) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(127, 127, 127, 0.18) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(127, 127, 127, 0.18) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(127, 127, 127, 0.18) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.media-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.thumb-flag {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.9);
+  color: #fff;
+}
+
+.media-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.media-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-sub {
+  font-size: 10.5px;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-dam {
+  font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-flags {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.flag {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.flag[data-tone='bad'] {
+  background: rgba(239, 68, 68, 0.18);
+  color: #ef4444;
+}
+
+.flag[data-tone='warn'] {
+  background: rgba(249, 115, 22, 0.18);
+  color: #f97316;
+}
+
+.media-list {
+  overflow: auto;
+  padding: 4px;
+  outline: none;
+}
+
+.media-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.media-view .media-list {
+  padding: 0 4px 8px;
+}
+
+.media-view-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+}

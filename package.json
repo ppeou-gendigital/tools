@@ -1,6 +1,6 @@
 {
   "name": "aem-browser-ext",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Chrome extension that reads the current AEM author URL and jumps to editors, consoles, and tools.",
@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "watch": "vite build --watch",
-    "test": "node --test src/lib/aem/*.test.js",
+    "test": "node --test src/lib/aem/*.test.js src/lib/devices/*.test.js src/lib/media/*.test.js src/background/*.test.js",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {

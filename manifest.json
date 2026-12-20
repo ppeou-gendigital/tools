@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AEM Jump",
-  "version": "0.1.0",
-  "description": "Read the current AEM author URL and jump to editors, consoles, and tools.",
+  "version": "0.2.0",
+  "description": "Read the current AEM author URL, jump to editors and tools, test pages at device viewport sizes, and preview the media a page loads.",
   "action": {
     "default_title": "AEM Jump",
     "default_popup": "popup.html",
@@ -19,5 +19,34 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["tabs", "storage"]
+  "permissions": [
+    "tabs",
+    "storage",
+    "debugger",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*",
+    "file:///*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file:///*"
+      ],
+      "js": [
+        "src/content/page.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "devtools_page": "devtools.html",
+  "background": {
+    "service_worker": "src/background/index.js",
+    "type": "module"
+  }
 }

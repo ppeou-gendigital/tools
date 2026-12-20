@@ -12,5 +12,10 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // panel.html is loaded by the DevTools page at runtime, so it is not
+    // referenced from the manifest and needs an explicit entry.
+    rollupOptions: {
+      input: { panel: 'panel.html' },
+    },
   },
 })
