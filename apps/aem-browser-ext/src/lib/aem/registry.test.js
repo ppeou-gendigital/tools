@@ -370,6 +370,80 @@ test('non-AEM URLs keep every group and only enable param-only links', () => {
   )
 })
 
+test('AEM console pages enable origin links without a content resource', () => {
+  const result = buildAemLinkGroups('http://localhost:4502/aem/start.html')
+
+  assert.equal(result.parsed.isAem, true)
+  assert.equal(result.parsed.flavor, 'traditional')
+  assert.equal(result.parsed.hasResource, false)
+
+  assert.equal(hrefFor(result, 'sites'), 'http://localhost:4502/sites.html')
+  assert.equal(hrefFor(result, 'projects'), 'http://localhost:4502/projects.html')
+  assert.equal(
+    hrefFor(result, 'damRoot'),
+    'http://localhost:4502/assets.html/content/dam',
+  )
+  assert.equal(hrefFor(result, 'crx'), 'http://localhost:4502/crx/de/index.jsp#/')
+  assert.equal(
+    hrefFor(result, 'crxExplorer'),
+    'http://localhost:4502/crx/explorer/index.jsp',
+  )
+  assert.equal(
+    hrefFor(result, 'packmgr'),
+    'http://localhost:4502/crx/packmgr/index.jsp',
+  )
+  assert.equal(
+    hrefFor(result, 'bundles'),
+    'http://localhost:4502/system/console/bundles',
+  )
+  assert.equal(
+    hrefFor(result, 'systemConsole'),
+    'http://localhost:4502/system/console',
+  )
+  assert.equal(
+    hrefFor(result, 'componentsConsole'),
+    'http://localhost:4502/libs/wcm/core/content/sites/components.html',
+  )
+
+  // Page-scoped destinations still need a content page.
+  assert.equal(hrefFor(result, 'edit'), null)
+  assert.equal(hrefFor(result, 'preview'), null)
+  assert.equal(hrefFor(result, 'properties'), null)
+  assert.equal(hrefFor(result, 'pageJson'), null)
+
+  const pageGroup = result.groups.find((group) => group.id === 'page')
+  assert.equal(
+    pageGroup.links.find((link) => link.id === 'edit').disabledReason,
+    'Not applicable to this URL',
+  )
+})
+
+test('author paths and default AEM ports are detected as AEM', () => {
+  for (const input of [
+    'http://localhost:4502/',
+    'https://author.example.com/aem/start.html',
+    'https://author.example.com/crx/de/index.jsp',
+    'https://author.example.com/system/console/bundles',
+    'https://author.example.com/sites.html',
+  ]) {
+    assert.equal(
+      buildAemLinkGroups(input).parsed.isAem,
+      true,
+      `${input} should be AEM`,
+    )
+  }
+
+  // Generic site paths stay non-AEM even if they look repository-ish.
+  assert.equal(
+    buildAemLinkGroups('https://example.com/apps/foo').parsed.isAem,
+    false,
+  )
+  assert.equal(
+    buildAemLinkGroups('https://example.com/etc/foo').parsed.isAem,
+    false,
+  )
+})
+
 test('every rule is present for every URL', () => {
   const expected = buildAemLinkGroups(PAGE)
     .groups.flatMap((group) => group.links.map((link) => `${group.id}:${link.id}`))

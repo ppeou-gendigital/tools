@@ -189,6 +189,101 @@ body {
   align-items: center;
 }
 
+/* Device size tester */
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.device-cell {
+  position: relative;
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+  text-align: left;
+}
+
+.device-row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.device-row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.device-row[data-active] {
+  background: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled) 12%,
+    transparent
+  );
+}
+
+.device-row:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.device-row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.device-dims {
+  flex: none;
+  transition: opacity 120ms ease;
+}
+
+.device-cell:hover .device-dims,
+.device-cell:focus-within .device-dims {
+  opacity: 0;
+}
+
+.device-check {
+  flex: none;
+  color: var(--mantine-primary-color-filled);
+}
+
+.device-row[data-active] .device-check {
+  margin-right: 14px;
+}
+
+.device-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.device-cell:hover .device-star,
+.device-cell:focus-within .device-star,
+.device-star[data-active] {
+  opacity: 1;
+}
+
+.group-icon {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.device-active {
+  background: var(--mantine-color-default-hover);
+}
+
 /* Mantine 9 inverts tooltips in dark mode; keep them on the app surface. */
 .mantine-Tooltip-tooltip {
   background-color: var(--mantine-color-body);

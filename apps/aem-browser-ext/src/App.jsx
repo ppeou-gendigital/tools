@@ -16,9 +16,11 @@ import {
 import {
   IconCheck,
   IconDeviceDesktop,
+  IconDevices,
   IconLink,
   IconLinkCode,
   IconMoon,
+  IconPhoto,
   IconSearch,
   IconSun,
   IconSunrise,
@@ -29,6 +31,8 @@ import { buildAemLinkGroups } from './lib/aem/registry.js'
 import { applyGroupOrder, moveItem } from './lib/aem/order.js'
 import { useChromeStorage } from './hooks/useChromeStorage.js'
 import { GroupCard } from './components/GroupCard.jsx'
+import { DevicePanel } from './components/DevicePanel.jsx'
+import { MediaView } from './components/MediaView.jsx'
 
 const THEMES = [
   { value: 'light', label: 'Light', Icon: IconSun },
@@ -36,6 +40,24 @@ const THEMES = [
   { value: 'system', label: 'System', Icon: IconDeviceDesktop },
   { value: 'sunrise', label: 'Sunrise/sunset', Icon: IconSunrise },
 ]
+
+const VIEW_KEY = 'aemJump.view'
+const VIEWS = new Set(['links', 'devices', 'media'])
+
+// localStorage reads synchronously, so a popup that was left on the device
+// tester opens there without flashing the links view first. The `?view=` query
+// param still wins for previews.
+function initialView() {
+  const param = new URLSearchParams(window.location.search).get('view')
+  if (VIEWS.has(param)) return param
+  try {
+    const saved = window.localStorage.getItem(VIEW_KEY)
+    if (VIEWS.has(saved)) return saved
+  } catch {
+    // Storage blocked: links is the safe default.
+  }
+  return 'links'
+}
 
 function extensionAvailable() {
   return typeof chrome !== 'undefined' && Boolean(chrome.tabs)
@@ -49,6 +71,7 @@ export default function App({
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [view, setView] = useState(initialView)
   const [overrideUrl, setOverrideUrl] = useState('')
   const [manualValue, setManualValue] = useState('')
   const [manualError, setManualError] = useState('')
@@ -215,6 +238,7 @@ export default function App({
 
   useEffect(() => {
     function onKeyDown(event) {
+      if (view !== 'links') return
       const target = event.target
       const typing =
         target instanceof HTMLElement &&
@@ -257,7 +281,7 @@ export default function App({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [search, allLinks, tabId, openInNewTab, overrideUrl])
+  }, [search, allLinks, tabId, openInNewTab, overrideUrl, view])
 
   function toggleGroup(id) {
     setCollapsedGroups((previous) =>
@@ -265,6 +289,17 @@ export default function App({
         ? previous.filter((entry) => entry !== id)
         : [...previous, id],
     )
+  }
+
+  // Remember which view the popup was left on, so reopening it lands on the
+  // device tester instead of the links list.
+  function changeView(next) {
+    setView(next)
+    try {
+      window.localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      // Storage blocked: the view still changes for this popup session.
+    }
   }
 
   function toggleFavorite(id) {
@@ -318,6 +353,12 @@ export default function App({
 
   return (
     <div className="app">
+      {view === 'media' ? (
+        <MediaView tabId={tabId} />
+      ) : view === 'devices' ? (
+        <DevicePanel tabId={tabId} onBack={() => changeView('links')} />
+      ) : (
+        <>
       <div className="toolbar">
         {showManualForm ? (
           <Box px="md" pt={10} pb={8}>
@@ -410,6 +451,21 @@ export default function App({
           </Alert>
         ) : null}
 
+        {!error &&
+        currentUrl &&
+        result &&
+        !result.error &&
+        parsed &&
+        parsed.isAem &&
+        !parsed.hasResource ? (
+          <Alert color="gray" variant="light" mb="sm" py={6}>
+            <Text size="xs">
+              AEM console page — console and developer links work here. Page
+              links need a content page.
+            </Text>
+          </Alert>
+        ) : null}
+
         {visiblePinned ? (
           <Box className="groups pinned-group">
             {renderGroupCard(visiblePinned)}
@@ -474,6 +530,8 @@ export default function App({
           </Text>
         ) : null}
       </Box>
+        </>
+      )}
 
       <Group className="footer" justify="space-between" wrap="nowrap">
         <Group gap={5} wrap="nowrap" title="AEM Jump">
@@ -491,14 +549,52 @@ export default function App({
         </Group>
 
         <Group gap={4} wrap="nowrap">
-          <Tooltip label="Open in new tab" openDelay={200}>
-            <span className="footer-switch">
-              <Switch
-                aria-label="Open in new tab"
-                checked={Boolean(openInNewTab)}
-                onChange={(event) => setOpenInNewTab(event.currentTarget.checked)}
-              />
-            </span>
+          {view === 'links' ? (
+            <Tooltip label="Open in new tab" openDelay={200}>
+              <span className="footer-switch">
+                <Switch
+                  aria-label="Open in new tab"
+                  checked={Boolean(openInNewTab)}
+                  onChange={(event) =>
+                    setOpenInNewTab(event.currentTarget.checked)
+                  }
+                />
+              </span>
+            </Tooltip>
+          ) : null}
+
+          <Tooltip
+            label={view === 'media' ? 'Back to links' : 'Media on this page'}
+            openDelay={200}
+          >
+            <ActionIcon
+              variant={view === 'media' ? 'light' : 'subtle'}
+              color={view === 'media' ? 'orange' : 'gray'}
+              size="md"
+              onClick={() =>
+                changeView(view === 'media' ? 'links' : 'media')
+              }
+              aria-label="Media on this page"
+            >
+              <IconPhoto size={16} stroke={1.8} />
+            </ActionIcon>
+          </Tooltip>
+
+          <Tooltip
+            label={view === 'devices' ? 'Back to links' : 'Device sizes'}
+            openDelay={200}
+          >
+            <ActionIcon
+              variant={view === 'devices' ? 'light' : 'subtle'}
+              color={view === 'devices' ? 'orange' : 'gray'}
+              size="md"
+              onClick={() =>
+                changeView(view === 'devices' ? 'links' : 'devices')
+              }
+              aria-label="Device sizes"
+            >
+              <IconDevices size={16} stroke={1.8} />
+            </ActionIcon>
           </Tooltip>
 
           <Menu position="top-end" width={170} withinPortal shadow="md">

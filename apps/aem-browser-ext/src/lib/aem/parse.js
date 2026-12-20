@@ -14,20 +14,28 @@ const WRAPPERS = [
   '/mnt/overlay',
 ]
 
-// Paths we never treat as content when falling back.
-const SYSTEM_PREFIXES = [
-  '/system/',
-  '/crx/',
-  '/libs/',
-  '/apps/',
-  '/etc/',
-  '/bin/',
-  '/var/',
-  '/tmp/',
-  '/mnt/',
-  '/security/',
+// Author paths that carry no content resource (consoles, CRXDE, OSGi, the
+// start page) but still prove the origin is an AEM author. Without these, a
+// URL like localhost:4502/aem/start.html looked like a non-AEM page and every
+// console link stayed disabled.
+const AUTHOR_PATH_PREFIXES = [
   '/aem/',
+  '/crx/',
+  '/system/console',
+  '/editor.html',
+  '/sites.html',
+  '/assets.html',
+  '/assetdetails.html',
+  '/cf.html',
+  '/mnt/overlay',
+  '/etc/replication',
+  '/libs/cq/',
+  '/libs/granite/',
+  '/libs/wcm/',
 ]
+
+// Default author/publish ports; a local instance often starts at its root.
+const AEM_PORTS = new Set(['4502', '4503'])
 
 // AEM params that leak console state and should not follow the resource path.
 const DROP_PARAM_KEYS = new Set([
@@ -58,6 +66,14 @@ function decode(value) {
 
 function isCloudHost(hostname) {
   return /\.adobeaemcloud\.com$/i.test(hostname)
+}
+
+function isAuthorOrigin(u) {
+  if (AEM_PORTS.has(u.port)) return true
+  return AUTHOR_PATH_PREFIXES.some(
+    (prefix) =>
+      u.pathname === prefix.replace(/\/$/, '') || u.pathname.startsWith(prefix),
+  )
 }
 
 // Split a fragment body like `/editor.html/content/x.html?wcmmode=disabled#foo`
@@ -222,7 +238,10 @@ export function parseAemUrl(input) {
   })
 
   const isAem =
-    Boolean(candidate) || cloudInput || Boolean(ueMatch)
+    Boolean(candidate) ||
+    cloudInput ||
+    Boolean(ueMatch) ||
+    isAuthorOrigin(u)
 
   return {
     url: u.toString(),

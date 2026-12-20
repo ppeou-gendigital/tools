@@ -162,7 +162,9 @@ export default [
     shortcut: 's',
     description: 'Open this page in the Sites console',
     build: (ctx) =>
-      pageOnly(ctx) ? `${ctx.origin}${ctx.shell}/sites.html${ctx.path}` : null,
+      ctx.isAem && !ctx.isDam
+        ? `${ctx.origin}${ctx.shell}/sites.html${ctx.path}`
+        : null,
   },
   {
     id: 'sitesRoot',
@@ -207,7 +209,7 @@ export default [
     icon: 'database',
     description: 'Open the site folder under /content/dam',
     build: (ctx) =>
-      ctx.isAem && ctx.hasResource
+      ctx.isAem
         ? `${ctx.origin}${ctx.shell}/assets.html/content/dam${
             ctx.siteName ? `/${ctx.siteName}` : ''
           }`
