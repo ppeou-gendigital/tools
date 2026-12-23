@@ -170,9 +170,10 @@ function TopList({
   )
 }
 
-// Two sibling panels so the parent grid can place them beside the ports panel:
-// CPU first, memory second.
-export function TopProcesses({
+// One panel per list so the monitor grid can put the CPU and memory lists in
+// separate columns, each directly under its metric card.
+export function TopProcessList({
+  kind = 'cpu',
   processes,
   mode = 'apps',
   loading = false,
@@ -183,14 +184,10 @@ export function TopProcesses({
   onRefresh,
   onKill,
 }) {
+  const isCpu = kind === 'cpu'
+
   if (!processes) {
-    return (
-      <>
-        {[0, 1].map((key) => (
-          <Skeleton key={key} height={loading ? 300 : 180} radius="md" />
-        ))}
-      </>
-    )
+    return <Skeleton height={loading ? 300 : 180} radius="md" />
   }
 
   const lists = processes[mode] ?? { memory: [], cpu: [] }
@@ -203,26 +200,25 @@ export function TopProcesses({
     onKill,
   }
 
-  return (
-    <>
-      <TopList
-        title="Top CPU"
-        kind="cpu"
-        rows={lists.cpu}
-        cores={cores}
-        color="orange"
-        icon={<IconCpu size={14} />}
-        {...common}
-      />
-      <TopList
-        title="Top memory"
-        kind="rss"
-        rows={lists.memory}
-        memory={memory}
-        color="blue"
-        icon={<IconChartBar size={14} />}
-        {...common}
-      />
-    </>
+  return isCpu ? (
+    <TopList
+      title="Top CPU"
+      kind="cpu"
+      rows={lists.cpu}
+      cores={cores}
+      color="orange"
+      icon={<IconCpu size={14} />}
+      {...common}
+    />
+  ) : (
+    <TopList
+      title="Top memory"
+      kind="rss"
+      rows={lists.memory}
+      memory={memory}
+      color="blue"
+      icon={<IconChartBar size={14} />}
+      {...common}
+    />
   )
 }

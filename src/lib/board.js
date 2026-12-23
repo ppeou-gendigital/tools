@@ -17,13 +17,20 @@ export const LANE_TIERS = [
 // Whole lanes plus a 10% peek of the next one.
 export const LANE_PEEK = 0.1
 
-// The four 8.1 footprints, in 4-unit columns × rows.
+// The 8.1 footprints, measured in half-unit cells: the fragment grid is eight
+// half tracks wide, so a small tile is 2×2 cells and an xs tile is one cell —
+// four xs tiles fill one small tile exactly.
 export const FOOTPRINTS = {
-  '1x1': { w: 1, h: 1 },
-  '2x2': { w: 2, h: 2 },
-  '4x2': { w: 4, h: 2 },
-  '4x4': { w: 4, h: 4 },
+  xs: { w: 1, h: 1 },
+  '1x1': { w: 2, h: 2 },
+  '2x2': { w: 4, h: 4 },
+  '4x2': { w: 8, h: 4 },
+  '4x4': { w: 8, h: 8 },
 }
+
+// Half cells across a lane column. `maxRows` stays in whole units; the packer
+// and the renderer work in half cells.
+export const COLUMNS = 8
 
 export const MIN_UNIT = 56
 export const MAX_UNIT = 104
@@ -57,10 +64,11 @@ export function laneGapRatio(width, ratio = 'auto') {
 }
 
 // The largest footprint a tile may take when the column is short: 4×4 demotes
-// through 2×2 to 1×1, a 4×2 needs two rows, and a 2×2 needs two rows.
+// through 2×2 to 1×1, a 4×2 needs two rows, and a 2×2 needs two rows. `maxRows`
+// counts whole units, so the half-cell heights are compared against twice it.
 export function fitFootprint(size, maxRows) {
   const foot = FOOTPRINTS[size] ?? FOOTPRINTS['1x1']
-  if (foot.h <= maxRows) return size
+  if (foot.h <= maxRows * 2) return size
   if (size === '4x4') return maxRows >= 2 ? '2x2' : '1x1'
   return '1x1'
 }
@@ -135,19 +143,22 @@ export function gridWidth(tiles, gap) {
 }
 
 function heightOfRows(rows, geom) {
-  return rows * geom.u + (rows - 1) * geom.gap
+  // `rows` counts half cells; one unit is two of them, and the gap sits between
+  // units, not between halves.
+  const units = rows / 2
+  return units * geom.u + (units - 1) * geom.gap
 }
 
-// First-fit inside one 4-unit column, whole tiles only, never reordered. A tile
-// with no room opens a new column: that is how a group wider than one column
-// continues, and why a group's columns are consecutive.
+// First-fit inside one 4-unit column (eight half cells), whole tiles only,
+// never reordered. A tile with no room opens a new column: that is how a group
+// wider than one column continues, and why a group's columns are consecutive.
 export function packTiles(tiles, geom) {
   const parts = []
   let cells = null
   let placed = null
 
   function open() {
-    cells = Array.from({ length: geom.maxRows }, () => [false, false, false, false])
+    cells = Array.from({ length: geom.maxRows * 2 }, () => Array(COLUMNS).fill(false))
     placed = []
     parts.push(placed)
   }
@@ -168,8 +179,8 @@ export function packTiles(tiles, geom) {
     const { w, h } = FOOTPRINTS[size]
     let spot = null
 
-    for (let r = 0; r <= geom.maxRows - h && !spot; r += 1) {
-      for (let x = 0; x <= 4 - w; x += 1) {
+    for (let r = 0; r <= geom.maxRows * 2 - h && !spot; r += 1) {
+      for (let x = 0; x <= COLUMNS - w; x += 1) {
         if (free(r, x, w, h)) {
           spot = { r, x }
           break
@@ -200,7 +211,7 @@ function rowsOfPart(part) {
 // the lane has a named group (an unnamed group prints nothing and gets no head
 // allowance).
 function columnBudget(geom, hasNamedGroup) {
-  return heightOfRows(geom.maxRows, geom) + (hasNamedGroup ? geom.headHeight : 0)
+  return heightOfRows(geom.maxRows * 2, geom) + (hasNamedGroup ? geom.headHeight : 0)
 }
 
 // Pack one lane's authored items, in order, into columns of stacked fragments.

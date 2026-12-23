@@ -159,10 +159,11 @@ export function filterLayout(lanes, selected) {
   }
 }
 
-// MetroTile's size words, from the 8.1 footprint the server sent. There is no
-// 4×4 tile component yet, so that footprint has no word here.
+// MetroTile's size words, from the footprint the server sent. xs is icon-only:
+// a tile that needs to show state cannot take it. There is no 4×4 tile
+// component yet, so that footprint has no word here.
 export function tileSize(size) {
-  return { '1x1': 'small', '2x2': 'medium', '4x2': 'wide' }[size] ?? 'small'
+  return { xs: 'xs', '1x1': 'small', '2x2': 'medium', '4x2': 'wide' }[size] ?? 'small'
 }
 
 // The live record a tile points at. A tile can outlive its record for a moment

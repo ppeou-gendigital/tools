@@ -17,7 +17,12 @@ import {
   IconPlugConnected,
   IconTrash,
 } from '@tabler/icons-react'
-import { parseConnection, connectionLabel } from '../lib/connection.js'
+import {
+  DEFAULT_BASE_URL,
+  connectionLabel,
+  discoverServer,
+  parseConnection,
+} from '../lib/connection.js'
 import { StatusDot } from '../components/StatusDot.jsx'
 
 // Settings is a small stack of board-styled tiles: square, unit-scaled, no
@@ -28,21 +33,48 @@ export function SettingsPanel({ connection, onSave, onForget, client, server }) 
   const [test, setTest] = useState(null)
   const [testing, setTesting] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [found, setFound] = useState('')
+  const [looking, setLooking] = useState(false)
 
   useEffect(() => {
     setValue(connection ? `${connection.baseUrl}/?t=${connection.token}` : '')
     setTest(null)
   }, [connection])
 
+  // Unpaired: probe the port the server listens on. Discovery needs no token,
+  // so a bare token pasted afterwards can pair against the port that answered.
+  useEffect(() => {
+    if (connection) {
+      setFound('')
+      return undefined
+    }
+    let alive = true
+    void discoverServer().then((baseUrl) => {
+      if (alive && baseUrl) setFound(baseUrl)
+    })
+    return () => {
+      alive = false
+    }
+  }, [connection])
+
   function save(event) {
     event.preventDefault()
-    const parsed = parseConnection(value)
+    const parsed = parseConnection(value, found || DEFAULT_BASE_URL)
     if (!parsed) {
       setError('Paste the URL printed by the server, including ?t=…')
       return
     }
     setError('')
     onSave(parsed)
+  }
+
+  async function look() {
+    setLooking(true)
+    setError('')
+    const baseUrl = await discoverServer()
+    setLooking(false)
+    setFound(baseUrl ?? '')
+    if (!baseUrl) setError('No local-ops server answered on 127.0.0.1:23001.')
   }
 
   async function ping() {
@@ -87,10 +119,37 @@ export function SettingsPanel({ connection, onSave, onForget, client, server }) 
           Printed by `npm run server`; the token is the only credential.
         </Text>
 
+        {found && !connection && (
+          <Alert variant="light" color="green" p="xs" radius="sm">
+            <Group gap={6} wrap="nowrap" align="center">
+              <Text size="10px" style={{ flex: 1 }}>
+                Found the server on {connectionLabel({ baseUrl: found })}. Paste its token, or
+                open its page to copy the full URL.
+              </Text>
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="green"
+                onClick={() => onSave({ baseUrl: found, token: '' })}
+              >
+                Use it
+              </Button>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                onClick={() => window.open(found, '_blank', 'noopener')}
+              >
+                Open
+              </Button>
+            </Group>
+          </Alert>
+        )}
+
         <form onSubmit={save} className="settings-tile-body">
           <TextInput
             label="Server URL"
-            placeholder="http://127.0.0.1:7681/?t=…"
+            placeholder="http://127.0.0.1:23001/?t=… (or just the token)"
             leftSection={<IconPlugConnected size={13} />}
             value={value}
             error={error || undefined}
@@ -113,6 +172,15 @@ export function SettingsPanel({ connection, onSave, onForget, client, server }) 
               leftSection={<IconDeviceFloppy size={12} />}
             >
               Save
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              size="compact-xs"
+              loading={looking}
+              onClick={look}
+            >
+              Look for the server
             </Button>
             <Button
               type="button"

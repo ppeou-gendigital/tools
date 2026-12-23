@@ -108,6 +108,19 @@ html.popup-root body {
   color: var(--mantine-color-text);
 }
 
+/* The footer switches between three views, so it reads as a small segmented
+   nav rather than a single toggle. The active view keeps the text colour. */
+.popup-views {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.popup-link[data-active='true'] {
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
 .popup-link:focus-visible {
   outline: 2px solid var(--mantine-color-orange-6);
   outline-offset: 3px;
@@ -663,10 +676,13 @@ html.popup-root body {
   opacity: 1;
 }
 
+/* Absolutely positioned so the inline left/width pixels move the thumb along
+   the track; a static box ignores left and sits at the start. */
 .board-panbar i {
-  display: block;
-  min-width: 28px;
-  height: 100%;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--mantine-color-text) 34%, transparent);
 }
@@ -728,9 +744,13 @@ html.popup-root body {
   margin-bottom: 0;
 }
 
+/* Eight half tracks, not four whole ones: a half track is (u − gap) / 2, so two
+   tracks plus their shared gap measure exactly one unit. Every footprint older
+   than xs keeps its precise pixels, and four xs tiles fill a 1×1 tile exactly. */
 .fragment-grid {
+  --half: calc((var(--u) - var(--gap)) / 2);
   display: grid;
-  grid-template-columns: repeat(4, var(--u));
+  grid-template-columns: repeat(8, var(--half));
   gap: var(--gap);
 }
 
@@ -871,6 +891,41 @@ html.popup-root body {
   white-space: nowrap;
 }
 
+/* The AEM lane carries AEM Jump's count chip: available/total, amber while
+   some destinations still apply, gray when none do. It sits beside its own
+   title: a head is a whole group column wide, and a chip right-aligned to
+   that column's edge reads as the next group's count. */
+.group-port[data-count='true'] {
+  margin-left: 0;
+  padding: calc(var(--u) * 0.02) calc(var(--u) * 0.075);
+  border-radius: calc(var(--u) * 0.06);
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+  font-family: var(--mantine-font-family);
+  font-size: calc(var(--u) * 0.1);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.group-port[data-count='true'][data-tone='partial'] {
+  background: var(--mantine-color-orange-1);
+  color: var(--mantine-color-orange-8);
+}
+
+[data-mantine-color-scheme='dark'] .group-port[data-count='true'] {
+  background: var(--mantine-color-dark-5);
+  color: var(--mantine-color-dark-1);
+}
+
+[data-mantine-color-scheme='dark'] .group-port[data-count='true'][data-tone='partial'] {
+  background: color-mix(
+    in srgb,
+    var(--mantine-color-orange-7) 30%,
+    var(--mantine-color-dark-6)
+  );
+  color: var(--mantine-color-orange-3);
+}
+
 .group-kebab {
   flex: none;
   display: grid;
@@ -901,26 +956,69 @@ html.popup-root body {
   font-size: var(--u);
 }
 
-.fragment-grid .metro-tile[data-size='small'] {
+/* xs is a destination mark only: the icon centred on both axes, the tooltip and
+   the accessible name carrying the label. Four xs tiles fill one 1×1 tile. */
+.fragment-grid .metro-tile[data-size='xs'] {
   grid-column: span 1;
   grid-row: span 1;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--u) * 0.05);
+}
+
+.fragment-grid .metro-tile[data-size='xs'] .metro-verb,
+.fragment-grid .metro-tile[data-size='xs'] .metro-content,
+.fragment-grid .metro-tile[data-size='xs'] .metro-brand,
+.fragment-grid .metro-tile[data-size='xs'] .metro-progress {
+  display: none;
+}
+
+.fragment-grid .metro-tile[data-size='xs'] .metro-icon {
+  font-size: calc(var(--u) * 0.24);
+}
+
+.fragment-grid .metro-tile[data-size='small'] {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+/* AEM Jump shows destinations as plain marks inside a named group. The board
+   keeps that face: no name row, the icon centred, the label in the tooltip. */
+.fragment-grid .metro-tile.aem-tile {
+  align-items: center;
+  justify-content: center;
+}
+
+/* AEM Jump keeps unavailable marks visible: they are gray, not ghosts. They
+   stay focusable (aria-disabled, not disabled) so Tab walks the grid instead of
+   dropping the lane, and the focus ring still shows where the reader is. */
+.fragment-grid .metro-tile.aem-tile[data-unavailable='true'] {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.fragment-grid .metro-tile.aem-tile[data-unavailable='true']:hover,
+.fragment-grid .metro-tile.aem-tile[data-unavailable='true']:active {
+  filter: none;
+  transform: none;
+  cursor: default;
 }
 
 .fragment-grid .metro-tile[data-size='medium'] {
-  grid-column: span 2;
-  grid-row: span 2;
+  grid-column: span 4;
+  grid-row: span 4;
   padding: calc(var(--u) * 0.15);
 }
 
 .fragment-grid .metro-tile[data-size='wide'] {
-  grid-column: span 4;
-  grid-row: span 2;
+  grid-column: span 8;
+  grid-row: span 4;
   padding: calc(var(--u) * 0.15);
 }
 
 .fragment-grid .metro-tile[data-size='large'] {
-  grid-column: span 4;
-  grid-row: span 4;
+  grid-column: span 8;
+  grid-row: span 8;
   padding: calc(var(--u) * 0.15);
 }
 
@@ -1641,7 +1739,7 @@ html.popup-root body {
   line-height: 1.35;
 }
 
-.monitor-panels {
+.monitor-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--mantine-spacing-xs);
@@ -1650,19 +1748,26 @@ html.popup-root body {
 }
 /* 1 → 2 → 3 → 4 columns at the Mantine md, lg, xl breakpoints. */
 @media (min-width: 62em) {
-  .monitor-panels {
+  .monitor-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (min-width: 75em) {
-  .monitor-panels {
+  .monitor-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (min-width: 88em) {
-  .monitor-panels {
+  .monitor-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+/* A category card sits on top of its list at every width. */
+.monitor-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
 }
 .top-list {
   display: flex;
@@ -1917,4 +2022,579 @@ html.popup-root body {
 .popup .job-strip {
   padding-inline: clamp(16px, 2vw, 40px);
   color: var(--mantine-color-dimmed);
+}
+
+
+/* ---------- device tester ---------- */
+
+/* The tester fills the popup body instead of centring like the board. */
+.popup-body[data-view='devices'] {
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.devices-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 10px clamp(16px, 2vw, 24px) 4px;
+}
+
+.devices-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.devices-controls {
+  flex: none;
+}
+
+.devices-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 8px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.devices-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.devices-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.devices-side-foot {
+  margin-top: auto;
+}
+
+.pinned-group {
+  margin-bottom: 6px;
+}
+
+.group-card {
+  overflow: hidden;
+}
+
+.device-group-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 3px 6px;
+  background: var(--mantine-color-default-hover);
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.group-toggle:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.device-group-title {
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-icon {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.group-chevron {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+  transition: transform 120ms ease;
+}
+
+.group-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.device-cell {
+  position: relative;
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+  text-align: left;
+}
+
+.device-row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.device-row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.device-row[data-active] {
+  background: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled) 12%,
+    transparent
+  );
+}
+
+.device-row:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.device-row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.device-dims {
+  flex: none;
+  transition: opacity 120ms ease;
+}
+
+.device-cell:hover .device-dims,
+.device-cell:focus-within .device-dims {
+  opacity: 0;
+}
+
+.device-check {
+  flex: none;
+  color: var(--mantine-primary-color-filled);
+}
+
+.device-row[data-active] .device-check {
+  margin-right: 14px;
+}
+
+.device-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.device-cell:hover .device-star,
+.device-cell:focus-within .device-star,
+.device-star[data-active] {
+  opacity: 1;
+}
+
+.device-active {
+  background: var(--mantine-color-default-hover);
+}
+
+
+
+/* ---------- media preview ---------- */
+
+/* The media view splits like the device tester: the list owns the left column,
+   the preview pane the right. The pane is what makes previews usable at all —
+   a card drawn on the page usually lands behind the popup. */
+.popup-body[data-view='media'] {
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.media-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 10px clamp(16px, 2vw, 24px) 4px;
+}
+
+.media-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.media-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 4px 8px;
+  overflow: auto;
+  outline: none;
+}
+
+/* A row is a div holding one large button and a pair of icon actions. Nesting
+   buttons would be invalid, and the actions must not trigger a reveal. */
+.media-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 6px 4px 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.media-row:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.media-row.is-selected {
+  background: rgba(249, 115, 22, 0.12);
+  border-color: rgba(249, 115, 22, 0.45);
+}
+
+.media-row:focus-within {
+  outline: 1px solid var(--mantine-color-orange-6);
+  outline-offset: -1px;
+}
+
+.media-row-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 1px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.media-row:hover .media-actions,
+.media-row:focus-within .media-actions,
+.media-row.is-selected .media-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.media-action {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 4px;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+}
+
+.media-action:hover:not(:disabled) {
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-default-hover);
+}
+
+.media-action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.media-action[data-copied='true'] {
+  color: var(--mantine-color-green-6);
+  border-color: var(--mantine-color-green-6);
+}
+
+.media-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 4px;
+  color: rgba(127, 127, 127, 0.9);
+  background-color: rgba(127, 127, 127, 0.18);
+  background-image:
+    linear-gradient(45deg, rgba(127, 127, 127, 0.18) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(127, 127, 127, 0.18) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(127, 127, 127, 0.18) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(127, 127, 127, 0.18) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.media-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.thumb-flag {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.9);
+  color: #fff;
+}
+
+.media-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.media-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-sub {
+  font-size: 10.5px;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-dam {
+  font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-flags {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+
+.flag {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.flag[data-tone='bad'] {
+  background: rgba(239, 68, 68, 0.18);
+  color: #ef4444;
+}
+
+.flag[data-tone='warn'] {
+  background: rgba(249, 115, 22, 0.18);
+  color: #f97316;
+}
+
+/* ---------- media preview pane ---------- */
+
+.media-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.media-side-idle {
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  color: var(--mantine-color-dimmed);
+}
+
+.media-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+}
+
+.media-side-media,
+.media-side-placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-sm);
+  color: rgba(127, 127, 127, 0.85);
+  background-color: rgba(127, 127, 127, 0.14);
+  background-image:
+    linear-gradient(45deg, rgba(127, 127, 127, 0.16) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(127, 127, 127, 0.16) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(127, 127, 127, 0.16) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(127, 127, 127, 0.16) 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  object-fit: contain;
+}
+
+.media-side-placeholder {
+  gap: 6px;
+}
+
+.media-side-audio {
+  width: 100%;
+}
+
+.media-side-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.media-side-title .mantine-Text-root {
+  word-break: break-word;
+}
+
+.media-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 11px;
+}
+
+.media-facts > div {
+  display: contents;
+}
+
+.media-facts dt {
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+.media-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+}
+
+.media-source {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--mantine-color-dimmed);
+}
+
+.media-source-name {
+  flex: none;
+  font-weight: 600;
+  color: var(--mantine-color-text);
+}
+
+.media-source-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.75;
+}
+
+.media-source[data-state='inactive'] {
+  opacity: 0.45;
+}
+
+.media-source[data-state='selected'] .media-source-name {
+  color: #14b8a6;
+}
+
+.media-source-badge {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(20, 184, 166, 0.18);
+  color: #14b8a6;
+}
+
+.media-side-dam {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.media-side-dam code {
+  font: 10px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.7;
+  word-break: break-all;
+}
+
+.media-side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }

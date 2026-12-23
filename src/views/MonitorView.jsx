@@ -5,7 +5,6 @@ import {
   Button,
   Group,
   SegmentedControl,
-  SimpleGrid,
   Skeleton,
   Text,
   ThemeIcon,
@@ -25,7 +24,7 @@ import { ConfirmKill } from '../components/ConfirmKill.jsx'
 import { DiskUsage } from '../components/DiskUsage.jsx'
 import { MetricCard } from '../components/MetricCard.jsx'
 import { PortsTable } from '../components/PortsTable.jsx'
-import { TopProcesses } from '../components/TopProcesses.jsx'
+import { TopProcessList } from '../components/TopProcesses.jsx'
 import { useMonitor } from '../hooks/useMonitor.js'
 import { useTicker } from '../hooks/useOps.js'
 import { formatAgo } from '../lib/format.js'
@@ -77,6 +76,94 @@ export function MonitorView({ client, onBack }) {
   function ageOf(section) {
     return at[section] ? formatAgo(at[section], now) : ''
   }
+
+  const processList = {
+    processes: data.processes,
+    mode,
+    loading: loading.processes,
+    memory,
+    cores: cpu?.cores,
+    age: ageOf('processes'),
+    serverPid,
+    onRefresh: () => refresh('processes'),
+    onKill: requestKill,
+  }
+
+  // One column per category: its metric card sits directly on top of its list,
+  // and the column order is the reading order at every breakpoint.
+  const columns = [
+    {
+      key: 'disk',
+      card: {
+        icon: <IconServer2 size={15} />,
+        label: 'Disk',
+        color: 'green',
+        value: `${formatBytes(disk?.used)} used`,
+        percent: disk?.capacity,
+        meta: `${formatBytes(disk?.available)} free of ${formatBytes(disk?.total)}`,
+        footer: disk?.mount || '—',
+      },
+      panel: (
+        <DiskUsage
+          storage={storage}
+          loading={loading.storage}
+          error={errors.storage}
+          age={storage?.at ? formatAgo(storage.at, now) : ''}
+          now={now}
+          onRefresh={() => refresh('storage')}
+        />
+      ),
+    },
+    {
+      key: 'cpu',
+      card: {
+        icon: <IconCpu size={15} />,
+        label: 'CPU',
+        color: 'orange',
+        value: cpu?.usage == null ? '—' : formatPercent(cpu.usage),
+        percent: cpu?.usage,
+        meta: `load ${formatLoad(cpu?.load)}`,
+        footer: `${cpu?.cores ?? '—'} cores · ${cpu?.model || 'unknown'}`,
+      },
+      panel: <TopProcessList kind="cpu" {...processList} />,
+    },
+    {
+      key: 'memory',
+      card: {
+        icon: <IconDatabase size={15} />,
+        label: 'Memory',
+        color: 'blue',
+        value: `${formatBytes(memory?.used)} used`,
+        percent: memoryPercent,
+        meta: `${formatBytes(memory?.available)} available of ${formatBytes(memory?.total)}`,
+        footer: `swap ${formatBytes(memory?.swapUsed)}${
+          memory?.wired ? ` · wired ${formatBytes(memory.wired)}` : ''
+        }`,
+      },
+      panel: <TopProcessList kind="rss" {...processList} />,
+    },
+    {
+      key: 'network',
+      card: {
+        icon: <IconNetwork size={15} />,
+        label: 'Network',
+        color: 'cyan',
+        value: `↓ ${formatRate(network?.rxRate)}`,
+        meta: `↑ ${formatRate(network?.txRate)}`,
+        footer: `${network?.interface || '—'}${network?.address ? ` · ${network.address}` : ''}`,
+      },
+      panel: (
+        <PortsTable
+          ports={data.ports ?? []}
+          loading={loading.ports}
+          age={ageOf('ports')}
+          serverPid={serverPid}
+          onRefresh={() => refresh('ports')}
+          onKill={requestKill}
+        />
+      ),
+    },
+  ]
 
   return (
     <>
@@ -168,84 +255,17 @@ export function MonitorView({ client, onBack }) {
         </Tooltip>
       </Group>
 
-      {!system ? (
-        <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="xs" mb="md">
-          {[0, 1, 2, 3].map((key) => (
-            <Skeleton key={key} height={124} radius="md" />
-          ))}
-        </SimpleGrid>
-      ) : (
-        <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="xs" mb="md">
-          <MetricCard
-            icon={<IconCpu size={15} />}
-            label="CPU"
-            color="orange"
-            value={cpu?.usage == null ? '—' : formatPercent(cpu.usage)}
-            percent={cpu?.usage}
-            meta={`load ${formatLoad(cpu?.load)}`}
-            footer={`${cpu?.cores ?? '—'} cores · ${cpu?.model || 'unknown'}`}
-          />
-          <MetricCard
-            icon={<IconDatabase size={15} />}
-            label="Memory"
-            color="blue"
-            value={`${formatBytes(memory?.used)} used`}
-            percent={memoryPercent}
-            meta={`${formatBytes(memory?.available)} available of ${formatBytes(memory?.total)}`}
-            footer={`swap ${formatBytes(memory?.swapUsed)}${
-              memory?.wired ? ` · wired ${formatBytes(memory.wired)}` : ''
-            }`}
-          />
-          <MetricCard
-            icon={<IconServer2 size={15} />}
-            label="Disk"
-            color="green"
-            value={`${formatBytes(disk?.used)} used`}
-            percent={disk?.capacity}
-            meta={`${formatBytes(disk?.available)} free of ${formatBytes(disk?.total)}`}
-            footer={disk?.mount || '—'}
-          />
-          <MetricCard
-            icon={<IconNetwork size={15} />}
-            label="Network"
-            color="cyan"
-            value={`↓ ${formatRate(network?.rxRate)}`}
-            meta={`↑ ${formatRate(network?.txRate)}`}
-            footer={`${network?.interface || '—'}${network?.address ? ` · ${network.address}` : ''}`}
-          />
-        </SimpleGrid>
-      )}
-
-      <div className="monitor-panels">
-        <DiskUsage
-          storage={storage}
-          loading={loading.storage}
-          error={errors.storage}
-          age={storage?.at ? formatAgo(storage.at, now) : ''}
-          now={now}
-          onRefresh={() => refresh('storage')}
-        />
-
-        <TopProcesses
-          processes={data.processes}
-          mode={mode}
-          loading={loading.processes}
-          memory={memory}
-          cores={cpu?.cores}
-          age={ageOf('processes')}
-          serverPid={serverPid}
-          onRefresh={() => refresh('processes')}
-          onKill={requestKill}
-        />
-
-        <PortsTable
-          ports={data.ports ?? []}
-          loading={loading.ports}
-          age={ageOf('ports')}
-          serverPid={serverPid}
-          onRefresh={() => refresh('ports')}
-          onKill={requestKill}
-        />
+      <div className="monitor-grid">
+        {columns.map((column) => (
+          <div className="monitor-col" key={column.key}>
+            {system ? (
+              <MetricCard {...column.card} />
+            ) : (
+              <Skeleton height={124} radius="md" />
+            )}
+            {column.panel}
+          </div>
+        ))}
       </div>
 
       <Text size="xs" c="dimmed" mt="xs">

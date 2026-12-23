@@ -1,5 +1,9 @@
 node_modules/
 dist/
+dist-firefox/
+dist-safari/
+safari/
+artifacts/
 .DS_Store
 *.log
 .openchamber/

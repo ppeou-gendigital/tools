@@ -955,7 +955,7 @@
 
   <div class="app-status">
     <span class="dot" id="overall" aria-hidden="true"></span>
-    <span class="host">127.0.0.1:7681</span>
+    <span class="host">127.0.0.1:23001</span>
     <button type="button" class="iconbtn" id="refresh" aria-label="Refresh state" title="Refresh state">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
     </button>
@@ -1114,8 +1114,8 @@
     grid: false,
     live: true,
     services: {
-      author: { key: 'author', label: 'AEM Author', port: 4502, state: 'down', since: null, confirming: false },
-      publish: { key: 'publish', label: 'AEM Publish', port: 4503, state: 'down', since: null, confirming: false },
+      control: { key: 'control', label: 'Control 1', group: 'Control plane', host: '10.4.2.11', state: 'down', since: null, confirming: false },
+      worker: { key: 'worker', label: 'Worker 4', group: 'Workers', host: '10.4.2.12', state: 'down', since: null, confirming: false },
     },
     launchers: {
       chrome: { key: 'chrome', label: 'Chrome Dev', state: 'up', flagged: true, since: 1797059872896, busy: null },
@@ -1511,7 +1511,7 @@
     const logLine = service.state === 'down' ? 'instance is down' : 'no error reported'
     const tiles = [
       {
-        size: 'medium', tone: model.tone, glyph: 'Ae', label: service.label, meta: detail,
+        size: 'medium', tone: model.tone, glyph: service.label.slice(0, 2), label: service.label, meta: detail,
         tick: 'service:' + service.key, hint: ICON.external, act: 'open:' + service.key,
       },
       { verb: 'start', glyph: ICON.play, label: 'Start', act: 'start:' + service.key, disabled: !model.canStart },
@@ -1524,26 +1524,26 @@
       {
         size: 'wide', tone: 'plain', eyebrow: 'error.log', label: 'Logs', meta: 'tap to tail',
         hint: ICON.chevron, act: 'log:' + service.key,
-        body: '<span class="lines"><span>' + logLine + '</span><span class="sub">crx-quickstart/logs/error.log</span></span>',
+        body: '<span class="lines"><span>' + logLine + '</span><span class="sub">/var/log/' + service.key + '.log</span></span>',
       },
     ]
 
-    // The author lane is intentionally long, so the continuation column is
-    // visible at ordinary window sizes. Publish stays single-column.
-    if (service.key === 'author') {
-      // Two extra wide tiles fill the author group exactly eight rows, one
+    // The control group is intentionally long, so the continuation column is
+    // visible at ordinary window sizes. Workers stays single-column.
+    if (service.key === 'control') {
+      // Two extra wide tiles fill the control group exactly eight rows, one
       // column at the comfortable unit. Add stress in the lab to see a group
       // continue into the next column with its head repeated.
       tiles.push(
         {
           size: 'wide', tone: 'plain', eyebrow: 'Replication', label: 'Agents', meta: '3 idle · 0 blocked',
           hint: ICON.chevron, act: 'tool:agents',
-          body: '<span class="lines"><span>author → publish</span><span class="sub">2 agents · 1 disabled</span></span>',
+          body: '<span class="lines"><span>control → workers</span><span class="sub">2 agents · 1 disabled</span></span>',
         },
         {
-          size: 'wide', tone: 'plain', eyebrow: 'Content', label: 'Packages', meta: '12 installed',
-          hint: ICON.chevron, act: 'tool:packages',
-          body: '<span class="lines"><span>cq-content-1.4.2.zip</span><span class="sub">installed 2h ago</span></span>',
+          size: 'wide', tone: 'plain', eyebrow: 'Updates', label: 'Patches', meta: '12 applied',
+          hint: ICON.chevron, act: 'tool:patches',
+          body: '<span class="lines"><span>patch-2026.03.zip</span><span class="sub">applied 2h ago</span></span>',
         },
       )
     }
@@ -1551,23 +1551,23 @@
     return tiles
   }
 
-  // One lane, two closed groups: Author and Publish. Their tiles never mix.
-  function aemLane() {
+  // One lane, two closed groups: Control plane and Workers. Their tiles never mix.
+  function computeLane() {
     function group(service) {
       const model = serviceModel(service)
       return {
         kind: 'group',
-        name: service.label.replace('AEM ', ''),
+        name: service.group,
         color: DOT[model.tone] || DOT.down,
-        aside: 'port ' + service.port,
+        aside: service.host,
         tiles: serviceTiles(service),
       }
     }
 
     return lane({
-      key: 'aem',
-      name: 'AEM',
-      items: [group(state.services.author), group(state.services.publish)],
+      key: 'compute',
+      name: 'Compute',
+      items: [group(state.services.control), group(state.services.worker)],
     })
   }
 
@@ -1598,12 +1598,12 @@
   }
 
   const STRESS_JOBS = [
-    ['Sync content', 'Replicate the demo tree to publish.'],
-    ['Rebuild indexes', 'Reindex /content and /dam in place.'],
-    ['Flush dispatcher', 'Purge the local dispatcher cache.'],
-    ['Warm clientlibs', 'Precompile the site client libraries.'],
-    ['Rotate logs', 'Archive and truncate error.log.'],
-    ['Snapshot author', 'Copy the demo repository to /tmp.'],
+    ['Snapshot volumes', 'Copy the demo volumes to remote storage.'],
+    ['Rebalance storage', 'Move shards to even out disk use.'],
+    ['Drain node 04', 'Evict pods and cordon the node.'],
+    ['Verify backups', 'Check checksums on the latest snapshot.'],
+    ['Rotate logs', 'Archive and truncate /var/log.'],
+    ['Rebuild index', 'Rebuild the demo search index.'],
   ]
 
   function actionsLane() {
@@ -1611,7 +1611,7 @@
     const tiles = [{
       size: 'wide', tone: running ? 'starting' : 'plain', eyebrow: 'Actions', glyph: ICON.play,
       body: '<span class="action-desc">Example job that exercises every field type. Replace it with your own scripts in server/actions.mjs.</span>',
-      hint: ICON.chevron, label: 'Run ETL (demo)', meta: actionMeta(Date.now()), tick: 'action', act: 'run:etl',
+      hint: ICON.chevron, label: 'Backup volumes (demo)', meta: actionMeta(Date.now()), tick: 'action', act: 'run:etl',
     }]
     STRESS_JOBS.slice(0, state.stress).forEach(function (job) {
       tiles.push({
@@ -1654,7 +1654,7 @@
 
   function laneDefs() {
     const defs = [
-      { key: 'aem', category: 'services', name: 'AEM', namedGroups: true, make: aemLane },
+      { key: 'compute', category: 'services', name: 'Compute', namedGroups: true, make: computeLane },
       { key: 'browsers', category: 'browsers', name: null, namedGroups: true, make: browsersLane },
       { key: 'tools', category: 'actions', name: 'Tools', namedGroups: false, make: actionsLane },
     ]
@@ -1668,7 +1668,7 @@
     // The job strip takes height from the pan, so measure after it toggles.
     const running = state.action.status === 'running'
     jobStrip.hidden = !running
-    if (running) jobText.textContent = 'Run ETL (demo) · ' + fmtElapsed(Date.now() - state.action.startedAt)
+    if (running) jobText.textContent = 'Backup volumes (demo) · ' + fmtElapsed(Date.now() - state.action.startedAt)
     const defs = laneDefs().filter((def) => state.filter === 'all' || def.category === state.filter)
     layout.namedLanes = defs.some((def) => Boolean(def.name))
     layout.groupHeads = defs.some((def) => def.namedGroups)
@@ -1708,34 +1708,34 @@
     progress: 8,
     bars: [38, 62, 44, 78, 55, 92, 48, 70, 35, 84, 58, 46],
     log: [
-      '12:04:11  GET   /content/site/en.html    200  18ms',
-      '12:04:12  GET   /libs/granite/core        200   4ms',
-      '12:04:14  POST  /bin/replicate            201  88ms',
-      '12:04:15  GET   /content/dam/hero.jpg    200  31ms',
-      '12:04:16  WARN  replication queue         slow',
-      '12:04:18  GET   /system/console          200  12ms',
-      '12:04:19  GET   /favicon.ico             404   2ms',
-      '12:04:21  GET   /content/site/en.html    200  16ms',
-      '12:04:23  GET   /content/dam/logo.svg    200   3ms',
-      '12:04:24  POST  /bin/querybuilder         200  41ms',
-      '12:04:26  GET   /libs/cq/gui/components   200   7ms',
-      '12:04:28  GET   /content/site/en/about   200  22ms',
-      '12:04:29  WARN  dispatcher flush          queued',
-      '12:04:31  GET   /content/dam/hero.jpg    304   0ms',
-      '12:04:33  GET   /content/site/fr.html    200  19ms',
-      '12:04:34  GET   /etc.clientlibs/site.css 200  11ms',
+      '12:04:11  kubelet    node-04   Ready',
+      '12:04:12  scheduler  pod api-7f9   bound',
+      '12:04:14  coredns    lookup api.svc   4ms',
+      '12:04:15  kubelet    node-07   Ready',
+      '12:04:16  WARN  storage   pvc-12    slow',
+      '12:04:18  scheduler  pod web-3c1   bound',
+      '12:04:19  WARN  node-11   disk 88%',
+      '12:04:21  kubelet    node-04   Ready',
+      '12:04:23  cni       pod web-3c1   ip 10.4.9.31',
+      '12:04:24  api       POST /v1/scale    200  41ms',
+      '12:04:26  etcd      leader   healthy',
+      '12:04:28  kubelet    node-07   Ready',
+      '12:04:29  WARN  eviction  node-11   started',
+      '12:04:31  scheduler  pod api-7f9   bound',
+      '12:04:33  coredns    lookup db.svc   3ms',
+      '12:04:34  api       GET /v1/nodes     200  11ms',
     ],
   }
 
   const LOG_POOL = [
-    'GET   /content/site/en.html    200  11ms',
-    'GET   /libs/granite/core        200   3ms',
-    'POST  /bin/replicate            201  92ms',
-    'GET   /content/dam/hero.jpg     304   0ms',
-    'WARN  replication queue          slow',
-    'GET   /system/console           200   9ms',
-    'GET   /content/site/en.html    200  14ms',
-    'POST  /content/dam/upload       201 120ms',
+    'kubelet    node-04   Ready',
+    'coredns    lookup api.svc   3ms',
+    'api        POST /v1/scale   201  92ms',
+    'scheduler  pod web-3c1   bound',
+    'WARN  storage   pvc-12    slow',
+    'api        GET /v1/nodes   200   9ms',
+    'kubelet    node-07   Ready',
+    'api        POST /v1/drain   202 120ms',
   ]
 
   function renderLive() {
@@ -1792,7 +1792,7 @@
     '</button>'
 
     const feed = '<button type="button" class="tile" data-size="large" data-tone="plain" data-act="noop" aria-label="Log feed">' +
-      '<span class="eyebrow">error.log · author</span>' +
+      '<span class="eyebrow">/var/log/control.log</span>' +
       '<span class="tbody"><span class="lines feed" id="live-log">' +
         liveState.log.map((line) => '<span>' + line + '</span>').join('') +
       '</span></span>' +
@@ -1810,7 +1810,7 @@
     const el = $('#size-lab')
     if (!el) return
     const body = labSize === 'wide' || labSize === 'large'
-      ? '<span class="lines"><span>GET /content/site/en.html  200  18ms</span><span class="sub">uptime 4h 12m</span></span>'
+      ? '<span class="lines"><span>node-04 · 10.4.2.14 · Ready</span><span class="sub">uptime 18d 4h</span></span>'
       : ''
     const eyebrow = labSize === 'small' ? '1 × 1' : labSize === 'medium' ? '2 × 2' : labSize === 'wide' ? '4 × 2' : '4 × 4'
     el.innerHTML = tile({
@@ -1818,7 +1818,7 @@
       tone: 'up',
       eyebrow: eyebrow,
       glyph: ICON.play,
-      label: 'AEM Author',
+      label: 'Control 1',
       meta: labSize === 'small' ? 'up' : 'up 4h 12m',
       body: body,
       hint: labSize === 'small' ? '' : ICON.external,
@@ -2002,14 +2002,14 @@
     action.status = 'running'
     action.startedAt = Date.now()
     action.endedAt = null
-    logEvent('Run ETL (demo) · started')
+    logEvent('Backup volumes (demo) · started')
     renderBoard()
     clearTimeout(timers.etl)
     timers.etl = setTimeout(function () {
       action.status = 'succeeded'
       action.endedAt = Date.now()
       renderBoard()
-      logEvent('Run ETL (demo) · succeeded')
+      logEvent('Backup volumes (demo) · succeeded')
     }, 7000)
   }
 
@@ -2026,7 +2026,7 @@
     else if (action === 'run' && key === 'demo') logEvent(el.querySelector('.label').textContent + ' · demo job')
     else if (action === 'run') runAction()
     else if (action === 'log') logEvent(state.services[key].label + ' · log drawer (in the app)')
-    else if (action === 'open') logEvent(state.services[key].label + ' · open ' + state.services[key].port)
+    else if (action === 'open') logEvent(state.services[key].label + ' · open ' + state.services[key].host)
     else if (action === 'paseo') logEvent('nc-ew-active · open in Paseo')
     else if (action === 'tool') logEvent(el.querySelector('.label').textContent + ' · mock tool')
   })
@@ -2257,7 +2257,7 @@
     })
 
     if (state.action.status === 'running') {
-      jobText.textContent = 'Run ETL (demo) · ' + fmtElapsed(now - state.action.startedAt)
+      jobText.textContent = 'Backup volumes (demo) · ' + fmtElapsed(now - state.action.startedAt)
     }
 
     if (!state.live) return

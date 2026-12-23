@@ -1,17 +1,29 @@
+import { ext } from './lib/webext.js'
+import { registerDeviceWorker } from './devices/background.js'
+import { registerMediaWorker } from './media/background.js'
+
+// Device and media listeners must be registered synchronously, before the rest
+// of the worker runs, so a cold worker still wakes for a popup message.
+registerDeviceWorker()
+registerMediaWorker()
+
 const ALARM = 'ops-badge'
 
 async function refreshBadge() {
-  const stored = await chrome.storage.local.get('ops.connection')
+  const stored = await ext.storage.local.get('ops.connection')
   const connection = stored?.['ops.connection']
 
-  if (!connection?.baseUrl || !connection?.token) {
-    await chrome.action.setBadgeText({ text: '' })
+  if (!connection?.baseUrl) {
+    await ext.action.setBadgeText({ text: '' })
     return
   }
 
   try {
     const response = await fetch(`${connection.baseUrl}/api/state`, {
-      headers: { 'x-token': connection.token },
+      headers: {
+        'x-local-ops-client': 'extension',
+        ...(connection.token ? { 'x-token': connection.token } : {}),
+      },
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const state = await response.json()
@@ -20,27 +32,29 @@ async function refreshBadge() {
     const stuck = services.some((service) => service.state === 'stuck')
     const notUp = services.filter((service) => service.state !== 'up').length
 
-    await chrome.action.setBadgeText({ text: notUp === 0 ? '' : stuck ? '!' : String(notUp) })
-    await chrome.action.setBadgeBackgroundColor({
+    await ext.action.setBadgeText({
+      text: notUp === 0 ? '' : stuck ? '!' : String(notUp),
+    })
+    await ext.action.setBadgeBackgroundColor({
       color: stuck ? '#ef4444' : notUp > 0 ? '#f59e0b' : '#22c55e',
     })
   } catch {
     // The server is down: that is itself worth showing, not hiding.
-    await chrome.action.setBadgeText({ text: '?' })
-    await chrome.action.setBadgeBackgroundColor({ color: '#71717a' })
+    await ext.action.setBadgeText({ text: '?' })
+    await ext.action.setBadgeBackgroundColor({ color: '#71717a' })
   }
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create(ALARM, { periodInMinutes: 1 })
+ext.runtime.onInstalled.addListener(() => {
+  ext.alarms.create(ALARM, { periodInMinutes: 1 })
   refreshBadge()
 })
 
-chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create(ALARM, { periodInMinutes: 1 })
+ext.runtime.onStartup.addListener(() => {
+  ext.alarms.create(ALARM, { periodInMinutes: 1 })
   refreshBadge()
 })
 
-chrome.alarms.onAlarm.addListener((alarm) => {
+ext.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) refreshBadge()
 })

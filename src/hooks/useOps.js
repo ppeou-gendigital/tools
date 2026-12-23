@@ -3,7 +3,11 @@ import { createClient, streamJob } from '../lib/api.js'
 
 export function useOpsClient(connection) {
   const { baseUrl, token } = connection ?? {}
-  return useMemo(() => (baseUrl && token ? createClient({ baseUrl, token }) : null), [baseUrl, token])
+  // A discovered server has a base URL and no token; only the base is required.
+  return useMemo(
+    () => (baseUrl ? createClient({ baseUrl, token: token ?? '' }) : null),
+    [baseUrl, token],
+  )
 }
 
 export function useOpsState(client, intervalMs = 2000) {
