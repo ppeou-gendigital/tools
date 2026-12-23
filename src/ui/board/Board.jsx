@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fadeState, measureBoard, packBoard, panThumb } from './engine.js'
 import { Icon } from './icons.jsx'
+import { TypeMark } from './TypeMark.jsx'
 
 const THUMB_INSET = 18
 const THUMB_MIN = 28
@@ -36,7 +37,13 @@ function Fragment({ fragment, onOpen }) {
     <div className="board-fragment">
       {fragment.head ? (
         <header className="group-head">
-          <span className="group-dot" aria-hidden="true" />
+          {fragment.icon ? (
+            <span className="group-icon" aria-hidden="true">
+              <TypeMark name={fragment.icon} size={13} />
+            </span>
+          ) : (
+            <span className="group-dot" aria-hidden="true" />
+          )}
           <h3 className="group-title">
             {fragment.continued && (
               <span className="continued" aria-hidden="true">

@@ -31,7 +31,28 @@ const GLYPHS = {
     </>
   ),
   check: <path d="M5 12l5 5L20 7" />,
+  file: (
+    <>
+      <path d="M13 3H7a1 1 0 00-1 1v16a1 1 0 001 1h10a1 1 0 001-1V8l-5-5z" />
+      <path d="M13 3v5h5" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="19" cy="12" r="1.6" />
+    </>
+  ),
+  tag: (
+    <>
+      <path d="M4 4h7.6L20 12.4 12.4 20 4 11.6V4z" />
+      <circle cx="8" cy="8" r="1.3" />
+    </>
+  ),
+  // The type marks a tag group can wear. A type stores an icon name, so these
+  // are the names the picker offers and the board draws in the group head.
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />
@@ -60,6 +81,22 @@ const GLYPHS = {
   ),
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  archive: (
+    <>
+      <rect x="3" y="4" width="18" height="4" rx="1" />
+      <path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8" />
+      <path d="M10 12h4" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16" />
+      <path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2" />
+      <path d="M6 7l1 12a1 1 0 001 1h8a1 1 0 001-1l1-12" />
+      <path d="M10 11v6M14 11v6" />
+    </>
+  ),
   settings: (
     <>
       <path d="M4 7h4M12 7h8" />

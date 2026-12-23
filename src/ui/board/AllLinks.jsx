@@ -8,7 +8,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { UNTAGGED, allLinksFrom, tagIndexFrom, visitLabel } from './allLinks.js'
 import { DEFAULT_DIRECTION, SORT_LABEL } from './tagLinks.js'
+import { Favicon } from './Favicon.jsx'
 import { Icon } from './icons.jsx'
+import { RowMenu } from './RowMenu.jsx'
+import { TagSheet } from './TagSheet.jsx'
 
 const SORT_OPTIONS = [
   ['added', 'desc', `${SORT_LABEL.added} · newest`],
@@ -46,8 +49,11 @@ function Note({ title, children, action }) {
 }
 
 export function AllLinks({
+  api,
   groups,
   bookmarks,
+  types = [],
+  tags = [],
   status,
   error,
   counts,
@@ -55,8 +61,13 @@ export function AllLinks({
   onFilter,
   onOpen,
   onRetry,
+  onChanged,
 }) {
   const [query, setQuery] = useState('')
+  const [tagging, setTagging] = useState(null)
+  const [deleted, setDeleted] = useState(null)
+  const [rowError, setRowError] = useState(null)
+  const [rowBusy, setRowBusy] = useState(false)
   const [tagFilter, setTagFilter] = useState('all')
   const [sortKey, setSortKey] = useState('added')
   const [direction, setDirection] = useState(DEFAULT_DIRECTION.added)
@@ -109,6 +120,38 @@ export function AllLinks({
     const [key, next] = String(value).split(':')
     setSortKey(key)
     setDirection(next === 'asc' ? 'asc' : 'desc')
+  }
+
+  // Deleting is a tombstone: the row leaves the list and the toast keeps one
+  // restore path. It stays until it is used or dismissed, because the only
+  // other copy of the link is the one the user just removed.
+  const removeLink = async (row) => {
+    setRowBusy(true)
+    setRowError(null)
+    try {
+      await api.bookmarks.delete(row.id)
+      setDeleted({ id: row.id, name: row.name })
+      await onChanged()
+    } catch (cause) {
+      setRowError(String(cause?.message ?? cause))
+    } finally {
+      setRowBusy(false)
+    }
+  }
+
+  const undoDelete = async () => {
+    if (!deleted) return
+    setRowBusy(true)
+    setRowError(null)
+    try {
+      await api.bookmarks.restore(deleted.id)
+      setDeleted(null)
+      await onChanged()
+    } catch (cause) {
+      setRowError(String(cause?.message ?? cause))
+    } finally {
+      setRowBusy(false)
+    }
   }
 
   return (
@@ -209,7 +252,7 @@ export function AllLinks({
             <strong>Nothing saved yet.</strong>
             <p>
               Right-click any page or link → <code>Favoritos</code> →{' '}
-              <code>Add page to Favoritos</code>. It lands here, and in the Inbox on the
+              <code>Add page to Favoritos</code>. It lands here, and in Untagged on the
               Types &amp; tags board, until you tag it.
             </p>
             <button type="button" className="note-action" onClick={onRetry}>
@@ -239,12 +282,10 @@ export function AllLinks({
                 ? row.tags.map((tag) => `${tag.typeKey}:${tag.label}`).join(' · ')
                 : 'No visible tag'
               return (
-                <li key={row.id}>
+                <li key={row.id} className="all-row">
                   <button type="button" className="all-item" onClick={() => onOpen(row.id, row.url)}>
                     <span className="all-top">
-                      <span className="all-mono" aria-hidden="true">
-                        {row.monogram}
-                      </span>
+                      <Favicon className="all-mono" url={row.url} fallback={row.monogram} />
                       <span className="all-name">{row.name}</span>
                       <span className="all-open" aria-hidden="true">
                         <Icon name="external" size={13} />
@@ -270,12 +311,64 @@ export function AllLinks({
                       </span>
                     </span>
                   </button>
+
+                  <RowMenu
+                    row={row}
+                    onEditTags={(target) => setTagging(target)}
+                    onDelete={(target) => void removeLink(target)}
+                  />
                 </li>
               )
             })}
           </ul>
         )}
       </div>
+
+      {rowError ? (
+        <div className="all-toast" data-tone="error" role="alert">
+          <span>{rowError}</span>
+          <button
+            type="button"
+            className="all-toast-close"
+            aria-label="Dismiss the error"
+            onClick={() => setRowError(null)}
+          >
+            <Icon name="close" size={13} />
+          </button>
+        </div>
+      ) : deleted ? (
+        <div className="all-toast" role="status">
+          <span>Deleted “{deleted.name}”.</span>
+          <button
+            type="button"
+            className="all-toast-action"
+            onClick={() => void undoDelete()}
+            disabled={rowBusy}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="all-toast-close"
+            aria-label="Dismiss"
+            onClick={() => setDeleted(null)}
+          >
+            <Icon name="close" size={13} />
+          </button>
+        </div>
+      ) : null}
+
+      {tagging && (
+        <TagSheet
+          api={api}
+          types={types}
+          tags={tags}
+          bookmarks={bookmarks}
+          selectedIds={[tagging.id]}
+          onClose={() => setTagging(null)}
+          onChanged={onChanged}
+        />
+      )}
     </main>
   )
 }

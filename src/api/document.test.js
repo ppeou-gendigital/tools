@@ -125,3 +125,24 @@ test('check reports what an import would do without writing', async () => {
   assert.equal(await fresh.api.document.revision(), 0)
   assert.deepEqual((await fresh.api.document.toDocument()).bookmarks, {})
 })
+
+test('markSynced moves the merge base and leaves the revision alone', async () => {
+  const { api } = await populated()
+  const before = await api.document.revision()
+  const local = await api.document.toDocument()
+
+  const synced = await api.document.markSynced()
+  assert.equal(synced.base, before)
+  assert.equal(await api.document.revision(), before)
+
+  // A change only the other copy carries is now an edit on top of a known
+  // base, so it merges without asking.
+  const remote = structuredClone(local)
+  const live = Object.values(remote.bookmarks).find((bookmark) => !bookmark.deleted_at)
+  live.title = 'Renamed on the other browser'
+  remote.revision += 1
+
+  const plan = await api.merge.plan(remote)
+  assert.equal(plan.conflicts.length, 0)
+  assert.ok(Object.values(plan.document.bookmarks).some((b) => b.title === 'Renamed on the other browser'))
+})

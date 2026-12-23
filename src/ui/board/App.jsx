@@ -18,8 +18,11 @@ import { POPUP_UNIT } from './engine.js'
 import { Head } from './Head.jsx'
 import { Icon } from './icons.jsx'
 import { Settings } from './Settings.jsx'
+import { TabSave } from './TabSave.jsx'
 import { TagLinks } from './TagLinks.jsx'
+import { savedBookmarkFor } from './tabSave.js'
 import { isTheme, resolveTheme } from './theme.js'
+import { activeTab } from '../../platform/active-tab.js'
 
 const EMPTY = { groups: [], counts: { links: 0, tags: 0 }, revision: 0 }
 const EMPTY_SETTINGS = { types: [], tags: [], archived: [] }
@@ -61,11 +64,22 @@ export function App({ api, prefs, launch }) {
   const [theme, setTheme] = useState('system')
   const [refreshing, setRefreshing] = useState(false)
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
+  const [tab, setTab] = useState(null)
+  const [tabRead, setTabRead] = useState(false)
+  const [tabBusy, setTabBusy] = useState(false)
+  const [tabError, setTabError] = useState(null)
   const loadToken = useRef(0)
 
   // The action popup is its own board: docs/metro.md pins its unit at 80 so a
   // tile is the size it is on the home board. A tab keeps the auto unit.
   const popup = document.documentElement.dataset.surface === 'popup'
+
+  // Only the popup stands in front of another page. A full tab is the board
+  // itself, so "this tab" would mean the board; the dev server has no tabs API
+  // at all, which is why the bar tests its presence instead of the surface
+  // alone.
+  const tabsReadable =
+    popup && typeof globalThis.chrome?.tabs?.query === 'function'
 
   const load = useCallback(
     async ({ announce = false } = {}) => {
@@ -100,6 +114,21 @@ export function App({ api, prefs, launch }) {
   useEffect(() => {
     void load()
   }, [load])
+
+  // The tab behind the popup does not change while the popup is open: Chrome
+  // closes it when the user switches tabs. One read is enough.
+  useEffect(() => {
+    if (!tabsReadable) return undefined
+    let alive = true
+    void activeTab().then((next) => {
+      if (!alive) return
+      setTab(next)
+      setTabRead(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [tabsReadable])
 
   // A save from the worker, a tag edit from another board tab: same store.
   // A bulk tag write fires one event per link, so they are coalesced into one
@@ -226,7 +255,7 @@ export function App({ api, prefs, launch }) {
   }, [filter, types])
 
   // A type filter keeps only that type's groups, then the remaining groups are
-  // split across lanes again. Inbox is not a type, so it is visible on "all".
+  // split across lanes again. Untagged is not a type, so it is visible on "all".
   const filteredGroups = useMemo(
     () => (filter === 'all' ? data.groups : data.groups.filter((group) => group.typeKey === filter)),
     [data.groups, filter],
@@ -275,6 +304,41 @@ export function App({ api, prefs, launch }) {
 
   const state = status === 'error' ? 'stuck' : status === 'ready' && data.counts.links > 0 ? 'up' : 'down'
 
+  // A saved current tab is a bookmark in the store, not a flag of its own: the
+  // bar follows the same list the table shows.
+  const savedCurrentTab = useMemo(
+    () => (tab ? savedBookmarkFor(records.bookmarks, tab.url) : null),
+    [records.bookmarks, tab],
+  )
+
+  const saveCurrentTab = useCallback(async () => {
+    if (!tab) return
+    setTabBusy(true)
+    setTabError(null)
+    try {
+      await api.bookmarks.save({ url: tab.url, title: tab.title })
+      await load()
+    } catch (cause) {
+      setTabError(String(cause?.message ?? cause))
+    } finally {
+      setTabBusy(false)
+    }
+  }, [api, load, tab])
+
+  const removeCurrentTab = useCallback(async () => {
+    if (!savedCurrentTab) return
+    setTabBusy(true)
+    setTabError(null)
+    try {
+      await api.bookmarks.delete(savedCurrentTab.id)
+      await load()
+    } catch (cause) {
+      setTabError(String(cause?.message ?? cause))
+    } finally {
+      setTabBusy(false)
+    }
+  }, [api, load, savedCurrentTab])
+
   if (settingsOpen) {
     return (
       <Settings
@@ -306,12 +370,27 @@ export function App({ api, prefs, launch }) {
         showFilter={view === 'types'}
         theme={theme}
         refreshing={refreshing}
+        tabAction={
+          tabsReadable && (tab || !tabRead) ? (
+            <TabSave
+              tab={tab}
+              saved={savedCurrentTab}
+              busy={tabBusy}
+              error={tabError}
+              onSave={saveCurrentTab}
+              onRemove={removeCurrentTab}
+            />
+          ) : null
+        }
       />
 
       {view === 'links' ? (
         <AllLinks
+          api={api}
           groups={data.groups}
           bookmarks={records.bookmarks}
+          types={records.types}
+          tags={records.tags}
           status={status}
           error={error}
           counts={data.counts}
@@ -319,6 +398,7 @@ export function App({ api, prefs, launch }) {
           onFilter={setFilter}
           onOpen={openLink}
           onRetry={() => void load({ announce: true })}
+          onChanged={load}
         />
       ) : (
         <Board
@@ -348,7 +428,7 @@ export function App({ api, prefs, launch }) {
               <strong>Nothing saved yet.</strong>
               <p>
                 Right-click any page or link → <code>Favoritos</code> →{' '}
-                <code>Add page to Favoritos</code>. It lands here, in the Inbox, until you tag it.
+                <code>Add page to Favoritos</code>. It lands here, in Untagged, until you tag it.
               </p>
               <button type="button" className="note-action" onClick={() => void load({ announce: true })}>
                 Refresh

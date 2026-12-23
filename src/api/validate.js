@@ -127,6 +127,10 @@ function validateTag(errors, id, tag) {
   if (tag.merged_into !== null && (typeof tag.merged_into !== 'string' || !FULL_KEY.test(tag.merged_into) || tag.merged_into.length > 64)) {
     push(errors, `${path}/merged_into`, 'full_key', 'merged_into must be a full key or null')
   }
+  // Optional: tags from before order existed are still valid and sort by label.
+  if (tag.sort_order !== undefined && !Number.isInteger(tag.sort_order)) {
+    push(errors, `${path}/sort_order`, 'sort_order', 'sort_order must be an integer when present')
+  }
   if (checkRequired(errors, tag, 'updated_at', path)) checkTimestamp(errors, tag.updated_at, `${path}/updated_at`, false)
   if (checkRequired(errors, tag, 'deleted_at', path)) checkTimestamp(errors, tag.deleted_at, `${path}/deleted_at`, true)
 }

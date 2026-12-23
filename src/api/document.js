@@ -106,6 +106,20 @@ export function createDocument(ctx, writer) {
       return writer.inspect((tx) => tx.getMeta('revision') ?? 0)
     },
 
+    // A sync target now holds this database as it stands, so a later merge
+    // measures from here. Bookkeeping, not a content change: the revision and
+    // updated_at stay put and no listener is told anything happened.
+    async markSynced() {
+      return writer.mutate(
+        async (tx) => {
+          const current = readDocument(tx)
+          tx.setMeta('base', current)
+          return { changed: false, value: { base: current.revision } }
+        },
+        'document.markSynced',
+      )
+    },
+
     // One consistent read of everything the tests and a bug report need.
     async snapshot() {
       return writer.inspect((tx) => ({

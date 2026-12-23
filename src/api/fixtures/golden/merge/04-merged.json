@@ -40,6 +40,7 @@
         "label": "llm",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:00.000Z",
         "deleted_at": null
       },
@@ -49,6 +50,7 @@
         "label": "favoritos",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:00.000Z",
         "deleted_at": null
       },
@@ -58,6 +60,7 @@
         "label": "css",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:04.000Z",
         "deleted_at": null
       },
@@ -67,6 +70,7 @@
         "label": "porto",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 20,
         "updated_at": "2026-12-17T09:00:05.000Z",
         "deleted_at": null
       }

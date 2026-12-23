@@ -38,13 +38,22 @@ export function settingsFrom({ types = [], tags = [], bookmarks = [] } = {}) {
     label: tag.label,
     typeKey: tag.type_key,
     typeName: typeNames.get(tag.type_key) ?? tag.type_key,
+    sortOrder: tag.sort_order ?? 0,
     linkCount: linksByKey.get(fullKeyOf(tag)) ?? 0,
   })
+
+  // Within a type, Settings shows the authored order; tags from before the
+  // field existed read as 0 and fall back to the old alphabetical order.
+  const orderTags = (a, b) =>
+    compare.compare(a.type_key, b.type_key) ||
+    (a.sort_order ?? 0) - (b.sort_order ?? 0) ||
+    compare.compare(a.label, b.label)
 
   return {
     types: ordered.map((type) => ({
       key: type.key,
       name: type.name,
+      icon: type.icon || null,
       sortOrder: type.sort_order,
       tagCount: liveTags.filter((tag) => tag.type_key === type.key).length,
     })),
@@ -52,11 +61,11 @@ export function settingsFrom({ types = [], tags = [], bookmarks = [] } = {}) {
     // links need a home, and the board already resolves it elsewhere.
     tags: liveTags
       .filter((tag) => !tag.is_archived && !tag.merged_into)
-      .sort((a, b) => compare.compare(fullKeyOf(a), fullKeyOf(b)))
+      .sort(orderTags)
       .map(rowFor),
     archived: liveTags
       .filter((tag) => tag.is_archived && !tag.merged_into)
-      .sort((a, b) => compare.compare(fullKeyOf(a), fullKeyOf(b)))
+      .sort(orderTags)
       .map(rowFor),
   }
 }

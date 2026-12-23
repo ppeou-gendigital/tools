@@ -30,6 +30,7 @@ test('choices follow the lane order and list labels alphabetically', () => {
     bookmarks: [],
     selectedIds: [],
   })
+  assert.equal(groups[0].icon, 'book')
   assert.deepEqual(
     groups.map((group) => [group.key, group.tags.map((row) => row.label)]),
     [
@@ -50,6 +51,12 @@ test('a tag is checked when every selected link has it, mixed when some do', () 
   assert.equal(state.get('work:jira'), 'all')
   assert.equal(state.get('work:css'), 'some')
   assert.equal(state.get('work:ops'), 'none')
+
+  // The mixed chip shows "owned/total"; the others don't need a number.
+  const owned = new Map(groups[0].tags.map((row) => [row.key, row.owned]))
+  assert.equal(owned.get('work:jira'), 2)
+  assert.equal(owned.get('work:css'), 1)
+  assert.equal(owned.get('work:ops'), 0)
 })
 
 test('archived, merged and deleted tags are not offered', () => {
@@ -103,6 +110,21 @@ test('planTags adds, removes and leaves the untouched links alone', () => {
     { id: 'a', tag_keys: ['work:css', 'work:jira'] },
     { id: 'b', tag_keys: ['work:css', 'work:jira'] },
   ])
+})
+
+test('choices keep each tag’s authored order inside its type', () => {
+  const groups = tagChoices({
+    types: [type('work', 'Work', 10)],
+    tags: [
+      tag('work', 'zebra', { sort_order: 10 }),
+      tag('work', 'alpha', { sort_order: 20 }),
+    ],
+  })
+
+  assert.deepEqual(
+    groups[0].tags.map((row) => row.label),
+    ['zebra', 'alpha'],
+  )
 })
 
 test('planTags writes nothing when the keys would not change', () => {

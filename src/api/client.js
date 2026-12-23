@@ -10,6 +10,7 @@ import { createTypes } from './types.js'
 import { createTags } from './tags.js'
 import { createBookmarks } from './bookmarks.js'
 import { createMigration } from './migration.js'
+import { createRetire } from './retire.js'
 import { createSearch } from './search.js'
 import { createDocument } from './document.js'
 import { createMerge } from './merge.js'
@@ -33,6 +34,7 @@ export function createApi({ store, clock = () => new Date(), random = defaultRan
     tags: createTags(ctx, writer),
     bookmarks: createBookmarks(ctx, writer),
     migration: createMigration(ctx, writer),
+    retire: createRetire(ctx, writer),
     search: createSearch(ctx, writer),
     document: createDocument(ctx, writer),
     merge: createMerge(ctx, writer),

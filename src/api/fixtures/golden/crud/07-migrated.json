@@ -67,6 +67,7 @@
         "label": "austin",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:03.000Z",
         "deleted_at": null
       },
@@ -76,6 +77,7 @@
         "label": "mom",
         "is_archived": true,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:18.000Z",
         "deleted_at": null
       },
@@ -85,6 +87,7 @@
         "label": "favoritos",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:04.000Z",
         "deleted_at": null
       },
@@ -94,6 +97,7 @@
         "label": "ai",
         "is_archived": true,
         "merged_into": "it:llm",
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:20.000Z",
         "deleted_at": null
       },
@@ -103,6 +107,7 @@
         "label": "css",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 20,
         "updated_at": "2026-12-17T09:00:16.000Z",
         "deleted_at": null
       },
@@ -112,6 +117,7 @@
         "label": "llm",
         "is_archived": false,
         "merged_into": null,
+        "sort_order": 10,
         "updated_at": "2026-12-17T09:00:05.500Z",
         "deleted_at": null
       }

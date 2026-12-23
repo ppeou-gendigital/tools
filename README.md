@@ -16,13 +16,21 @@ Manifest V3, plain JavaScript, React for the page, Vite through
 - **Right-click to save.** On a page or a link: `Favoritos` → `Add page to
   Favoritos` / `Add link to Favoritos`. The badge reports the save. No content
   script, no bookmark import, no host permissions.
+- **Save the tab you are on.** The popup's head carries the site's favicon as a
+  button: click it to save the page behind the popup, then click the check it
+  turns into to remove it. Only the popup has the button, since a full tab is
+  the board itself.
 - **All links** at `board.html` — the landing view, and what the toolbar opens.
   One flat list, one row per link, three lines to a row: the name, the URL, then
   the tags with the visits and the date it was added. Search runs over the name,
   URL, description and tags; a type filter and a tag filter (grouped by type,
   with `Untagged`) combine; the sort is newest, oldest, name, URL or visits.
   Click a row to open the link and its visit count updates in place. A link with
-  three tags is still one row.
+  three tags is still one row. The row's mark is the site's own favicon, served
+  by Chrome from its cache (`favicon` permission, no icon bytes in the store);
+  a page with no icon keeps its two-letter tile. Each row has a `⋯` menu in its
+  bottom-right: `Edit tags…` opens the tag sheet for that one link, and
+  `Delete link` removes it with an undo toast that stays until dismissed.
 - **Types & tags** at `board.html?view=types` — the Metro board
   (`docs/metro.md`) with lanes, type groups and tag marks, panned sideways, in
   light, dark or by the sun. The head's two tabs switch views, and the address
@@ -43,16 +51,26 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   can be created inside the sheet, so a fresh store never has to visit Settings
   first. This table is where bulk tagging lives; the board itself has no select
   mode.
-- **Settings** behind the gear: create a type, rename it, move it up or down,
-  delete it once it has no tags; archive a tag or restore an archived one. The
-  page picks every change up as soon as it is made.
+- **Settings** behind the gear: three lanes — tags, types and archived — with the
+  board's lane shell but a form and rows instead of tiles.
+  Create a type and
+  rename it, move it up or down, delete it even while it holds tags; create a
+  tag, move it inside its type, archive it, or delete it with the same three
+  link choices; restore an archived tag. Each type also carries a mark: the icon
+  button on its row opens a searchable picker over Tabler's icons, and the chosen
+  one replaces the dot in front of the type's group head. The picker opens on a
+  curated 110 (`typeIcons.js`) and, on the first search, loads the full outline
+  set — 5,636 icons from `@tabler/icons`, searched by name, category and aliases
+  (`launch` finds the rocket). That catalog is a generated, lazily imported
+  chunk, so it costs nothing until used; the board's own chrome stays as inline
+  paths. The page picks every change up as soon as it is made.
 - **The model** below the page: types, tags, bookmarks, merges, validation,
   search, a versioned document and an IndexedDB adapter. It is complete and
   tested.
 
-There is no sync yet. A saved link waits in the **Inbox** until it has a tag:
-All links lists it as `untagged`, and the Inbox's `untagged` tile opens its
-table. Renaming, retyping, merging and deleting an existing tag from the table
+A saved link waits in **Untagged** until it has a tag:
+All links lists it as `untagged`, and the `untagged` tile on the Types & tags
+board opens its table. Renaming, retyping, merging and deleting an existing tag from the table
 header is still to come; Settings handles archive and restore today.
 
 ## Tags and tag types
@@ -71,14 +89,19 @@ type  label
 - The label is a lowercase slug. `LLM Papers` becomes `llm-papers`.
 - `(type, label)` is unique among live tags. Creating an existing tag returns
   the existing one instead of a duplicate.
+- A tag has a **sort order** inside its type. Settings moves it up or down, and
+  the board, the picker and Settings all read that order. A tag written before
+  the field existed reads as order `0` and falls back to label order.
 - **Archiving** a tag hides it from the board and pickers; links keep resolving,
-  and a link with no other visible tag falls into the Inbox. Archived tags are
+  and a link with no other visible tag falls into Untagged. Archived tags are
   not deleted data.
 - **Merging** is the only way to combine two tags. It rewrites every link and
   every redirect in one revision, takes a source disposition (keep, archive or
   delete), and can be undone once.
-- **Deleting** a tag that links still use is refused; the UI offers merge
-  instead. Renaming or retyping into an existing key is a merge, not an error.
+- **Deleting** a tag is a choice, not a refusal: remove it from its links, move
+  those links to another tag (a merge), or delete the links with it. Deleting a
+  type does the same for every tag under it, then removes the type itself.
+  Renaming or retyping into an existing key is a merge, not an error.
 - Redirects resolve up to three hops, so a merged tag can itself be merged.
 
 A type with no tags is legal. It simply has no group: **groups are what links
@@ -126,8 +149,8 @@ views.
   allow: four groups over three lanes reads 2 · 1 · 1. The first lane gets the
   extra group.
 - **groups** are types with at least one visible tag; the head shows the type
-  name and `n tags · m links`. Inbox comes first, only when something is in it,
-  and holds the links no visible tag claims.
+  name and `n tags · m links`. Untagged comes first, only when something is in
+  it, and holds the links no visible tag claims.
 - **tiles** are tags, always at `xs`: a two-letter mark with the full key in the
   tooltip and accessible name. Clicking opens the tag's table. A tag with no
   live link makes no tile, and its type makes no group.
@@ -164,8 +187,10 @@ that preference loads.
 
 ```bash
 npm install     # .npmrc sets legacy-peer-deps=true, see below
-npm run dev     # Vite; the page renders at /board.html (?view=types for the board)
-npm run build   # dist/, loadable unpacked
+npm run dev     # Vite + HMR; the page renders at /board.html (?view=types for the board)
+npm run watch   # rebuild dist/ on change; the loaded extension stays self-contained
+npm run build   # dist/, loadable unpacked (runs `npm run catalog` first)
+npm run catalog # regenerate the Tabler icon catalog from @tabler/icons
 npm run test:model  # model, adapters, platform, board engine
 npm test            # the Jira report engine (still used by the CLI)
 npm run test:cli    # the CLI
@@ -178,8 +203,18 @@ fall back to `localStorage`. The seed and the memory adapter are compiled out of
 the extension build.
 
 Load `dist/` via **chrome://extensions → Developer mode → Load unpacked**.
-Permissions are `contextMenus`, `tabs` and `storage`; there is no host
-permission and no content script.
+Permissions are `contextMenus`, `tabs`, `storage` and `favicon`; there is no
+host permission and no content script. The `favicon` permission buys the
+`_favicon` URL that Chrome serves site icons from — it adds no warning because
+`tabs` is already requested.
+
+`npm run dev` rewrites `dist/` into a server-backed build: its
+`service-worker-loader.js` imports from `http://localhost:5173`, so the moment
+the Vite server stops, Chrome shows **“Service worker registration failed.
+Status code: 3”** and the extension is dead until you rebuild. Run
+`npm run build` (or `npm run watch`) and press **Reload** on the extension to
+get a standalone `dist/` again; use the dev server when you want HMR in a
+browser tab, not while the unpacked extension is the thing you are testing.
 
 `.npmrc` disables peer resolution because `@vitejs/plugin-react` declares
 optional Babel and React Compiler peers that npm 11 resolves to conflicting
@@ -248,7 +283,7 @@ key nobody can resolve.
 ```
 
 Every write bumps `revision` once, inside one transaction. Deletes are
-tombstones (`deleted_at`) so a merge can be undone and a sync can see them.
+tombstones (`deleted_at`) so a merge can be undone.
 
 ## Legacy: the Jira Capacity CLI
 
@@ -291,7 +326,7 @@ npm run test:cli     # cli adapter, store, args
 The board's engine tests pin the doc's numbers — 1440×900 is `u80` with 8 rows,
 800×600 is `u64` with 6 in a tab and a pinned `u80` with 4 in the popup, the
 tier edges are exact, auto steps down and never below 64, and a wrapped group
-continues in a new column. Board-model tests cover the lane split, the Inbox,
+continues in a new column. Board-model tests cover the lane split, Untagged,
 archived tags, merge redirects and duplicates; the list's tests cover one row
 per link, the tag line, the type/tag search and filters, and all four sort keys
 with their tie-breaks. Golden CRUD and merge scenarios live in

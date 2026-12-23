@@ -1,6 +1,9 @@
 # Dependencies
 /node_modules
 
+# Generated at build time from @tabler/icons
+/src/generated
+
 # Production build (loaded unpacked from dist/)
 /dist
 /build

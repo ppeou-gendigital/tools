@@ -1,0 +1,1420 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metro board — demo</title>
+<!--
+  Reference implementation for docs/metro.md. No build, no server, mock data only.
+  Open directly (open demo/metro.html) or through Vite at /demo/metro.html.
+  Deep links:
+    ?theme=light&unit=88&heads=quiet&lanegap=0.5&stress=3&projects=off&grid=on&live=off&filter=actions
+-->
+<style>
+/* ── tokens ─────────────────────────────────────────────────────────────── */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+html[data-theme='dark'] {
+  --page-bg: #16171a;      --page-ink: #c1c2c5;   --page-dim: #868e96;
+  --panel: #1f2124;        --panel-border: #2f3237;
+  --field: #26282c;        --field-border: #3b3e44;
+  --accent: #fd7e14;       --scroll-thumb: rgba(193, 194, 197, .4);
+  --code: #141518;
+}
+html[data-theme='light'] {
+  --page-bg: #f4f5f7;      --page-ink: #212529;   --page-dim: #6c757d;
+  --panel: #ffffff;        --panel-border: #dee2e6;
+  --field: #f1f3f5;        --field-border: #ced4da;
+  --accent: #e8590c;       --scroll-thumb: rgba(33, 37, 41, .32);
+  --code: #f8f9fa;
+}
+.board-view[data-theme='dark'] {
+  --canvas: #242424;       --ink: #c1c2c5;        --dim: #909296;
+  --icon: #868e96;         --tile: #232529;       --tile-ink: #e9ecef;
+  --tile-border: #303338;  --stop-bg: #343a40;    --stop-ink: #adb5bd;
+  --start-glyph: #8ce99a;  --stop-glyph: #ffa8a8;
+  --fade: #242424;         --bars: rgba(193, 194, 197, .16);
+  --grid-line: rgba(253, 126, 20, .34);
+}
+.board-view[data-theme='light'] {
+  --canvas: #ffffff;       --ink: #212529;        --dim: #868e96;
+  --icon: #868e96;         --tile: #f1f3f5;       --tile-ink: #212529;
+  --tile-border: #ced4da;  --stop-bg: #e9ecef;    --stop-ink: #868e96;
+  --start-glyph: #2f9e44;  --stop-glyph: #e03131;
+  --fade: #ffffff;         --bars: rgba(33, 37, 41, .16);
+  --grid-line: rgba(232, 89, 12, .3);
+}
+
+/* ── page ───────────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--page-bg);
+  color: var(--page-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.page { height: 100%; display: flex; flex-direction: column; }
+
+.page-head {
+  flex: 0 0 72px; height: 72px;
+  display: flex; align-items: center; gap: 18px;
+  padding: 0 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--panel-border);
+  position: relative; z-index: 5;
+}
+.brand {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px;
+  background: var(--accent); color: #fff;
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 19px; letter-spacing: -.03em;
+  box-shadow: 0 6px 16px -8px var(--accent);
+}
+.titles { min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
+.title {
+  margin: 0; font-size: 17px; font-weight: 700; line-height: 1.15;
+  letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.subtitle {
+  font-size: 12px; color: var(--page-dim); line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.types { position: relative; display: flex; align-items: center; flex: 0 0 auto; }
+.types select {
+  appearance: none; height: 34px; padding: 0 30px 0 11px;
+  border-radius: 8px; border: 1px solid var(--field-border);
+  background: var(--field); color: var(--page-ink);
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.types::after {
+  content: ''; position: absolute; right: 12px; top: 50%;
+  width: 6px; height: 6px; pointer-events: none;
+  border-right: 1.5px solid var(--page-dim); border-bottom: 1.5px solid var(--page-dim);
+  transform: translateY(-70%) rotate(45deg);
+}
+.nav { display: flex; gap: 2px; margin-left: auto; }
+.nav-item {
+  height: 34px; padding: 0 11px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--page-dim);
+  display: flex; align-items: center; gap: 6px;
+  font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+}
+.nav-item:hover { background: var(--field); color: var(--page-ink); }
+.nav-item[aria-current='page'] { background: var(--accent); color: #fff; }
+.nav-item[aria-current='page']:hover { background: var(--accent); color: #fff; }
+.nav-icon { width: 14px; height: 14px; display: block; }
+.host {
+  display: flex; align-items: center; gap: 7px; flex: 0 0 auto;
+  color: var(--page-dim); font-family: var(--font-mono); font-size: 11.5px;
+  white-space: nowrap;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+.dot[data-state='up'] { background: #40c057; }
+.dot[data-state='starting'], .dot[data-state='stopping'] { background: #fd7e14; }
+.dot[data-state='stuck'] { background: #fa5252; }
+.dot[data-state='warn'] { background: #fab005; }
+.dot[data-state='down'] { background: #868e96; }
+.dot[data-state='partial'] { background: #228be6; }
+.actions { display: flex; align-items: center; gap: 4px; }
+.icon-btn {
+  width: 32px; height: 32px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--page-dim);
+  display: grid; place-items: center; cursor: pointer;
+}
+.icon-btn:hover { background: var(--field); color: var(--page-ink); }
+.icon-btn[aria-pressed='true'] { background: var(--field); color: var(--accent); border-color: var(--field-border); }
+.icon-btn svg { width: 15px; height: 15px; }
+.head-sep { width: 1px; height: 22px; background: var(--panel-border); margin: 0 4px; }
+
+@media (max-width: 1180px) { .subtitle { display: none; } }
+@media (max-width: 980px) { .nav-label { display: none; } .nav-item { padding: 0 8px; } }
+@media (max-width: 780px) { .types { display: none; } }
+@media (max-width: 640px) { .host { display: none; } .page-head { padding: 0 14px; gap: 14px; } }
+@media (max-width: 520px) { .nav { display: none; } .actions { margin-left: auto; } }
+@media (max-height: 560px) {
+  .page-head { flex-basis: 56px; height: 56px; }
+  .brand { width: 32px; height: 32px; border-radius: 9px; font-size: 15px; }
+  .title { font-size: 15px; }
+}
+
+/* ── board ──────────────────────────────────────────────────────────────── */
+.board { flex: 1; min-height: 0; padding: 0 16px; }
+.board-view {
+  height: 100%; min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--canvas);
+  position: relative;
+}
+.board-pan { position: relative; flex: 1; min-height: 0; }
+
+.board-scroller {
+  position: absolute; inset: 0;
+  overflow-x: auto; overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  outline: none;
+  scrollbar-width: none;
+}
+.board-scroller::-webkit-scrollbar { display: none; }
+.board-scroller:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.board-lanes {
+  display: flex; align-items: flex-start;
+  gap: var(--lane-gap);
+  height: calc(100% - 36px);
+  width: max-content;
+  padding: 0 2px;
+}
+.board-lane { display: flex; flex-direction: column; flex: 0 0 auto; }
+.lane-name {
+  height: var(--lane-head-h);
+  display: flex; align-items: flex-end;
+  padding-bottom: calc(var(--gap) * .5);
+  font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--dim); white-space: nowrap;
+}
+.lane-columns { display: flex; align-items: flex-start; gap: var(--gap); }
+.lane-column {
+  width: var(--lane-width);
+  display: flex; flex-direction: column; gap: var(--group-gap);
+}
+
+/* fragment */
+.board-fragment { display: flex; flex-direction: column; }
+.group-head {
+  height: var(--head-h); flex: 0 0 auto;
+  display: flex; align-items: center; gap: calc(var(--u) * .06);
+  min-width: 0;
+}
+.group-head.spacer { visibility: hidden; }
+.group-dot { width: calc(var(--u) * .09); height: calc(var(--u) * .09); border-radius: 50%; flex: 0 0 auto; }
+.group-title {
+  margin: 0; min-width: 0;
+  font-size: calc(var(--u) * .14); font-weight: 700; letter-spacing: .045em;
+  text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.group-aside {
+  margin-left: auto; flex: 0 0 auto;
+  font-family: var(--font-mono); font-size: calc(var(--u) * .115);
+  color: var(--dim); white-space: nowrap;
+}
+.continued { color: var(--dim); margin-right: .2em; font-size: 1.2em; font-weight: 700; }
+.kebab {
+  flex: 0 0 auto; width: calc(var(--u) * .27); height: calc(var(--u) * .27);
+  display: grid; place-items: center;
+  border: 0; border-radius: 3px; background: transparent;
+  color: var(--dim); font-size: calc(var(--u) * .16); line-height: 1;
+  cursor: pointer; padding: 0;
+}
+.kebab:hover { background: var(--bars); color: var(--ink); }
+.kebab:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* quiet heads */
+.board-view[data-heads='quiet'] .group-dot,
+.board-view[data-heads='quiet'] .group-aside { display: none; }
+.board-view[data-heads='quiet'] .group-title {
+  font-size: 12px; font-weight: 500; letter-spacing: 0;
+  text-transform: none; opacity: .62;
+}
+
+.fragment-grid {
+  display: grid;
+  grid-template-columns: repeat(8, var(--half));
+  grid-auto-rows: var(--half);
+  gap: var(--gap);
+}
+.board-view.grid-on .fragment-grid {
+  background-image:
+    repeating-linear-gradient(to right, var(--grid-line) 0 1px, transparent 1px calc(var(--half) + var(--gap))),
+    repeating-linear-gradient(to bottom, var(--grid-line) 0 1px, transparent 1px calc(var(--half) + var(--gap)));
+}
+
+/* ── tile ───────────────────────────────────────────────────────────────── */
+.metro-tile {
+  position: relative; overflow: hidden;
+  border: 0; border-radius: 0;
+  display: flex; flex-direction: column; align-items: stretch;
+  text-align: left; font: inherit;
+  color: var(--tile-ink); background: var(--tile);
+  cursor: pointer;
+  transition: filter .12s ease, transform .08s ease;
+}
+.metro-tile:hover { filter: brightness(1.09); }
+.metro-tile:active { transform: scale(.985); }
+.metro-tile:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.metro-tile:disabled { opacity: .26; cursor: default; filter: none; }
+.metro-tile[aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+
+.metro-tile[data-tone='plain'],
+.metro-tile[data-tone='down'] { box-shadow: inset 0 0 0 1px var(--tile-border); }
+.metro-tile[data-tone='up'] { background: #2b8a3e; color: #fff; }
+.metro-tile[data-tone='starting'] { background: #e8590c; color: #fff; }
+.metro-tile[data-tone='stopping'] { background: var(--stop-bg); color: var(--stop-ink); }
+.metro-tile[data-tone='stuck'] { background: #b02418; color: #fff; }
+.metro-tile[data-tone='warn'] { background: #f2b90c; color: #241c00; box-shadow: inset 0 0 0 1px #d9a400; }
+.metro-tile[data-tone='confirm'] { background: #b02418; color: #fff; }
+
+.metro-tile[data-size='xs'] { padding: calc(var(--u) * .05); align-items: center; justify-content: center; }
+.metro-tile[data-size='1x1'] { padding: calc(var(--u) * .11); }
+.metro-tile[data-size='2x2'],
+.metro-tile[data-size='4x2'],
+.metro-tile[data-size='4x4'] { padding: calc(var(--u) * .15); }
+
+.tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--u) * .05); }
+.tile-icon { display: block; width: calc(var(--u) * .22); height: calc(var(--u) * .22); flex: 0 0 auto; }
+.tile-icon svg { width: 100%; height: 100%; display: block; }
+.metro-tile[data-size='xs'] .tile-icon { width: calc(var(--u) * .24); height: calc(var(--u) * .24); }
+.metro-tile[data-size='2x2'] .tile-icon,
+.metro-tile[data-size='4x2'] .tile-icon,
+.metro-tile[data-size='4x4'] .tile-icon { width: calc(var(--u) * .37); height: calc(var(--u) * .37); }
+
+.tile-verb {
+  font-size: calc(var(--u) * .095); font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase; opacity: .75;
+  white-space: nowrap;
+}
+.metro-tile[data-size='2x2'] .tile-verb { font-size: calc(var(--u) * .12); }
+.metro-tile[data-size='4x2'] .tile-verb,
+.metro-tile[data-size='4x4'] .tile-verb { font-size: calc(var(--u) * .11); }
+
+.tile-content {
+  font-size: calc(var(--u) * .135); line-height: 1.35;
+  opacity: .85; margin-top: calc(var(--u) * .08);
+  white-space: pre-line; overflow: hidden;
+}
+.metro-tile[data-size='1x1'] .tile-content,
+.metro-tile[data-size='2x2'] .tile-content,
+.metro-tile[data-size='xs'] .tile-content { display: none; }
+.tile-content.second { display: none; }
+.metro-tile[data-size='4x4'] .tile-content.second { display: block; }
+
+.tile-foot { margin-top: auto; padding-top: calc(var(--u) * .05); display: flex; flex-direction: column; gap: calc(var(--u) * .04); min-width: 0; }
+.tile-name {
+  font-size: calc(var(--u) * .135); font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase; line-height: 1.15;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.metro-tile[data-size='1x1'] .tile-name { font-size: calc(var(--u) * .125); }
+.metro-tile[data-size='2x2'] .tile-name,
+.metro-tile[data-size='4x2'] .tile-name,
+.metro-tile[data-size='4x4'] .tile-name { font-size: calc(var(--u) * .17); }
+
+.tile-status {
+  display: flex; align-items: center; gap: calc(var(--u) * .05);
+  font-size: calc(var(--u) * .13); min-width: 0; white-space: nowrap;
+}
+.metro-tile[data-size='4x2'] .tile-status,
+.metro-tile[data-size='4x4'] .tile-status { font-size: calc(var(--u) * .135); }
+.tile-status b { font-weight: 700; }
+.tile-status span { font-size: .88em; opacity: .88; overflow: hidden; text-overflow: ellipsis; }
+.tile-light {
+  width: calc(var(--u) * .075); height: calc(var(--u) * .075);
+  border-radius: 50%; background: currentColor; flex: 0 0 auto;
+}
+/* 1x1 carries the light alone */
+.metro-tile[data-size='1x1'] .tile-status b,
+.metro-tile[data-size='1x1'] .tile-status span { display: none; }
+.tile-detail {
+  font-size: calc(var(--u) * .13); opacity: .78;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.metro-tile[data-size='2x2'] .tile-detail { font-size: calc(var(--u) * .14); }
+.metro-tile[data-size='4x2'] .tile-detail,
+.metro-tile[data-size='4x4'] .tile-detail { font-size: calc(var(--u) * .135); }
+
+.tile-progress {
+  position: absolute; left: calc(var(--u) * .11); right: calc(var(--u) * .11);
+  bottom: calc(var(--u) * .06); height: calc(var(--u) * .042);
+  background: rgba(255, 255, 255, .22); overflow: hidden;
+}
+.tile-progress i { display: block; height: 100%; background: rgba(255, 255, 255, .92); }
+.metro-tile[data-tone='warn'] .tile-progress { background: rgba(36, 28, 0, .2); }
+.metro-tile[data-tone='warn'] .tile-progress i { background: rgba(36, 28, 0, .75); }
+
+@keyframes tilePulse { 50% { opacity: .4; } }
+.metro-tile[data-busy='true'] .tile-verb { visibility: hidden; }
+.metro-tile[data-busy='true'] .tile-icon { animation: tilePulse 900ms ease-in-out infinite; }
+.metro-tile[data-busy='true'] .tile-light { animation: tilePulse 900ms ease-in-out infinite; }
+
+/* ── pan chrome ─────────────────────────────────────────────────────────── */
+.edge {
+  position: absolute; top: 0; bottom: 36px; width: 26px;
+  pointer-events: none; opacity: 0; transition: opacity .18s ease; z-index: 2;
+}
+.edge.start { left: 0; background: linear-gradient(to right, var(--fade), transparent); }
+.edge.end { right: 0; background: linear-gradient(to left, var(--fade), transparent); }
+.board-pan[data-fade='start'] .edge.start,
+.board-pan[data-fade='middle'] .edge.start,
+.board-pan[data-fade='middle'] .edge.end,
+.board-pan[data-fade='end'] .edge.end { opacity: 1; }
+
+.pan-thumb {
+  position: absolute; bottom: 3px; left: 18px; height: 3px;
+  border-radius: 999px; background: var(--scroll-thumb);
+  opacity: 0; transition: opacity .24s ease; pointer-events: none; z-index: 3;
+}
+.pan-thumb.show { opacity: 1; }
+
+.job-strip {
+  position: absolute; left: 0; right: 0; bottom: 9px; z-index: 4;
+  padding: 5px 18px 6px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  display: flex; align-items: center;
+}
+.job-strip[hidden] { display: none; }
+.job-link {
+  display: flex; align-items: center; gap: 9px;
+  border: 0; background: transparent; padding: 0; margin: 0;
+  color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer;
+  white-space: nowrap; overflow: hidden;
+}
+.job-link:hover { color: var(--accent); }
+.job-label { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; }
+.job-elapsed { font-family: var(--font-mono); color: var(--dim); }
+.spinner {
+  width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
+  border: 1.5px solid var(--bars); border-top-color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toast {
+  position: fixed; left: 18px; bottom: 18px; z-index: 40;
+  padding: 9px 12px; border-radius: 6px;
+  background: var(--panel); border: 1px solid var(--panel-border);
+  color: var(--page-ink); font-size: 12px; font-family: var(--font-mono);
+  opacity: 0; transform: translateY(6px); transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: none; }
+
+/* ── lab drawer ─────────────────────────────────────────────────────────── */
+.lab {
+  position: fixed; right: 16px; top: 88px; z-index: 30;
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
+  padding: 14px;
+  font-size: 12px;
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .7);
+  scrollbar-width: thin;
+}
+.lab[hidden] { display: none; }
+.lab-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.lab-head strong { font-size: 13px; letter-spacing: -.01em; }
+.lab-close { border: 0; background: transparent; color: var(--page-dim); font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 7px; border-radius: 4px; }
+.lab-close:hover { background: var(--field); }
+.lab-close:hover { color: var(--page-ink); }
+.lab-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; }
+.lab-field > span { color: var(--page-dim); }
+.lab-field select,
+.lab-field input[type='number'] {
+  height: 28px; min-width: 96px; padding: 0 8px;
+  border-radius: 6px; border: 1px solid var(--field-border);
+  background: var(--field); color: var(--page-ink); font: inherit; font-size: 12px;
+}
+.lab-field input[type='range'] { width: 120px; accent-color: var(--accent); }
+.lab-field input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px; }
+.lab-sep { height: 1px; background: var(--panel-border); margin: 10px 0; }
+.readout { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-family: var(--font-mono); font-size: 11px; }
+.readout dt { color: var(--page-dim); }
+.readout dd { margin: 0; text-align: right; color: var(--page-ink); }
+.readout .good { color: #40c057; }
+.readout .bad { color: #fa5252; }
+.lab-note { margin: 10px 0 0; color: var(--page-dim); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.lab-note code { word-break: break-all; }
+
+.board-view.live-off [data-busy='true'] .tile-icon,
+.board-view.live-off [data-busy='true'] .tile-light,
+.board-view.live-off .spinner { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .metro-tile, .metro-tile *, .pan-thumb, .edge, .toast, .spinner { animation: none !important; transition: none !important; }
+}
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <div class="brand" aria-hidden="true">M</div>
+    <div class="titles">
+      <h1 class="title">Metro</h1>
+      <p class="subtitle">Fleet board · demo data</p>
+    </div>
+    <label class="types">
+      <span class="sr-only">Types</span>
+      <select id="typeFilter"></select>
+    </label>
+    <nav class="nav" aria-label="Pages">
+      <button class="nav-item" aria-current="page"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4v-9z"/></svg><span class="nav-label">Home</span></button>
+      <button class="nav-item"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span class="nav-label">Projects</span></button>
+      <button class="nav-item"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Monitor</span></button>
+      <button class="nav-item"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span class="nav-label">Jobs</span></button>
+      <button class="nav-item"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="nav-label">Settings</span></button>
+    </nav>
+    <div class="host">
+      <span class="dot" id="headDot" data-state="stuck" aria-hidden="true"></span>
+      <span>fleet-01</span>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="actRefresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
+      <button class="icon-btn" id="actMonitor" aria-label="Monitor" title="Monitor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
+      <button class="icon-btn" id="actTheme" aria-label="Theme" title="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></svg></button>
+      <span class="head-sep" aria-hidden="true"></span>
+      <button class="icon-btn" id="actLab" aria-label="Lab" title="Lab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button>
+    </div>
+  </header>
+
+  <div class="board">
+    <div class="board-view" id="boardView" data-heads="full" data-theme="dark">
+      <div class="board-pan" id="boardPan">
+        <div class="board-scroller" id="scroller" role="region" aria-label="Lanes" tabindex="0">
+          <div class="board-lanes" id="lanesEl"></div>
+        </div>
+        <div class="edge start" aria-hidden="true"></div>
+        <div class="edge end" aria-hidden="true"></div>
+        <div class="pan-thumb" id="panThumb" aria-hidden="true"></div>
+        <div class="job-strip" id="jobStrip" role="status" aria-live="polite" hidden>
+          <button class="job-link" id="jobLink">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="job-label">Backup volumes (demo)</span>
+            <span class="job-elapsed" id="jobElapsed" aria-hidden="true">0:00</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<aside class="lab" id="lab" hidden aria-label="Board lab">
+  <div class="lab-head"><strong>Lab</strong><button class="lab-close" id="labClose" aria-label="Close lab">×</button></div>
+  <label class="lab-field"><span>Theme</span><select id="labTheme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+  <label class="lab-field"><span>Group heads</span><select id="labHeads"><option value="full">Full</option><option value="quiet">Quiet</option></select></label>
+  <label class="lab-field"><span>Unit</span><select id="labUnitMode"><option value="auto">Auto</option><option value="manual">Manual</option></select></label>
+  <label class="lab-field"><span>Unit size</span><input id="labUnit" type="range" min="56" max="104" step="4" value="80"></label>
+  <label class="lab-field"><span>Lane gap</span><select id="labLaneGap"><option value="auto">Auto</option><option value="0.5">½×</option><option value="1">1×</option><option value="1.5">1½×</option></select></label>
+  <label class="lab-field"><span>Stress</span><input id="labStress" type="range" min="0" max="6" step="1" value="0"></label>
+  <label class="lab-field"><span>Projects lane</span><input id="labProjects" type="checkbox" checked></label>
+  <label class="lab-field"><span>Types</span><select id="labFilter"></select></label>
+  <label class="lab-field"><span>Live</span><input id="labLive" type="checkbox" checked></label>
+  <label class="lab-field"><span>Grid</span><input id="labGrid" type="checkbox"></label>
+  <label class="lab-field"><span>Job running</span><input id="labJob" type="checkbox"></label>
+  <label class="lab-field"><span>Remember pan</span><input id="labMemory" type="checkbox"></label>
+  <div class="lab-sep"></div>
+  <dl class="readout" id="readout"></dl>
+  <p class="lab-note">Deep links<br>
+    <code>?theme=light&amp;unit=88</code><br>
+    <code>?heads=quiet&amp;grid=on&amp;job=on</code><br>
+    <code>?stress=3&amp;filter=actions</code>
+  </p>
+</aside>
+
+<div class="toast" id="toast" aria-hidden="true"></div>
+<pre id="probe" hidden></pre>
+<script>
+'use strict'
+
+/* ── mock data ──────────────────────────────────────────────────────────── */
+const ICONS = {
+  box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4V8z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>',
+  bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/>',
+  folder: '<path d="M3 7h7l2 3h9v9H3V7z"/>',
+  link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1.6 1.6"/><path d="M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1.6-1.6"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+  bell: '<path d="M6 16h12l-1.5-2.5V9a4.5 4.5 0 00-9 0v4.5L6 16z"/><path d="M10 18a2 2 0 004 0"/>',
+  play: '<path d="M8 5l11 7-11 7V5z"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/>',
+  activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  server: '<rect x="4" y="4" width="16" height="6"/><rect x="4" y="14" width="16" height="6"/><path d="M8 7h.01M8 17h.01"/>',
+}
+const icon = (name) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.box}</svg>`
+
+const KIND_LABEL = {
+  service: 'Services',
+  launcher: 'Browsers',
+  action: 'Actions',
+  project: 'Projects',
+  link: 'Links',
+}
+const FILTER_SLUG = {
+  services: 'service',
+  browsers: 'launcher',
+  actions: 'action',
+  projects: 'project',
+  links: 'link',
+}
+
+const GROUPS = {
+  control: {
+    name: 'Control plane',
+    aside: '9 nodes',
+    tiles: [
+      { ref: 'node/cp-01', kind: 'service', size: '2x2', name: 'API 01', verb: 'OPEN', state: 'up', figure: '4h 12m', icon: 'box' },
+      { ref: 'node/cp-02', kind: 'service', size: '2x2', name: 'API 02', verb: 'OPEN', state: 'up', figure: '4h 12m', icon: 'box' },
+      { ref: 'node/cp-03', kind: 'service', size: '2x2', name: 'API 03', verb: 'OPEN', state: 'up', figure: '4h 11m', icon: 'box' },
+      { ref: 'node/cp-04', kind: 'service', size: '2x2', name: 'API 04', verb: 'RESTART', state: 'stuck', figure: '1:12', icon: 'box' },
+      { ref: 'node/lb-01', kind: 'service', size: '1x1', name: 'LB 01', verb: 'OPEN', state: 'up', icon: 'globe' },
+      { ref: 'node/lb-02', kind: 'service', size: '1x1', name: 'LB 02', verb: 'OPEN', state: 'up', icon: 'globe' },
+      { ref: 'node/lb-03', kind: 'service', size: '1x1', name: 'LB 03', verb: 'OPEN', state: 'up', icon: 'globe' },
+      { ref: 'node/lb-04', kind: 'service', size: '1x1', name: 'LB 04', verb: 'OPEN', state: 'warn', icon: 'globe' },
+      { ref: 'node/edge-01', kind: 'service', size: '4x2', name: 'Edge proxy', verb: 'OPEN', state: 'up', figure: '12h 04m', icon: 'globe', content: 'tls · 120 req/s', detail: '' },
+    ],
+  },
+  workers: {
+    name: 'Workers',
+    aside: '8 nodes',
+    tiles: [
+      { ref: 'node/w-01', kind: 'service', size: '2x2', name: 'Worker 01', verb: 'DRAIN', state: 'up', figure: '3h 02m', icon: 'box' },
+      { ref: 'node/w-02', kind: 'service', size: '2x2', name: 'Worker 02', verb: 'DRAIN', state: 'up', figure: '3h 02m', icon: 'box' },
+      { ref: 'node/w-03', kind: 'service', size: '2x2', name: 'Worker 03', verb: 'DRAIN', state: 'starting', figure: '0:08', icon: 'box', progress: .72 },
+      { ref: 'node/w-04', kind: 'service', size: '2x2', name: 'Worker 04', verb: 'DRAIN', state: 'plain', detail: 'decommissioned', icon: 'box', disabled: true },
+      { ref: 'node/w-05', kind: 'service', size: '1x1', name: 'W 05', verb: 'OPEN', state: 'up', icon: 'box' },
+      { ref: 'node/w-06', kind: 'service', size: '1x1', name: 'W 06', verb: 'OPEN', state: 'up', icon: 'box' },
+      { ref: 'node/w-07', kind: 'service', size: '1x1', name: 'W 07', verb: 'OPEN', state: 'warn', icon: 'box' },
+      { ref: 'node/w-08', kind: 'service', size: '1x1', name: 'W 08', verb: 'OPEN', state: 'down', icon: 'box' },
+    ],
+  },
+  browsers: {
+    name: 'Browsers',
+    aside: '5 apps',
+    tiles: [
+      { ref: 'launcher/chrome', kind: 'launcher', size: '2x2', name: 'Chrome', verb: 'LAUNCH', state: 'up', figure: 'running 1h', icon: 'globe' },
+      { ref: 'launcher/firefox', kind: 'launcher', size: '2x2', name: 'Firefox', verb: 'LAUNCH', state: 'up', figure: 'running 40m', icon: 'globe' },
+      { ref: 'launcher/safari', kind: 'launcher', size: '1x1', name: 'Safari', verb: 'LAUNCH', state: 'warn', icon: 'globe' },
+      { ref: 'launcher/edge', kind: 'launcher', size: '1x1', name: 'Edge', verb: 'LAUNCH', state: 'down', icon: 'globe' },
+      { ref: 'launcher/brave', kind: 'launcher', size: '1x1', name: 'Brave', verb: 'LAUNCH', state: 'plain', icon: 'globe', inapplicable: true },
+    ],
+  },
+  jobs: {
+    name: 'Jobs',
+    aside: '2 jobs',
+    tiles: [
+      { ref: 'job/backup', kind: 'action', size: '4x2', name: 'Backup volumes', verb: 'TAIL', state: 'starting', figure: '0:03', icon: 'play', content: 'volumes 3 of 7', progress: .42 },
+      { ref: 'job/cleanup', kind: 'action', size: '4x2', name: 'Cleanup logs', verb: 'VIEW', state: 'plain', detail: 'succeeded · 2m ago', icon: 'clock', content: 'logs · 40 days' },
+    ],
+  },
+  active: {
+    name: 'Active',
+    aside: '4 items',
+    tiles: [
+      { ref: 'project/metro', kind: 'project', size: '4x4', name: 'Metro board', verb: 'OPEN', state: 'plain', detail: 'folder ~/metro', icon: 'folder', content: '3 open issues · 2 reviews\n#41 Fix lane packing\n#38 Review tile scale\n#36 Land pan memory', content2: 'branch tool/metro · updated 2m ago' },
+      { ref: 'project/favoritos', kind: 'project', size: '4x2', name: 'Favoritos', verb: 'OPEN', state: 'plain', detail: 'folder ~/favoritos', icon: 'folder', content: '2 open issues' },
+      { ref: 'project/scratch', kind: 'project', size: '1x1', name: 'Scratch', verb: 'OPEN', state: 'plain', icon: 'folder' },
+      { ref: 'project/archive', kind: 'project', size: '1x1', name: 'Archive', verb: 'OPEN', state: 'plain', icon: 'folder' },
+    ],
+  },
+  links: {
+    name: 'Shortcuts',
+    aside: '5 marks',
+    tiles: [
+      { ref: 'link/docs', kind: 'link', size: 'xs', name: 'Docs', verb: 'OPEN', state: 'plain', icon: 'link' },
+      { ref: 'link/grafana', kind: 'link', size: 'xs', name: 'Grafana', verb: 'OPEN', state: 'plain', icon: 'activity' },
+      { ref: 'link/jira', kind: 'link', size: 'xs', name: 'Jira', verb: 'OPEN', state: 'plain', icon: 'layers' },
+      { ref: 'link/github', kind: 'link', size: 'xs', name: 'GitHub', verb: 'OPEN', state: 'plain', icon: 'box' },
+      { ref: 'link/drive', kind: 'link', size: 'xs', name: 'Drive', verb: 'OPEN', state: 'plain', icon: 'folder' },
+    ],
+  },
+}
+
+const BARE = {
+  'tool/alerts': { ref: 'tool/alerts', kind: 'service', size: '1x1', name: 'Alerts', verb: 'OPEN', state: 'warn', icon: 'bell' },
+}
+
+const LANES = [
+  { id: 'compute', name: 'Compute', items: [{ group: 'control' }, { group: 'workers' }] },
+  { id: 'browsers', items: [{ group: 'browsers' }] },
+  { id: 'tools', name: 'Tools', items: [{ group: 'jobs' }, { tile: 'tool/alerts' }] },
+  { id: 'projects', name: 'Projects', items: [{ group: 'active' }] },
+  { id: 'links', items: [{ group: 'links' }] },
+]
+
+const STRESS = [
+  { name: 'Index shards', content: 'shards 4', figure: 'queued' },
+  { name: 'Vacuum', content: 'table 12', figure: 'queued' },
+  { name: 'Restic', content: 'snapshot 88', figure: 'queued' },
+  { name: 'Reindex', content: 'docs 1.2k', figure: 'queued' },
+  { name: 'Rotate logs', content: 'logs · 7d', figure: 'queued' },
+  { name: 'Rebuild cache', content: 'keys 402', figure: 'queued' },
+]
+
+const STATE_WORD = {
+  up: 'up', starting: 'starting', stopping: 'stopping',
+  stuck: 'stuck', down: 'down', warn: 'attention', plain: '',
+}
+
+/* ── ui state ───────────────────────────────────────────────────────────── */
+const S = {
+  theme: 'dark',
+  heads: 'full',
+  unitMode: 'auto',
+  unit: 80,
+  laneGap: 'auto',
+  filter: 'all',
+  stress: 0,
+  live: true,
+  grid: false,
+  job: false,
+  memory: false,
+  projects: true,
+  lab: false,
+}
+
+const $ = (sel, root = document) => root.querySelector(sel)
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const clone = (v) => JSON.parse(JSON.stringify(v))
+
+const typeFilter = $('#typeFilter')
+const labFilter = $('#labFilter')
+const labProjects = $('#labProjects')
+const labTheme = $('#labTheme')
+const labHeads = $('#labHeads')
+const labUnitMode = $('#labUnitMode')
+const labUnit = $('#labUnit')
+const labLaneGap = $('#labLaneGap')
+const labStress = $('#labStress')
+const labGrid = $('#labGrid')
+const labLive = $('#labLive')
+const labJob = $('#labJob')
+const labMemory = $('#labMemory')
+const lab = $('#lab')
+const labClose = $('#labClose')
+const actLab = $('#actLab')
+const actTheme = $('#actTheme')
+const actRefresh = $('#actRefresh')
+const actMonitor = $('#actMonitor')
+const boardView = $('#boardView')
+const boardPan = $('#boardPan')
+const scroller = $('#scroller')
+const lanesEl = $('#lanesEl')
+const panThumb = $('#panThumb')
+const readout = $('#readout')
+const toastEl = $('#toast')
+const probe = $('#probe')
+const headDot = $('#headDot')
+const jobStrip = $('#jobStrip')
+const jobElapsed = $('#jobElapsed')
+const jobLink = $('#jobLink')
+
+/* ── deep links ─────────────────────────────────────────────────────────── */
+function readParams() {
+  const p = new URLSearchParams(location.search)
+  if (p.get('theme') === 'light' || p.get('theme') === 'dark') S.theme = p.get('theme')
+  if (p.get('heads') === 'quiet' || p.get('heads') === 'full') S.heads = p.get('heads')
+  const unit = Number(p.get('unit'))
+  if (unit >= 56 && unit <= 104 && unit % 4 === 0) { S.unitMode = 'manual'; S.unit = unit }
+  const lg = p.get('lanegap')
+  if (lg === '0.5' || lg === '1' || lg === '1.5' || lg === 'auto') S.laneGap = lg
+  const stress = Number(p.get('stress'))
+  if (stress >= 0 && stress <= 6) S.stress = stress
+  if (p.get('projects') === 'off') S.projects = false
+  if (p.get('grid') === 'on') S.grid = true
+  if (p.get('live') === 'off') S.live = false
+  if (p.get('job') === 'on') S.job = true
+  if (p.get('memory') === 'on') S.memory = true
+  const f = p.get('filter')
+  if (f && f !== 'all' && (FILTER_SLUG[f] || KIND_LABEL[f])) S.filter = FILTER_SLUG[f] || f
+  if (p.get('lab') === 'on') S.lab = true
+}
+
+function writeParams() {
+  const p = new URLSearchParams()
+  if (S.theme !== 'dark') p.set('theme', S.theme)
+  if (S.heads !== 'full') p.set('heads', S.heads)
+  if (S.unitMode === 'manual') p.set('unit', String(S.unit))
+  if (S.laneGap !== 'auto') p.set('lanegap', S.laneGap)
+  if (S.stress) p.set('stress', String(S.stress))
+  if (!S.projects) p.set('projects', 'off')
+  if (S.grid) p.set('grid', 'on')
+  if (!S.live) p.set('live', 'off')
+  if (S.job) p.set('job', 'on')
+  if (S.memory) p.set('memory', 'on')
+  if (S.filter !== 'all') {
+    const slug = Object.keys(FILTER_SLUG).find((k) => FILTER_SLUG[k] === S.filter)
+    p.set('filter', slug || S.filter)
+  }
+  if (S.lab) p.set('lab', 'on')
+  const q = p.toString()
+  try {
+    history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}`)
+  } catch { /* file:// in a strict browser: links still work on reload */ }
+}
+
+/* ── layout ─────────────────────────────────────────────────────────────── */
+function buildLanes() {
+  const groups = clone(GROUPS)
+  if (!S.projects) delete groups.active
+  if (S.stress) {
+    for (let i = 0; i < S.stress; i++) {
+      const spec = STRESS[i]
+      groups.jobs.tiles.push({
+        ref: `job/stress-${i + 1}`, kind: 'action', size: '4x2', name: spec.name,
+        verb: 'TAIL', state: 'plain', detail: spec.figure, icon: 'play',
+        content: spec.content,
+      })
+    }
+    groups.jobs.aside = `${2 + S.stress} jobs`
+  }
+
+  const keep = (t) => S.filter === 'all' || t.kind === S.filter
+  const lanes = []
+  for (const lane of LANES) {
+    if (lane.id === 'projects' && !S.projects) continue
+    const items = []
+    for (const item of lane.items) {
+      if (item.tile) {
+        const t = BARE[item.tile]
+        if (t && keep(t)) items.push({ id: 'bare', name: null, aside: '', tiles: [clone(t)] })
+      } else {
+        const g = groups[item.group]
+        if (!g) continue
+        const tiles = g.tiles.filter(keep)
+        if (!tiles.length) continue
+        items.push({ id: item.group, name: g.name || null, aside: g.aside || '', tiles })
+      }
+    }
+    if (!items.length) continue
+    lanes.push({ id: lane.id, name: lane.name || null, items })
+  }
+  return lanes
+}
+
+function groupState(tiles) {
+  const s = tiles.map((t) => t.state || 'plain')
+  if (s.includes('stuck')) return 'stuck'
+  if (s.includes('starting')) return 'starting'
+  if (s.includes('stopping')) return 'stopping'
+  if (s.includes('warn')) return 'warn'
+  const up = s.filter((x) => x === 'up').length
+  const rest = s.filter((x) => x !== 'up' && x !== 'plain').length
+  if (up && rest) return 'partial'
+  if (up) return 'up'
+  return 'down'
+}
+
+function overallState(lanes) {
+  const tiles = lanes.flatMap((l) => l.items.flatMap((i) => i.tiles))
+  const s = tiles.map((t) => t.state || 'plain')
+  if (s.includes('stuck')) return 'stuck'
+  if (s.includes('starting') || s.includes('stopping')) return 'starting'
+  if (s.includes('warn')) return 'warn'
+  const up = s.filter((x) => x === 'up').length
+  const rest = s.filter((x) => x !== 'up' && x !== 'plain' && x !== 'warn').length
+  if (up && !rest) return 'up'
+  if (up) return 'partial'
+  return 'down'
+}
+
+/* ── geometry ───────────────────────────────────────────────────────────── */
+const PAN_FOOT = 36
+const SIZES = { xs: [1, 1], '1x1': [2, 2], '2x2': [4, 4], '4x2': [8, 4], '4x4': [8, 8] }
+const DOC = {
+  '390x844': { u: 64, rows: 9 },
+  '800x600': { u: 64, rows: 6 },
+  '1024x768': { u: 64, rows: 8 },
+  '1440x900': { u: 80, rows: 8 },
+  '1680x1050': { u: 72, rows: 11 },
+  '1920x1080': { u: 80, rows: 10 },
+  '2560x1440': { u: 80, rows: 14 },
+}
+
+function floorFor(vw) {
+  if (vw < 700) return 1
+  if (vw < 1024) return 2
+  if (vw < 1680) return 3
+  if (vw < 2400) return 4
+  return 5
+}
+
+function geomFor(u, vw, anyLaneName, anyGroupName, panW, panH) {
+  const gap = Math.round(u / 8)
+  const half = (u - gap) / 2
+  const laneWidth = 4 * u + 3 * gap
+  const ratio = S.laneGap === 'auto' ? (vw >= 1200 ? 1 : 0.5) : Number(S.laneGap)
+  const laneGap = Math.round(u * ratio)
+  const groupGap = Math.round(u / 2)
+  const headH = 0.345 * u
+  const laneHeadH = anyLaneName ? 0.3 * u : 0
+  const height = Math.max(panH - PAN_FOOT - laneHeadH, u)
+  const maxRows = Math.max(1, Math.floor((height - headH + gap) / (u + gap)))
+  const available = Math.max(panW - 4, 240)
+  const laneStep = laneWidth + laneGap
+  const whole = Math.max(1, Math.floor((available + laneGap) / laneStep))
+  const part = clamp((available - whole * laneStep) / laneWidth, 0, 1)
+  const floor = floorFor(vw)
+  return {
+    u, gap, half, laneWidth, laneGap, groupGap, headH, laneHeadH,
+    maxRows, available, estimate: whole + part, target: floor + 0.1, floor,
+    anyHead: anyGroupName, panW, panH, height, visible: null,
+  }
+}
+
+function measureGeom(lanes) {
+  const vw = innerWidth
+  const vh = innerHeight
+  const panW = scroller.clientWidth
+  const panH = scroller.clientHeight
+  const anyLaneName = lanes.some((l) => l.name)
+  const anyGroupName = lanes.some((l) => l.items.some((i) => i.name))
+  let u
+  if (S.unitMode === 'manual') {
+    u = clamp(Math.round(S.unit / 4) * 4, 56, 104)
+  } else {
+    u = clamp(Math.round(Math.min(vw / 16, vh / 11) / 8) * 8, 64, 80)
+    let guard = 0
+    while (u > 64 && guard++ < 16) {
+      const test = geomFor(u, vw, anyLaneName, anyGroupName, panW, panH)
+      if (test.estimate + 1e-9 >= test.target) break
+      u -= 4
+    }
+  }
+  return geomFor(u, vw, anyLaneName, anyGroupName, panW, panH)
+}
+
+/* ── packing ────────────────────────────────────────────────────────────── */
+function demote(size, rows) {
+  if (size === '4x4') return rows >= 4 ? '4x4' : rows >= 2 ? '2x2' : '1x1'
+  if (size === '4x2' || size === '2x2') return rows >= 2 ? size : '1x1'
+  return size
+}
+
+function packSlice(tiles, maxHalfRows) {
+  const occ = Array.from({ length: maxHalfRows }, () => new Array(8).fill(false))
+  const placed = []
+  let i = 0
+  for (; i < tiles.length; i++) {
+    const t = tiles[i]
+    const [w, h] = SIZES[t.size]
+    if (h > maxHalfRows) break
+    let spot = null
+    for (let r = 0; r <= maxHalfRows - h && !spot; r++) {
+      for (let x = 0; x <= 8 - w; x++) {
+        let ok = true
+        for (let dy = 0; dy < h && ok; dy++) {
+          for (let dx = 0; dx < w; dx++) {
+            if (occ[r + dy][x + dx]) { ok = false; break }
+          }
+        }
+        if (ok) { spot = { r, x }; break }
+      }
+    }
+    if (!spot) break
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) occ[spot.r + dy][spot.x + dx] = true
+    }
+    placed.push({ ...t, x: spot.x, r: spot.r, w, h })
+  }
+  let used = 0
+  for (const p of placed) used = Math.max(used, p.r + p.h)
+  return { placed, used, rest: tiles.slice(i) }
+}
+
+function packAll(tiles, maxHalfRows) {
+  const out = []
+  let rest = tiles
+  let guard = 0
+  while (rest.length && guard++ < 60) {
+    const slice = packSlice(rest, maxHalfRows)
+    if (!slice.placed.length) break
+    out.push(slice)
+    rest = slice.rest
+  }
+  return out
+}
+
+function packBoard(lanes, g) {
+  const { u, gap, half, groupGap, headH, maxRows, anyHead } = g
+  const Hcap = maxRows * u + (maxRows - 1) * gap
+  const reserve = anyHead ? headH : 0
+  const freshHalf = Math.max(2, Math.floor((Hcap - reserve + gap) / (half + gap)))
+  const px = (k) => (k > 0 ? k * half + (k - 1) * gap : 0)
+
+  return lanes.map((lane) => {
+    const columns = []
+    let col = { fragments: [], used: 0 }
+    const close = () => {
+      if (col && col.fragments.length) columns.push(col)
+      col = null
+    }
+    const open = () => { col = { fragments: [], used: 0 } }
+    open()
+
+    for (const item of lane.items) {
+      const tiles = item.tiles.map((t) => {
+        // The doc's fallback table is height-only. A named fragment's head also
+        // costs room, so at tiny windows a 2x2 can still be too tall for a fresh
+        // slice; step one more size down instead of dropping the tile.
+        let size = demote(t.size, maxRows)
+        while (SIZES[size][1] > freshHalf) {
+          if (size === '4x4') size = '2x2'
+          else if (size === '2x2' || size === '4x2') size = '1x1'
+          else break
+        }
+        return { ...t, size }
+      })
+      const slices = packAll(tiles, freshHalf)
+      if (!slices.length) continue
+
+      const named = !!item.name
+      const dot = groupState(item.tiles)
+      const make = (slice, continued) => ({
+        id: item.id,
+        kind: 'group',
+        name: named ? item.name : null,
+        aside: named ? item.aside : '',
+        dot: named ? dot : null,
+        head: named,
+        reserve,
+        continued,
+        used: slice.used,
+        tiles: slice.placed,
+      })
+      const cost = (slice) => reserve + px(slice.used)
+
+      if (slices.length === 1) {
+        const frag = make(slices[0], false)
+        const h = cost(slices[0])
+        if (!col.fragments.length) {
+          col.fragments.push(frag)
+          col.used = h
+        } else if (col.used + groupGap + h <= Hcap + 0.01) {
+          col.fragments.push(frag)
+          col.used += groupGap + h
+        } else {
+          close()
+          open()
+          col.fragments.push(frag)
+          col.used = h
+        }
+      } else {
+        if (col.fragments.length) close()
+        slices.forEach((slice, i) => {
+          if (i > 0) close()
+          if (!col) open()
+          col.fragments.push(make(slice, i > 0))
+          col.used = cost(slice)
+        })
+      }
+    }
+    close()
+    return { lane, columns }
+  })
+}
+
+/* ── painting ───────────────────────────────────────────────────────────── */
+function tileHtml(t) {
+  const xs = t.size === 'xs'
+  const word = STATE_WORD[t.state] || ''
+  const live = t.state && t.state !== 'plain'
+  const status = live
+    ? `<span class="tile-status"><span class="tile-light" aria-hidden="true"></span><b>${esc(word)}</b>${t.figure ? `<span>${esc(t.figure)}</span>` : ''}</span>`
+    : (t.detail ? `<span class="tile-detail">${esc(t.detail)}</span>` : '')
+  const aria = [t.name, t.verb, live ? word : '', t.figure || t.detail || ''].filter(Boolean).join(' · ')
+  const attrs = `style="grid-column:${t.x + 1}/span ${t.w};grid-row:${t.r + 1}/span ${t.h}"`
+  const dis = t.disabled ? ' disabled' : t.inapplicable ? ' aria-disabled="true"' : ''
+
+  return `<button class="metro-tile" data-size="${t.size}" data-tone="${t.state || 'plain'}" data-kind="${t.kind}" data-busy="${t.state === 'starting' || t.state === 'stopping'}" ${attrs} aria-label="${esc(aria)}${t.inapplicable ? ' · unavailable' : ''}" title="${esc(aria)}${t.inapplicable ? ' · unavailable' : ''}"${dis}>
+    <span class="tile-top">
+      <span class="tile-icon">${icon(t.icon)}</span>
+      ${!xs && t.verb ? `<span class="tile-verb">${esc(t.verb)}</span>` : ''}
+    </span>
+    ${t.content ? `<span class="tile-content">${esc(t.content)}</span>` : ''}
+    ${t.content2 ? `<span class="tile-content second">${esc(t.content2)}</span>` : ''}
+    ${xs ? '' : `<span class="tile-foot"><span class="tile-name">${esc(t.name)}</span>${status}</span>`}
+    ${t.progress ? `<span class="tile-progress" aria-hidden="true"><i style="width:${Math.round(t.progress * 100)}%"></i></span>` : ''}
+  </button>`
+}
+
+function fragHtml(f) {
+  const head = f.head
+    ? `<header class="group-head">
+        <span class="group-dot" data-state="${f.dot}" aria-hidden="true"></span>
+        <h3 class="group-title">${f.continued ? '<span class="continued" aria-hidden="true">↳</span>' : ''}${esc(f.name)}</h3>
+        ${f.aside ? `<span class="group-aside">${esc(f.aside)}</span>` : ''}
+        <button class="kebab" data-group="${esc(f.name)}" aria-label="Menu for ${esc(f.name)}">⋯</button>
+      </header>`
+    : f.reserve > 0
+      ? '<div class="group-head spacer" aria-hidden="true"></div>'
+      : ''
+  return `<div class="board-fragment">
+    ${head}
+    <div class="fragment-grid" style="grid-template-rows: repeat(${f.used}, var(--half))">
+      ${f.tiles.map(tileHtml).join('')}
+    </div>
+  </div>`
+}
+
+function paintBoard(packed, g) {
+  const root = boardView
+  const vars = {
+    '--u': `${g.u}px`,
+    '--gap': `${g.gap}px`,
+    '--half': `${g.half}px`,
+    '--lane-width': `${g.laneWidth}px`,
+    '--lane-gap': `${g.laneGap}px`,
+    '--group-gap': `${g.groupGap}px`,
+    '--head-h': `${g.headH}px`,
+    '--lane-head-h': `${g.laneHeadH}px`,
+  }
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+  root.dataset.heads = S.heads
+  root.dataset.theme = S.theme
+  root.classList.toggle('grid-on', S.grid)
+  root.classList.toggle('live-off', !S.live)
+
+  lanesEl.innerHTML = packed.map(({ lane, columns }, li) => {
+    const name = lane.name
+      ? `<span class="lane-name">${esc(lane.name)}</span>`
+      : '<span class="lane-name" aria-hidden="true"></span>'
+    const firstNamed = lane.items.find((it) => it.name)
+    const ariaLane = lane.name || (firstNamed && firstNamed.name) || `Lane ${li + 1}`
+    return `<section class="board-lane" aria-label="${esc(ariaLane)}">
+      ${name}
+      <div class="lane-columns">${columns.map((col) => `<div class="lane-column">${col.fragments.map(fragHtml).join('')}</div>`).join('')}</div>
+    </section>`
+  }).join('')
+}
+
+const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
+
+function updateReadout(g, packed) {
+  const doc = DOC[`${innerWidth}x${innerHeight}`]
+  const docLine = doc
+    ? `<dt>doc says</dt><dd class="${g.u === doc.u && g.maxRows === doc.rows ? 'good' : 'bad'}">u${doc.u} · ${doc.rows} rows ${g.u === doc.u && g.maxRows === doc.rows ? '✓' : `(got ${g.u}/${g.maxRows})`}</dd>`
+    : ''
+  readout.innerHTML = `
+    <dt>viewport</dt><dd>${innerWidth}×${innerHeight}</dd>
+    <dt>pan</dt><dd>${g.panW}×${g.panH}</dd>
+    <dt>tier / target</dt><dd>${g.floor} · ${g.target.toFixed(1)}</dd>
+    <dt>unit</dt><dd>${g.u}${S.unitMode === 'manual' ? ' manual' : ''}</dd>
+    <dt>gap / half</dt><dd>${g.gap} / ${fmt(g.half)}</dd>
+    <dt>lane gap / width</dt><dd>${g.laneGap} / ${fmt(g.laneWidth)}</dd>
+    <dt>group gap / head</dt><dd>${g.groupGap} / ${fmt(g.headH)}</dd>
+    <dt>rows / column</dt><dd>${g.maxRows} / ${fmt(g.maxRows * g.u + (g.maxRows - 1) * g.gap)}</dd>
+    <dt>estimate</dt><dd>${g.estimate.toFixed(2)}</dd>
+    <dt>visible</dt><dd>${g.visible == null ? '—' : g.visible.toFixed(2)}</dd>
+    <dt>columns</dt><dd>${packed.map((p) => p.columns.length).join(' / ')}</dd>
+    ${docLine}
+  `
+}
+
+/* ── pan ────────────────────────────────────────────────────────────────── */
+let thumbTimer = 0
+let saveTimer = 0
+let restored = false
+
+function laneStarts() {
+  return $$('.board-lane', lanesEl).map((el) => el.offsetLeft)
+}
+
+function updatePanChrome() {
+  const max = scroller.scrollWidth - scroller.clientWidth
+  const x = scroller.scrollLeft
+  const fade = max <= 1 ? 'none' : x <= 1 ? 'end' : x >= max - 1 ? 'start' : 'middle'
+  boardPan.dataset.fade = fade
+
+  if (max <= 1) {
+    panThumb.style.width = '0px'
+    panThumb.classList.remove('show')
+    return
+  }
+  const track = scroller.clientWidth - 36
+  const ratio = scroller.clientWidth / scroller.scrollWidth
+  const width = Math.max(28, Math.min(track, ratio * track))
+  panThumb.style.width = `${width}px`
+  panThumb.style.left = `${18 + (x / max) * (track - width)}px`
+}
+
+function showThumb() {
+  if (scroller.scrollWidth - scroller.clientWidth <= 1) return
+  panThumb.classList.add('show')
+  clearTimeout(thumbTimer)
+  thumbTimer = setTimeout(() => panThumb.classList.remove('show'), 900)
+}
+
+function savePan() {
+  if (!S.memory) return
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth)
+    localStorage.setItem('metro:pan', String(clamp(scroller.scrollLeft, 0, max)))
+  }, 160)
+}
+
+function restorePan() {
+  if (!S.memory) return
+  const raw = Number(localStorage.getItem('metro:pan'))
+  if (!Number.isFinite(raw) || raw <= 0) return
+  const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth)
+  scroller.scrollLeft = clamp(raw, 0, max)
+}
+
+scroller.addEventListener('scroll', () => {
+  updatePanChrome()
+  showThumb()
+  savePan()
+}, { passive: true })
+
+scroller.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+  if (!d) return
+  e.preventDefault()
+  scroller.scrollLeft += d
+}, { passive: false })
+
+scroller.addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  const motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  if (e.key === 'Home') return scroller.scrollTo({ left: 0, behavior: motion })
+  if (e.key === 'End') return scroller.scrollTo({ left: scroller.scrollWidth, behavior: motion })
+  const starts = laneStarts()
+  if (!starts.length) return
+  const dir = e.key === 'ArrowRight' ? 1 : -1
+  const x = scroller.scrollLeft
+  let target
+  if (dir > 0) target = starts.find((v) => v > x + 4)
+  else target = [...starts].reverse().find((v) => v < x - 4)
+  if (target == null) target = dir > 0 ? starts[starts.length - 1] : 0
+  scroller.scrollTo({ left: target, behavior: motion })
+})
+
+/* ── visible coverage ───────────────────────────────────────────────────── */
+function measureVisible() {
+  const rect = scroller.getBoundingClientRect()
+  const left = rect.left
+  const right = rect.right
+  let total = 0
+  for (const col of $$('.lane-column', lanesEl)) {
+    const r = col.getBoundingClientRect()
+    const overlap = Math.min(r.right, right) - Math.max(r.left, left)
+    if (overlap > 0) total += Math.min(overlap / r.width, 1)
+  }
+  return total
+}
+
+/* ── lab ────────────────────────────────────────────────────────────────── */
+function presentKinds() {
+  const kinds = new Set()
+  const groups = Object.values(GROUPS)
+  for (const g of groups) for (const t of g.tiles) kinds.add(t.kind)
+  for (const t of Object.values(BARE)) kinds.add(t.kind)
+  if (!S.projects) kinds.delete('project')
+  return [...kinds]
+}
+
+function refreshFilterOptions() {
+  const kinds = presentKinds()
+  const html = `<option value="all">All types</option>` +
+    kinds.map((k) => `<option value="${k}">${KIND_LABEL[k] || k}</option>`).join('')
+  typeFilter.innerHTML = html
+  labFilter.innerHTML = html
+  if (S.filter !== 'all' && !kinds.includes(S.filter)) S.filter = 'all'
+  typeFilter.value = S.filter
+  labFilter.value = S.filter
+}
+
+function syncLab() {
+  labTheme.value = S.theme
+  labHeads.value = S.heads
+  labUnitMode.value = S.unitMode
+  labUnit.value = S.unit
+  labUnit.disabled = S.unitMode === 'auto'
+  labLaneGap.value = S.laneGap
+  labStress.value = S.stress
+  labProjects.checked = S.projects
+  labLive.checked = S.live
+  labGrid.checked = S.grid
+  labJob.checked = S.job
+  labMemory.checked = S.memory
+  typeFilter.value = S.filter
+  labFilter.value = S.filter
+  lab.hidden = !S.lab
+  actLab.setAttribute('aria-pressed', String(S.lab))
+}
+
+function commit(rerender = true) {
+  writeParams()
+  syncLab()
+  if (rerender) render()
+}
+
+let lastU = 80
+function render() {
+  const lanes = buildLanes()
+  const g = measureGeom(lanes)
+  lastU = g.u
+  if (S.unitMode === 'auto') labUnit.value = g.u
+  const packed = packBoard(lanes, g)
+  const keepLeft = scroller.scrollLeft
+  paintBoard(packed, g)
+  scroller.scrollLeft = keepLeft
+
+  requestAnimationFrame(() => {
+    if (!restored) { restored = true; restorePan() }
+    g.visible = measureVisible()
+    updatePanChrome()
+    updateReadout(g, packed)
+    headDot.dataset.state = overallState(lanes)
+    probe.textContent = JSON.stringify({
+      vw: innerWidth, vh: innerHeight, u: g.u, gap: g.gap, rows: g.maxRows,
+      laneWidth: g.laneWidth, laneGap: g.laneGap, estimate: +g.estimate.toFixed(3),
+      visible: +g.visible.toFixed(3), columns: packed.map((p) => p.columns.length),
+      error: window.__err || null,
+    })
+  })
+}
+
+/* ── events ─────────────────────────────────────────────────────────────── */
+let toastTimer = 0
+function toast(text) {
+  toastEl.textContent = text
+  toastEl.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800)
+}
+
+let openMenuEl = null
+function closeMenu() {
+  if (openMenuEl) { openMenuEl.remove(); openMenuEl = null }
+}
+function openMenu(btn) {
+  closeMenu()
+  const r = btn.getBoundingClientRect()
+  const menu = document.createElement('div')
+  menu.className = 'kebab-menu'
+  menu.setAttribute('role', 'menu')
+  menu.style.cssText = `position:fixed;z-index:60;top:${r.bottom + 4}px;left:${Math.max(8, r.right - 132)}px;min-width:132px;padding:4px;background:var(--panel);border:1px solid var(--panel-border);border-radius:6px;box-shadow:0 14px 30px -18px rgba(0,0,0,.7);font-size:12px`
+  menu.innerHTML = ['Rename', 'Duplicate', 'Hide group'].map((label) =>
+    `<button role="menuitem" style="display:block;width:100%;text-align:left;padding:6px 8px;border:0;border-radius:4px;background:transparent;color:var(--page-ink);font:inherit;cursor:pointer">${label}</button>`
+  ).join('')
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('[role=menuitem]')) { toast(`${e.target.textContent} · ${btn.dataset.group}`); closeMenu() }
+  })
+  document.body.appendChild(menu)
+  openMenuEl = menu
+  menu.querySelector('button')?.focus()
+}
+document.addEventListener('click', (e) => {
+  if (openMenuEl && !e.target.closest('.kebab-menu') && !e.target.closest('.kebab')) closeMenu()
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu() })
+
+lanesEl.addEventListener('click', (e) => {
+  const kebab = e.target.closest('.kebab')
+  if (kebab) { e.stopPropagation(); openMenu(kebab); return }
+  const tile = e.target.closest('.metro-tile')
+  if (!tile || tile.disabled) return
+  toast(tile.getAttribute('aria-label') || 'Tile')
+})
+
+function applyTheme() {
+  document.documentElement.dataset.theme = S.theme
+  boardView.dataset.theme = S.theme
+}
+
+/* lab controls */
+typeFilter.addEventListener('change', () => { S.filter = typeFilter.value; commit() })
+labFilter.addEventListener('change', () => { S.filter = labFilter.value; commit() })
+labProjects.addEventListener('change', () => {
+  S.projects = labProjects.checked
+  if (!S.projects && S.filter === 'project') S.filter = 'all'
+  refreshFilterOptions()
+  commit()
+})
+labTheme.addEventListener('change', () => { S.theme = labTheme.value; applyTheme(); commit(false) })
+labHeads.addEventListener('change', () => { S.heads = labHeads.value; commit() })
+labUnitMode.addEventListener('change', () => {
+  if (labUnitMode.value === 'manual') S.unit = lastU
+  S.unitMode = labUnitMode.value
+  commit()
+})
+labUnit.addEventListener('input', () => {
+  S.unit = Number(labUnit.value)
+  if (S.unitMode !== 'manual') { S.unitMode = 'manual'; labUnitMode.value = 'manual' }
+  commit()
+})
+labLaneGap.addEventListener('change', () => { S.laneGap = labLaneGap.value; commit() })
+labStress.addEventListener('input', () => { S.stress = Number(labStress.value); commit() })
+labGrid.addEventListener('change', () => { S.grid = labGrid.checked; commit() })
+labLive.addEventListener('change', () => {
+  S.live = labLive.checked
+  boardView.classList.toggle('live-off', !S.live)
+  commit(false)
+})
+labMemory.addEventListener('change', () => { S.memory = labMemory.checked; commit(false) })
+labJob.addEventListener('change', () => {
+  S.job = labJob.checked
+  if (S.job) startJob(); else stopJob()
+  commit()
+})
+actLab.addEventListener('click', () => {
+  S.lab = !S.lab
+  syncLab()
+  writeParams()
+})
+labClose.addEventListener('click', () => {
+  S.lab = false
+  syncLab()
+  writeParams()
+})
+actTheme.addEventListener('click', () => {
+  S.theme = S.theme === 'dark' ? 'light' : 'dark'
+  labTheme.value = S.theme
+  applyTheme()
+  commit(false)
+})
+actRefresh.addEventListener('click', () => { render(); toast('Refreshed · mock data') })
+actMonitor.addEventListener('click', () => toast('Monitor · not part of the board'))
+
+/* job strip */
+let jobTimer = 0
+let jobSec = 0
+function startJob() {
+  clearInterval(jobTimer)
+  jobSec = 0
+  jobElapsed.textContent = '0:00'
+  jobStrip.hidden = false
+  jobTimer = setInterval(() => {
+    if (!S.live) return
+    jobSec++
+    jobElapsed.textContent = `${Math.floor(jobSec / 60)}:${String(jobSec % 60).padStart(2, '0')}`
+  }, 1000)
+}
+function stopJob() {
+  clearInterval(jobTimer)
+  jobTimer = 0
+  jobStrip.hidden = true
+}
+jobLink.addEventListener('click', () => toast('Jobs · backup is running'))
+
+/* ── boot ───────────────────────────────────────────────────────────────── */
+window.addEventListener('error', (e) => { window.__err = e.message })
+
+readParams()
+refreshFilterOptions()
+syncLab()
+applyTheme()
+if (S.job) startJob()
+render()
+
+document.fonts?.ready.then(render)
+window.addEventListener('resize', render)
+if ('ResizeObserver' in window) new ResizeObserver(render).observe(scroller)
+</script>
+</body>
+</html>

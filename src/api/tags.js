@@ -6,8 +6,21 @@ import { CODES, fail } from '../shared/errors.js'
 import { coerceLabel, coerceTypeKey, isValidLabel, isValidTypeKey } from './core/slug.js'
 import { buildKeyIndex, fullKeyOf, makeFullKey, resolveThrough } from './core/fullKey.js'
 
+const orderOf = (tag) => tag.sort_order ?? 0
+
 export function liveTags(tx) {
   return tx.list('tags').filter((tag) => !tag.deleted_at)
+}
+
+// Order is scoped by type: a tag moves inside its type's group, and a new tag
+// lands after the ones already there. Tags written before sort_order existed
+// read as 0 and tie-break by label, which is the old alphabetical order.
+function nextOrderFor(tx, typeKey) {
+  return (
+    liveTags(tx)
+      .filter((tag) => tag.type_key === typeKey)
+      .reduce((max, tag) => Math.max(max, orderOf(tag)), 0) + 10
+  )
 }
 
 export function liveByKey(tx, fullKey) {
@@ -42,7 +55,14 @@ export function createTags(ctx, writer) {
     }
 
     const at = ctx.now()
-    const next = { ...tag, type_key: nextTypeKey, label: nextLabel, updated_at: at }
+    const next = {
+      ...tag,
+      type_key: nextTypeKey,
+      label: nextLabel,
+      // A retyped tag joins the end of its new type; a rename keeps its place.
+      sort_order: nextTypeKey === tag.type_key ? tag.sort_order : nextOrderFor(tx, nextTypeKey),
+      updated_at: at,
+    }
     tx.put('tags', next)
 
     // Tombstones are rewritten too: a link restored months later must not come
@@ -81,7 +101,12 @@ export function createTags(ctx, writer) {
           .filter((tag) => includeDeleted || !tag.deleted_at)
           .filter((tag) => includeArchived || !tag.is_archived)
           .filter((tag) => type_key === null || tag.type_key === type_key)
-          .sort((a, b) => fullKeyOf(a).localeCompare(fullKeyOf(b))),
+          .sort(
+            (a, b) =>
+              a.type_key.localeCompare(b.type_key) ||
+              orderOf(a) - orderOf(b) ||
+              a.label.localeCompare(b.label),
+          ),
       )
     },
 
@@ -117,6 +142,7 @@ export function createTags(ctx, writer) {
             label,
             is_archived: false,
             merged_into: null,
+            sort_order: nextOrderFor(tx, typeKey),
             updated_at: ctx.now(),
             deleted_at: null,
           }
@@ -124,6 +150,30 @@ export function createTags(ctx, writer) {
           return { value: { tag, created: true } }
         },
         'tag.create',
+      )
+    },
+
+    // Presentation only: Settings writes the new place in the type's order.
+    // Renaming and retyping have their own calls because they rewrite links.
+    async update(id, patch = {}) {
+      const allowed = ['sort_order']
+      const unknown = Object.keys(patch).filter((field) => !allowed.includes(field))
+      if (unknown.length > 0) {
+        fail(CODES.INVALID_INPUT, `unknown tag field(s): ${unknown.join(', ')}`, { fields: unknown })
+      }
+      if (!Number.isInteger(patch.sort_order)) {
+        fail(CODES.INVALID_INPUT, 'sort_order must be an integer')
+      }
+
+      return writer.mutate(
+        (tx) => {
+          const tag = requireTag(tx, id)
+          if (orderOf(tag) === patch.sort_order) return { changed: false, value: { tag } }
+          const next = { ...tag, sort_order: patch.sort_order, updated_at: ctx.now() }
+          tx.put('tags', next)
+          return { value: { tag: next } }
+        },
+        'tag.update',
       )
     },
 

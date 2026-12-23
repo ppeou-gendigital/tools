@@ -223,6 +223,7 @@ export function packBoard(lanes, geom) {
         key: item.key ?? null,
         name: named ? item.name : null,
         aside: named ? (item.aside ?? '') : '',
+        icon: named ? (item.icon ?? null) : null,
         head: named,
         reserve,
         continued,
