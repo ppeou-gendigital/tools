@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 export const HOME = homedir()
 export const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
 export const HOST = '127.0.0.1'
-export const PORT = Number(process.env.PORT ?? 7681)
+export const PORT = Number(process.env.PORT ?? 23001)
 
 // Where the local AEM SDK lives; override with AEM_SDK_DIR.
 export const AEM_SDK_DIR = process.env.AEM_SDK_DIR ?? join(HOME, 'aem', 'sdk')
@@ -19,10 +19,12 @@ export const CONFIG_FILE = join(CONFIG_DIR, 'config.json')
 // Project scan roots, markers, and app handlers. Missing means "defaults";
 // the file is re-read on every scan, so edits apply without a restart.
 export const PROJECTS_CONFIG_FILE = join(CONFIG_DIR, 'projects.json')
+// Named JSON documents other tools keep current through /api/store/:name.
+export const STORE_DIR = join(CONFIG_DIR, 'store')
 export const LOG_DIR = join(HOME, 'Library', 'Logs', 'Local Ops')
 
 export function ensureDirs() {
-  for (const dir of [CONFIG_DIR, LOG_DIR]) mkdirSync(dir, { recursive: true })
+  for (const dir of [CONFIG_DIR, STORE_DIR, LOG_DIR]) mkdirSync(dir, { recursive: true })
 }
 
 // A launchd-started process gets a nearly empty PATH and no JAVA_HOME, and the

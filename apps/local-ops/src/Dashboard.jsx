@@ -26,7 +26,9 @@ import {
 import { useOpsClient, useOpsState, useTicker } from './hooks/useOps.js'
 import { useChromeStorage } from './hooks/useChromeStorage.js'
 import { CONNECTION_KEY, connectionLabel } from './lib/connection.js'
+import { useAutoConnection } from './hooks/useAutoConnection.js'
 import { extensionAvailable } from './lib/extension.js'
+import { ext } from './lib/webext.js'
 import { overallColor } from './lib/format.js'
 import { normalizeSelection } from './lib/categories.js'
 import { filterLayout, layoutFromState } from './lib/layout.js'
@@ -58,7 +60,7 @@ function viewFromHash() {
 }
 
 export function Dashboard({ colorScheme, setColorScheme }) {
-  const [connection, setConnection] = useChromeStorage(CONNECTION_KEY, null)
+  const [connection, setConnection, connectionReady] = useChromeStorage(CONNECTION_KEY, undefined)
   const [types, setTypes] = useChromeStorage(TYPES_KEY, [])
   const [view, setView] = useState(viewFromHash)
   const [busyOps, setBusyOps] = useState({})
@@ -68,6 +70,8 @@ export function Dashboard({ colorScheme, setColorScheme }) {
   const reportSettingsDirty = useCallback((value) => {
     settingsDirty.current = Boolean(value)
   }, [])
+
+  useAutoConnection(connection, connectionReady, setConnection)
 
   const client = useOpsClient(connection)
   const { data, error, loading, refresh } = useOpsState(client, 2500)
@@ -106,13 +110,18 @@ export function Dashboard({ colorScheme, setColorScheme }) {
       return
     }
     if (!extensionAvailable()) return
-    chrome.storage?.local?.get('ops.openTab', (stored) => {
-      const requested = LEGACY_TAB[stored?.['ops.openTab']]
-      if (requested) {
-        navigate(requested)
-        chrome.storage.local.remove('ops.openTab')
-      }
-    })
+    const local = ext.storage?.local
+    if (!local) return
+    local
+      .get('ops.openTab')
+      .then((stored) => {
+        const requested = LEGACY_TAB[stored?.['ops.openTab']]
+        if (requested) {
+          navigate(requested)
+          local.remove('ops.openTab')
+        }
+      })
+      .catch(() => {})
   }, [])
 
   useEffect(() => {

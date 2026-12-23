@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ext } from '../lib/webext.js'
 
-// Reads/writes a single chrome.storage.local key. Falls back to plain React
-// state when the Chrome APIs are unavailable (previewing the pages in a tab).
+// Reads/writes a single extension storage key. Falls back to plain React state
+// when the extension APIs are unavailable (previewing the pages in a tab).
 export function useChromeStorage(key, fallback) {
   const fallbackRef = useRef(fallback)
   const [value, setValueState] = useState(fallback)
@@ -10,18 +11,23 @@ export function useChromeStorage(key, fallback) {
   useEffect(() => {
     let alive = true
 
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+    if (!ext?.storage?.local) {
       setReady(true)
       return () => {
         alive = false
       }
     }
 
-    chrome.storage.local.get({ [key]: fallbackRef.current }, (stored) => {
-      if (!alive) return
-      if (stored?.[key] !== undefined) setValueState(stored[key])
-      setReady(true)
-    })
+    ext.storage.local
+      .get({ [key]: fallbackRef.current })
+      .then((stored) => {
+        if (!alive) return
+        if (stored?.[key] !== undefined) setValueState(stored[key])
+        setReady(true)
+      })
+      .catch(() => {
+        if (alive) setReady(true)
+      })
 
     return () => {
       alive = false
@@ -32,8 +38,10 @@ export function useChromeStorage(key, fallback) {
     (next) => {
       setValueState((previous) => {
         const resolved = typeof next === 'function' ? next(previous) : next
-        if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-          chrome.storage.local.set({ [key]: resolved })
+        if (ext?.storage?.local) {
+          Promise.resolve(ext.storage.local.set({ [key]: resolved })).catch(
+            () => {},
+          )
         }
         return resolved
       })

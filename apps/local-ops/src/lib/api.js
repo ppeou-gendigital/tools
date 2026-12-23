@@ -3,7 +3,12 @@ export function createClient({ baseUrl, token }) {
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
-        'x-token': token,
+        // The server trusts an extension caller; this header is the signal when
+        // Chrome drops Origin (it does when the extension has a host permission
+        // for the URL, as this one does).
+        'x-local-ops-client': 'extension',
+        // A discovered connection has no token; the caller is trusted anyway.
+        ...(token ? { 'x-token': token } : {}),
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -41,6 +46,8 @@ export function createClient({ baseUrl, token }) {
       request(fresh ? '/api/projects?fresh=1' : '/api/projects'),
     openProject: (projectId, openerId) =>
       request('/api/projects/open', { method: 'POST', body: { projectId, openerId } }),
+    openLink: (url, app) =>
+      request('/api/links/open', { method: 'POST', body: { url, app } }),
     projectsConfig: () => request('/api/projects/config'),
     saveProjectsConfig: (body) =>
       request('/api/projects/config', { method: 'PUT', body }),
@@ -63,7 +70,10 @@ export function createClient({ baseUrl, token }) {
 // place it can leak, so the stream is read as plain fetch frames instead.
 export async function streamJob({ baseUrl, token, id, signal, onSnapshot, onLines, onStatus }) {
   const response = await fetch(`${baseUrl}/api/jobs/${id}/stream`, {
-    headers: { 'x-token': token },
+    headers: {
+      'x-local-ops-client': 'extension',
+      ...(token ? { 'x-token': token } : {}),
+    },
     signal,
   })
 

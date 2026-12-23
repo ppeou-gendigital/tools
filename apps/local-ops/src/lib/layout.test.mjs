@@ -142,6 +142,7 @@ test('a project tile is its own record', () => {
 })
 
 test('footprints map onto the tile size words', () => {
+  assert.equal(tileSize('xs'), 'xs')
   assert.equal(tileSize('1x1'), 'small')
   assert.equal(tileSize('2x2'), 'medium')
   assert.equal(tileSize('4x2'), 'wide')

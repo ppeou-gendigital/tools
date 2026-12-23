@@ -122,6 +122,9 @@ test('footprints demote only as far as the column requires', () => {
   assert.equal(fitFootprint('4x2', 1), '1x1')
   assert.equal(fitFootprint('2x2', 1), '1x1')
   assert.equal(fitFootprint('1x1', 1), '1x1')
+  // A half tile needs half a row, so it survives the shortest column.
+  assert.equal(fitFootprint('xs', 1), 'xs')
+  assert.equal(fitFootprint('xs', 8), 'xs')
 })
 
 test('a service group packs into four rows, one column', () => {
@@ -136,15 +139,16 @@ test('a service group packs into four rows, one column', () => {
 
   const parts = packTiles(faces, geom())
   assert.equal(parts.length, 1)
+  // Half cells: a small tile spans 2×2, a medium 4×4, a wide 8×4.
   assert.deepEqual(
     parts[0].map((placed) => [placed.ref, placed.r, placed.x, placed.w, placed.h]),
     [
-      ['status', 0, 0, 2, 2],
-      ['start', 0, 2, 1, 1],
-      ['stop', 0, 3, 1, 1],
-      ['restart', 1, 2, 1, 1],
-      ['open', 1, 3, 1, 1],
-      ['log', 2, 0, 4, 2],
+      ['status', 0, 0, 4, 4],
+      ['start', 0, 4, 2, 2],
+      ['stop', 0, 6, 2, 2],
+      ['restart', 2, 4, 2, 2],
+      ['open', 2, 6, 2, 2],
+      ['log', 4, 0, 8, 4],
     ],
   )
 })
@@ -168,13 +172,80 @@ test('a 2x2 door and three 1x1 quick tiles pack in two rows, one corner free', (
   assert.deepEqual(
     parts[0].map((placed) => [placed.ref, placed.r, placed.x, placed.w, placed.h]),
     [
-      ['project', 0, 0, 2, 2],
-      ['restart', 0, 2, 1, 1],
-      ['chrome', 0, 3, 1, 1],
-      ['opera', 1, 2, 1, 1],
+      ['project', 0, 0, 4, 4],
+      ['restart', 0, 4, 2, 2],
+      ['chrome', 0, 6, 2, 2],
+      ['opera', 2, 4, 2, 2],
     ],
   )
-  assert.equal(Math.max(...parts[0].map((placed) => placed.r + placed.h)), 2)
+  assert.equal(Math.max(...parts[0].map((placed) => placed.r + placed.h)), 4)
+})
+
+test('four xs tiles take the area of one small tile in half a row', () => {
+  const parts = packTiles(
+    [tile('a', 'xs'), tile('b', 'xs'), tile('c', 'xs'), tile('d', 'xs')],
+    geom(),
+  )
+
+  assert.equal(parts.length, 1)
+  assert.deepEqual(
+    parts[0].map((placed) => [placed.ref, placed.r, placed.x, placed.w, placed.h]),
+    [
+      ['a', 0, 0, 1, 1],
+      ['b', 0, 1, 1, 1],
+      ['c', 0, 2, 1, 1],
+      ['d', 0, 3, 1, 1],
+    ],
+  )
+  // Four half cells cover exactly the 2×2 half cells of a small tile.
+  assert.equal(FOOTPRINTS['1x1'].w, 2 * FOOTPRINTS.xs.w)
+  assert.equal(FOOTPRINTS['1x1'].h, 2 * FOOTPRINTS.xs.h)
+  assert.equal(Math.max(...parts[0].map((placed) => placed.r + placed.h)), 1)
+})
+
+test('an xs tile interlocks with a small tile inside one column', () => {
+  const parts = packTiles(
+    [tile('mark', 'xs'), tile('cell', '1x1'), tile('tail', 'xs')],
+    geom(),
+  )
+
+  assert.deepEqual(
+    parts[0].map((placed) => [placed.ref, placed.r, placed.x, placed.w, placed.h]),
+    [
+      ['mark', 0, 0, 1, 1],
+      ['cell', 0, 1, 2, 2],
+      ['tail', 0, 3, 1, 1],
+    ],
+  )
+})
+
+test('a one-unit column still holds xs and small tiles', () => {
+  const one = geom({ maxRows: 1 })
+  const parts = packTiles([tile('a', 'xs'), tile('cell', '1x1'), tile('b', 'xs')], one)
+  assert.equal(parts.length, 1)
+  assert.deepEqual(
+    parts[0].map((placed) => [placed.ref, placed.r, placed.x, placed.w, placed.h]),
+    [
+      ['a', 0, 0, 1, 1],
+      ['cell', 0, 1, 2, 2],
+      ['b', 0, 3, 1, 1],
+    ],
+  )
+  // The row of tiles occupies one whole unit (two half rows).
+  const lane = packLane(
+    {
+      id: 'lane',
+      items: [
+        {
+          kind: 'group',
+          id: 'one',
+          tiles: [tile('a', 'xs'), tile('cell', '1x1'), tile('b', 'xs')],
+        },
+      ],
+    },
+    one,
+  )
+  assert.equal(lane.columns[0].fragments[0].rows, 2)
 })
 
 test('two small groups stack inside one lane column', () => {
@@ -335,9 +406,10 @@ test('coverage counts a half-visible column as half', () => {
   assert.equal(visibleColumns([{ left: 2000, right: 2350, width: 350 }], { left: 0, right: 1440 }), 0)
 })
 
-test('footprints match the 8.1 shapes', () => {
-  assert.deepEqual(FOOTPRINTS['1x1'], { w: 1, h: 1 })
-  assert.deepEqual(FOOTPRINTS['2x2'], { w: 2, h: 2 })
-  assert.deepEqual(FOOTPRINTS['4x2'], { w: 4, h: 2 })
-  assert.deepEqual(FOOTPRINTS['4x4'], { w: 4, h: 4 })
+test('footprints match the 8.1 shapes, measured in half cells', () => {
+  assert.deepEqual(FOOTPRINTS.xs, { w: 1, h: 1 })
+  assert.deepEqual(FOOTPRINTS['1x1'], { w: 2, h: 2 })
+  assert.deepEqual(FOOTPRINTS['2x2'], { w: 4, h: 4 })
+  assert.deepEqual(FOOTPRINTS['4x2'], { w: 8, h: 4 })
+  assert.deepEqual(FOOTPRINTS['4x4'], { w: 8, h: 8 })
 })

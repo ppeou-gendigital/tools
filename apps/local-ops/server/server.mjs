@@ -6,6 +6,7 @@ import {
   HOST,
   LOG_DIR,
   PORT,
+  STORE_DIR,
   baseEnv,
   connectionUrl,
   ensureDirs,
@@ -16,9 +17,12 @@ import { createServices } from './services.mjs'
 import { createLaunchers } from './launchers.mjs'
 import { createMonitor } from './monitor.mjs'
 import { createProjects, loadRegistry } from './projects.mjs'
+import { createLinks } from './links.mjs'
 import { loadLayout } from './layout.mjs'
+import { allowedOrigin, corsHeaders, isExtensionCaller } from './cors.mjs'
 import { KillError, createKiller } from './kill.mjs'
 import { HttpError, createJobRunner } from './jobs.mjs'
+import { STORE_LIMIT, createStore, etagOf } from './store.mjs'
 
 const flags = new Set(process.argv.slice(2))
 
@@ -32,6 +36,8 @@ const jobs = createJobRunner({ logDir: LOG_DIR, env, cwd: process.cwd() })
 const monitor = createMonitor()
 const killer = createKiller()
 const projects = createProjects({ env, logDir: LOG_DIR })
+const links = createLinks()
+const store = createStore()
 
 const publicActions = jobActions.map((action) => ({
   id: action.id,
@@ -78,33 +84,6 @@ function send(res, status, body, headers = {}) {
   res.end(payload)
 }
 
-function allowedOrigin(origin) {
-  if (!origin) return null
-  if (origin.startsWith('chrome-extension://')) return origin
-  // Any local port: the Vite dev server for previews, and the pairing page.
-  // The token, not the origin, is what gates the API.
-  try {
-    const url = new URL(origin)
-    if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')) {
-      return origin
-    }
-  } catch {
-    return null
-  }
-  return null
-}
-
-function corsHeaders(origin) {
-  if (!origin) return {}
-  return {
-    'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'access-control-allow-headers': 'content-type, x-token',
-    'access-control-allow-private-network': 'true',
-    'access-control-max-age': '600',
-    vary: 'origin',
-  }
-}
 
 function hostAllowed(req) {
   const host = String(req.headers.host ?? '')
@@ -119,12 +98,12 @@ function tokenOk(req, url) {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-async function readJson(req) {
+async function readJson(req, { limit = 64 * 1024 } = {}) {
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 64 * 1024) throw new HttpError(413, 'Body too large')
+    if (size > limit) throw new HttpError(413, 'Body too large')
     chunks.push(chunk)
   }
   if (chunks.length === 0) return {}
@@ -208,7 +187,29 @@ const server = createServer(async (req, res) => {
       })
     }
 
-    if (!tokenOk(req, url)) return send(res, 401, { error: 'Missing or invalid token' }, cors)
+    // Unauthenticated by design: both extensions find the server by probing it,
+    // and it carries nothing but the app's name. CORS still limits who can read
+    // the answer; the token guards everything that does anything.
+    if (url.pathname === '/api/ping') {
+      if (req.method !== 'GET') return send(res, 405, { error: 'Use GET' }, cors)
+      return send(res, 200, { app: 'local-ops', version: '0.1.0', stores: true }, cors)
+    }
+
+    // An extension page is trusted without the token, on every route: both
+    // extensions find the server by port and connect themselves, so a fresh
+    // install has nothing to paste. The boundary is the origin — a web page on
+    // localhost, a native request with no Origin, and every ordinary caller
+    // still need the token. Any extension installed in a browser on this
+    // machine can therefore drive local-ops; that is the trade-off.
+    // The raw header, not the filtered `origin`: a disallowed page origin must
+    // not collapse into "no Origin" and inherit the extension header's trust.
+    const trustedExtension = isExtensionCaller(
+      req.headers.origin,
+      req.headers['x-local-ops-client'],
+    )
+    if (!trustedExtension && !tokenOk(req, url)) {
+      return send(res, 401, { error: 'Missing or invalid token' }, cors)
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return send(res, 200, { ok: true, version: '0.1.0' }, cors)
@@ -265,6 +266,57 @@ const server = createServer(async (req, res) => {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' }, cors)
       const body = await readJson(req)
       return send(res, 200, await projects.open(body?.projectId, body?.openerId), cors)
+    }
+
+    if (url.pathname === '/api/links/open') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' }, cors)
+      const body = await readJson(req)
+      return send(res, 200, await links.open(body), cors)
+    }
+
+    // Named JSON stores, for tools that keep a document current through the
+    // browser: one CRUD surface, no paths. Favoritos is the first client.
+    if (url.pathname === '/api/store') {
+      if (req.method !== 'GET') return send(res, 405, { error: 'Use GET' }, cors)
+      return send(res, 200, { stores: store.list() }, cors)
+    }
+
+    const storeName = url.pathname.match(/^\/api\/store\/([^/]+)$/)
+    if (storeName) {
+      const name = decodeURIComponent(storeName[1])
+
+      if (req.method === 'GET') {
+        const entry = store.read(name)
+        if (!entry) return send(res, 404, { error: 'No such store' }, cors)
+        return send(res, 200, entry.text, {
+          ...cors,
+          'content-type': 'application/json; charset=utf-8',
+          etag: etagOf(entry.stamp),
+          'x-store-updated-at': entry.updatedAt,
+        })
+      }
+
+      if (req.method === 'PUT') {
+        const ifMatch = req.headers['if-match'] ?? null
+        const body = await readJson(req, { limit: STORE_LIMIT })
+        const saved = store.write(name, body, { ifMatch })
+        return send(res, 200, saved, {
+          ...cors,
+          etag: etagOf(saved.stamp),
+          'x-store-updated-at': saved.updatedAt,
+        })
+      }
+
+      if (req.method === 'DELETE') {
+        const ifMatch = req.headers['if-match'] ?? null
+        if (!store.remove(name, { ifMatch })) {
+          return send(res, 404, { error: 'No such store' }, cors)
+        }
+        res.writeHead(204, cors)
+        return res.end()
+      }
+
+      return send(res, 405, { error: 'Use GET, PUT or DELETE' }, cors)
     }
 
     if (url.pathname === '/api/processes/kill') {
@@ -389,6 +441,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  Launchers:                ${launcherActions.map((l) => l.label).join(', ')}`)
   console.log(`  Jobs:                     ${jobActions.map((j) => j.label).join(', ')}`)
   console.log('  Projects:                 GET /api/projects (roots in ~/.config/local-ops/projects.json)')
+  console.log(`  Stores:                   GET /api/store (JSON files in ${STORE_DIR})`)
   console.log('')
 })
 

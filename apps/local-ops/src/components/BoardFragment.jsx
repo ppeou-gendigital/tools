@@ -197,7 +197,7 @@ export function BoardFragment({
 
       <div
         className="fragment-grid"
-        style={{ gridTemplateRows: `repeat(${fragment.rows}, var(--u))` }}
+        style={{ gridTemplateRows: `repeat(${fragment.rows}, var(--half))` }}
       >
         {fragment.tiles.map((tile) => {
           const style = {

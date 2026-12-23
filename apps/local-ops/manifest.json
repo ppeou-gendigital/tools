@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Local Ops",
-  "version": "0.1.0",
-  "description": "Local AEM, debug browsers, maintenance jobs, and system health from a local server on 127.0.0.1:7681.",
+  "version": "0.2.0",
+  "description": "Local AEM, debug browsers, maintenance jobs, system health, and device viewport testing from a local server on 127.0.0.1:23001.",
   "action": {
     "default_title": "Local Ops",
     "default_popup": "popup.html",
@@ -25,11 +25,40 @@
   },
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "activeTab",
+    "debugger",
+    "scripting"
   ],
   "host_permissions": [
-    "http://127.0.0.1:7681/*",
-    "http://localhost:7681/*"
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "src/content/page.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file:///*"
+      ],
+      "resources": [
+        "assets/*"
+      ],
+      "use_dynamic_url": false
+    }
   ],
   "background": {
     "service_worker": "src/sw.js",

@@ -80,6 +80,11 @@ export function useBoardLayout({ panRef, scrollerRef, lanes, prefs, publish = tr
     })
   }, [measure, readCoverage])
 
+  // `lanes` is a dependency because the board can mount after this effect has
+  // run: the popup shows its loader first, so the pan does not exist yet and
+  // the first measure falls back to the window height. Re-measuring (and
+  // observing the pan) when the lanes arrive is what keeps the row budget and
+  // the packing honest.
   useEffect(() => {
     measure()
     const observer =
@@ -93,7 +98,7 @@ export function useBoardLayout({ panRef, scrollerRef, lanes, prefs, publish = tr
       observer?.disconnect()
       window.removeEventListener('resize', scheduleMeasure)
     }
-  }, [measure, scheduleMeasure, panRef])
+  }, [lanes, measure, scheduleMeasure, panRef])
 
   const packed = useMemo(
     () =>

@@ -6,11 +6,17 @@
   "description": "Chrome extension + local service for AEM instances, debug browsers, maintenance jobs, and system health.",
   "scripts": {
     "dev": "vite",
+    "dev:firefox": "BROWSER=firefox vite",
     "build": "vite build",
+    "build:firefox": "BROWSER=firefox vite build",
+    "build:safari": "BROWSER=safari vite build",
     "watch": "vite build --watch",
     "icons": "node scripts/generate-icons.mjs",
     "server": "node server/server.mjs",
-    "test": "node --test server/*.test.mjs src/lib/*.test.mjs"
+    "package:firefox": "npm run build:firefox && node scripts/package-firefox.mjs",
+    "sign:firefox": "npm run build:firefox && node scripts/sign-firefox.mjs",
+    "safari:project": "npm run build:safari && node scripts/build-safari.mjs",
+    "test": "node --test server/*.test.mjs src/lib/*.test.mjs src/lib/aem/*.test.mjs src/lib/devices/*.test.mjs src/lib/media/*.test.mjs src/devices/*.test.mjs src/media/*.test.mjs scripts/*.test.mjs"
   },
   "dependencies": {
     "@mantine/core": "^9.8.1",

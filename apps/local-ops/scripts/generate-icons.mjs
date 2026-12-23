@@ -8,7 +8,33 @@ const outDir = resolve(here, '../public/icons')
 
 const CIRCLE = [234, 88, 12]
 const GLYPH = [255, 255, 255]
-const SIZES = [16, 32, 48, 128]
+
+// Every size an extension host asks for:
+//   Chrome   16, 32, 48, 128
+//   Firefox  16, 32, 48, 64, 128
+//   Safari   16, 19 (toolbar @1x), 32, 38 (toolbar @2x), 48/96 (preferences),
+//            64 (websites pane, tab), 128, 256, 512
+// Rendering each one natively keeps Safari's 19/38 and Firefox's 64 crisp
+// instead of letting the browser stretch a neighbouring size.
+const SIZES = [16, 19, 32, 38, 48, 64, 96, 128, 256, 512]
+
+// Mark geometry, as a fraction of the canvas. The rounded square is the mark
+// the popup already wears in its head (a Mantine ThemeIcon), and it is the
+// shape Safari paints behind a toolbar item, so the icon reads as that chip
+// instead of a dot sitting on one. The corner is 28% of the side, the ratio
+// ThemeIcon's `md` radius gives at the popup's 28px.
+const MARK_SIDE = 0.92
+const MARK_CORNER = 0.28
+const GLYPH_SPAN = 0.6
+const GLYPH_STROKE = 0.09
+
+// Prompt glyph in the Tabler `terminal-2` 24-unit grid: a chevron and a
+// baseline underscore, widened a little so the chevron keeps its counter when
+// the whole icon is 16 pixels wide.
+const PROMPT_PATHS = [
+  [[8, 8.8], [11.4, 12], [8, 15.2]],
+  [[13.2, 15.2], [17, 15.2]],
+]
 
 function crc32(buf) {
   let crc = 0xffffffff
@@ -40,124 +66,46 @@ function distanceToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - cx, py - cy)
 }
 
-// Tabler Icons "terminal" path data (MIT): a prompt chevron and an underscore.
-const TERMINAL_PATHS = ['M8 9l3 3l-3 3', 'M13 15h4']
-
-// Flatten the small subset of SVG path commands used by the icon into
-// line segments in the icon's 24x24 coordinate space.
-function flattenPath(d) {
-  const tokens = d.match(/[MmLlHhVvCcZz]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []
-  const segments = []
-  let index = 0
-  let command = 'M'
-  let x = 0
-  let y = 0
-  let startX = 0
-  let startY = 0
-
-  const number = () => Number(tokens[index++])
-  const pushLine = (nx, ny) => {
-    segments.push([x, y, nx, ny])
-    x = nx
-    y = ny
-  }
-  const pushCurve = (x1, y1, x2, y2, x3, y3) => {
-    const steps = 24
-    for (let step = 1; step <= steps; step += 1) {
-      const t = step / steps
-      const mt = 1 - t
-      const nx =
-        mt * mt * mt * x +
-        3 * mt * mt * t * x1 +
-        3 * mt * t * t * x2 +
-        t * t * t * x3
-      const ny =
-        mt * mt * mt * y +
-        3 * mt * mt * t * y1 +
-        3 * mt * t * t * y2 +
-        t * t * t * y3
-      segments.push([x, y, nx, ny])
-      x = nx
-      y = ny
-    }
-  }
-
-  while (index < tokens.length) {
-    if (/[a-z]/i.test(tokens[index])) {
-      command = tokens[index++]
-    }
-
-    if (command === 'M' || command === 'm') {
-      const nx = number() + (command === 'm' ? x : 0)
-      const ny = number() + (command === 'm' ? y : 0)
-      x = nx
-      y = ny
-      startX = nx
-      startY = ny
-      command = command === 'm' ? 'l' : 'L'
-    } else if (command === 'L' || command === 'l') {
-      pushLine(number() + (command === 'l' ? x : 0), number() + (command === 'l' ? y : 0))
-    } else if (command === 'H' || command === 'h') {
-      pushLine(number() + (command === 'h' ? x : 0), y)
-    } else if (command === 'V' || command === 'v') {
-      pushLine(x, number() + (command === 'v' ? y : 0))
-    } else if (command === 'C' || command === 'c') {
-      const values = Array.from({ length: 6 }, number)
-      const relative = command === 'c'
-      pushCurve(
-        values[0] + (relative ? x : 0),
-        values[1] + (relative ? y : 0),
-        values[2] + (relative ? x : 0),
-        values[3] + (relative ? y : 0),
-        values[4] + (relative ? x : 0),
-        values[5] + (relative ? y : 0),
-      )
-    } else if (command === 'Z' || command === 'z') {
-      pushLine(startX, startY)
-      command = 'M'
-    } else {
-      index += 1
-    }
-  }
-
-  return segments
-}
-
-const GLYPH_SEGMENTS = TERMINAL_PATHS.flatMap(flattenPath)
-const GLYPH_SPAN = 0.56
-const GLYPH_STROKE = 2.1
-
-const glyphBox = GLYPH_SEGMENTS.reduce(
-  (box, [ax, ay, bx, by]) => ({
-    minX: Math.min(box.minX, ax, bx),
-    minY: Math.min(box.minY, ay, by),
-    maxX: Math.max(box.maxX, ax, bx),
-    maxY: Math.max(box.maxY, ay, by),
+const glyphBox = PROMPT_PATHS.flat().reduce(
+  (box, [x, y]) => ({
+    minX: Math.min(box.minX, x),
+    minY: Math.min(box.minY, y),
+    maxX: Math.max(box.maxX, x),
+    maxY: Math.max(box.maxY, y),
   }),
   { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
 )
-
-const glyphScale =
-  GLYPH_SPAN / Math.max(glyphBox.maxX - glyphBox.minX, glyphBox.maxY - glyphBox.minY)
 const glyphCenterX = (glyphBox.minX + glyphBox.maxX) / 2
 const glyphCenterY = (glyphBox.minY + glyphBox.maxY) / 2
-const strokeWidth = GLYPH_STROKE * glyphScale
 
-const glyphLines = GLYPH_SEGMENTS.map(([ax, ay, bx, by]) => [
-  0.5 + (ax - glyphCenterX) * glyphScale,
-  0.5 + (ay - glyphCenterY) * glyphScale,
-  0.5 + (bx - glyphCenterX) * glyphScale,
-  0.5 + (by - glyphCenterY) * glyphScale,
-])
+// Geometry in canvas units (0..1), so one layout serves every pixel size.
+const glyphScale =
+  GLYPH_SPAN / Math.max(glyphBox.maxX - glyphBox.minX, glyphBox.maxY - glyphBox.minY)
+const glyphSegments = PROMPT_PATHS.flatMap((path) =>
+  path.slice(1).map(([bx, by], index) => {
+    const [ax, ay] = path[index]
+    return [
+      0.5 + (ax - glyphCenterX) * glyphScale,
+      0.5 + (ay - glyphCenterY) * glyphScale,
+      0.5 + (bx - glyphCenterX) * glyphScale,
+      0.5 + (by - glyphCenterY) * glyphScale,
+    ]
+  }),
+)
 
-// Circular orange mark with a white terminal glyph.
+function insideMark(x, y) {
+  const half = MARK_SIDE / 2
+  const radius = MARK_SIDE * MARK_CORNER
+  const dx = Math.abs(x - 0.5) - (half - radius)
+  const dy = Math.abs(y - 0.5) - (half - radius)
+  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) <= radius
+}
+
 function sample(x, y) {
-  const inCircle = Math.hypot(x - 0.5, y - 0.5) <= 0.49
+  if (!insideMark(x, y)) return [0, 0, 0, 0]
 
-  if (!inCircle) return [0, 0, 0, 0]
-
-  const onGlyph = glyphLines.some(
-    ([ax, ay, bx, by]) => distanceToSegment(x, y, ax, ay, bx, by) <= strokeWidth / 2,
+  const onGlyph = glyphSegments.some(
+    ([ax, ay, bx, by]) => distanceToSegment(x, y, ax, ay, bx, by) <= GLYPH_STROKE / 2,
   )
 
   return onGlyph ? [...GLYPH, 255] : [...CIRCLE, 255]

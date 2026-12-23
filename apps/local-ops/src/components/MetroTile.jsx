@@ -18,6 +18,10 @@ export function MetroTile({
   confirming = false,
   busy = false,
   disabled = false,
+  // Unavailable is not disabled: the tile still takes focus and announces why
+  // it cannot act, so a lane of dead destinations never becomes a hole in the
+  // tab order. Native `disabled` is reserved for a tile that is busy or locked.
+  unavailable = false,
   className = '',
   style,
   onClick,
@@ -35,8 +39,16 @@ export function MetroTile({
       data-status={status ? 'true' : undefined}
       data-confirm={confirming ? 'true' : undefined}
       data-busy={busy ? 'true' : undefined}
+      data-unavailable={unavailable ? 'true' : undefined}
+      aria-disabled={unavailable ? 'true' : undefined}
       disabled={disabled}
-      onClick={onClick}
+      onClick={(event) => {
+        if (unavailable) {
+          event.preventDefault()
+          return
+        }
+        onClick?.(event)
+      }}
       aria-label={ariaLabel}
       title={title}
     >
