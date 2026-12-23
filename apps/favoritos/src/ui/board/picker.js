@@ -22,19 +22,27 @@ export function tagChoices({ types = [], tags = [], bookmarks = [], selectedIds 
     .filter((type) => !type.deleted_at)
     .sort((a, b) => a.sort_order - b.sort_order || compare.compare(a.key, b.key))
 
-  const assignable = tags.filter(isAssignable).sort((a, b) => compare.compare(a.label, b.label))
+  const assignable = tags
+    .filter(isAssignable)
+    .sort(
+      (a, b) =>
+        (a.sort_order ?? 0) - (b.sort_order ?? 0) || compare.compare(a.label, b.label),
+    )
 
   return liveTypes
     .map((type) => ({
       key: type.key,
       name: type.name,
+      icon: type.icon || null,
       tags: assignable
         .filter((tag) => tag.type_key === type.key)
         .map((tag) => {
           const key = fullKeyOf(tag)
           const owned = chosen.filter((bookmark) => (bookmark.tag_keys ?? []).includes(key)).length
           const state = owned === 0 ? 'none' : owned === chosen.length ? 'all' : 'some'
-          return { key, label: tag.label, state }
+          // `owned` is what the mixed chip shows as "2/5": how many of the
+          // selected links already have the tag.
+          return { key, label: tag.label, state, owned }
         }),
     }))
     .filter((group) => group.tags.length > 0)

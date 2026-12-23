@@ -3,13 +3,15 @@
 // completes the set rather than clearing it, which is what "apply to all" means
 // when you are looking at a batch.
 //
-// Creating a tag lives here too, and so does creating the first type, because a
-// fresh store has neither and the Inbox could never be emptied otherwise.
+// The footer is the same composer the board's lanes use: pick a type, type a
+// label, press +. Creating a type swaps it for the one-field version. A filter
+// appears once there are enough tags that scrolling becomes the work.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { coerceLabel, coerceTypeKey, isValidLabel, isValidTypeKey } from '../../api/core/slug.js'
 import { planTags, tagChoices } from './picker.js'
 import { Icon } from './icons.jsx'
+import { TypeMark } from './TypeMark.jsx'
 
 const linkWord = (count) => `${count} ${count === 1 ? 'link' : 'links'}`
 
@@ -18,7 +20,7 @@ const tagTitle = (row) =>
     ? `Remove ${row.key} from every selected link`
     : `Add ${row.key} to every selected link`
 
-function TagChip({ row, busy, onToggle }) {
+function TagChip({ row, total, busy, onToggle }) {
   return (
     <button
       type="button"
@@ -34,6 +36,11 @@ function TagChip({ row, busy, onToggle }) {
         {row.state === 'all' ? <Icon name="check" size={11} /> : row.state === 'some' ? '–' : ''}
       </span>
       <span className="chip-label">{row.label.replace(/-/g, ' ')}</span>
+      {row.state === 'some' && (
+        <span className="chip-count">
+          {row.owned}/{total}
+        </span>
+      )}
     </button>
   )
 }
@@ -42,6 +49,7 @@ export function TagSheet({ api, types = [], tags = [], bookmarks = [], selectedI
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [filter, setFilter] = useState('')
   const [chosenType, setChosenType] = useState('')
   const [label, setLabel] = useState('')
   const [addType, setAddType] = useState(false)
@@ -153,6 +161,20 @@ export function TagSheet({ api, types = [], tags = [], bookmarks = [], selectedI
   }
 
   const total = selectedIds.length
+  const needle = filter.trim().toLowerCase()
+  const visibleGroups = useMemo(() => {
+    if (!needle) return groups
+    return groups
+      .map((group) => ({
+        ...group,
+        tags: group.tags.filter(
+          (row) => row.label.toLowerCase().includes(needle) || group.name.toLowerCase().includes(needle),
+        ),
+      }))
+      .filter((group) => group.tags.length > 0)
+  }, [groups, needle])
+
+  const tagCount = groups.reduce((sum, group) => sum + group.tags.length, 0)
 
   return (
     <div className="sheet-veil" onMouseDown={onClose}>
@@ -171,7 +193,9 @@ export function TagSheet({ api, types = [], tags = [], bookmarks = [], selectedI
               Tag {linkWord(total)}
             </h2>
             <p className="sheet-sub">
-              A tag lands on every selected link. A checked tag pressed again leaves them all.
+              {total === 1
+                ? 'Press a tag to put it on this link; press a checked one to take it off.'
+                : 'A tag lands on every selected link. A checked tag pressed again leaves them all.'}
             </p>
           </div>
           <button
@@ -191,89 +215,138 @@ export function TagSheet({ api, types = [], tags = [], bookmarks = [], selectedI
               {error}
             </p>
           )}
-          {notice && <p className="sheet-notice">{notice}</p>}
+          {notice && (
+            <p className="sheet-notice" role="status">
+              {notice}
+            </p>
+          )}
 
-          {groups.length > 0 ? (
-            groups.map((group) => (
+          {tagCount > 8 && (
+            <input
+              type="search"
+              className="sheet-filter"
+              placeholder={`Filter ${tagCount} tags`}
+              value={filter}
+              spellCheck={false}
+              aria-label="Filter tags"
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          )}
+
+          {visibleGroups.length > 0 ? (
+            visibleGroups.map((group) => (
               <section className="chip-group" key={group.key} aria-label={group.name}>
-                <h3 className="chip-group-name">{group.name}</h3>
+                <h3 className="chip-group-name">
+                  {group.icon && (
+                    <span className="chip-group-icon" aria-hidden="true">
+                      <TypeMark name={group.icon} size={13} />
+                    </span>
+                  )}
+                  <span>{group.name}</span>
+                  <span className="chip-group-count">{group.tags.length}</span>
+                </h3>
                 <div className="chip-row">
                   {group.tags.map((row) => (
-                    <TagChip key={row.key} row={row} busy={busy} onToggle={toggle} />
+                    <TagChip key={row.key} row={row} total={total} busy={busy} onToggle={toggle} />
                   ))}
                 </div>
               </section>
             ))
           ) : (
             <p className="sheet-empty">
-              {liveTypes.length === 0
-                ? 'No types yet. A tag lives inside a type — make the first one below.'
-                : 'No tags yet in these types. Make the first one below.'}
+              {groups.length === 0
+                ? liveTypes.length === 0
+                  ? 'No types yet. A tag lives inside a type — make the first one below.'
+                  : 'No tags yet in these types. Make the first one below.'
+                : `No tags match “${filter.trim()}”.`}
             </p>
           )}
         </div>
 
         <footer className="sheet-foot">
           {addType || liveTypes.length === 0 ? (
-            <form className="sheet-new" onSubmit={createType}>
-              <label className="sheet-field">
-                <span className="sheet-label">New type</span>
+            <form className="composer sheet-composer" onSubmit={createType}>
+              <div className="composer-row">
                 <input
-                  className="text-input"
-                  placeholder="e.g. Reading"
+                  className="composer-field"
+                  placeholder="New type"
                   value={typeDraft}
                   spellCheck={false}
+                  aria-label="New type name"
                   onChange={(event) => setTypeDraft(event.target.value)}
                 />
-              </label>
-              <code className="slug-preview">
-                {typeDraft.trim() ? (canCreateType ? `key: ${typeKeyDraft}` : '2–24 letters, digits or dashes') : ''}
-              </code>
-              <button type="submit" className="btn" disabled={!canCreateType || busy}>
-                Add type
-              </button>
-              {liveTypes.length > 0 && (
-                <button type="button" className="row-action" onClick={() => setAddType(false)}>
-                  Cancel
+                <button
+                  type="submit"
+                  className="composer-add"
+                  disabled={!canCreateType || busy}
+                  aria-label="Add type"
+                  title="Add type"
+                >
+                  <Icon name="plus" size={15} />
                 </button>
-              )}
+              </div>
+              <div className="sheet-composer-foot">
+                <p className="composer-note">
+                  {typeDraft.trim()
+                    ? canCreateType
+                      ? `key: ${typeKeyDraft}`
+                      : '2–24 letters, digits or dashes'
+                    : 'The key is fixed once created'}
+                </p>
+                {liveTypes.length > 0 && (
+                  <button type="button" className="row-action" onClick={() => setAddType(false)}>
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
           ) : (
-            <form className="sheet-new" onSubmit={createTag}>
-              <label className="sheet-field">
-                <span className="sheet-label">New tag</span>
-                <select
-                  className="text-input type-select"
-                  value={typeKey}
-                  aria-label="Tag type"
-                  onChange={(event) => setChosenType(event.target.value)}
-                >
-                  {liveTypes.map((type) => (
-                    <option key={type.key} value={type.key}>
-                      {type.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="sheet-field sheet-field-grow">
-                <span className="sheet-label">Label</span>
+            <form className="composer sheet-composer" onSubmit={createTag}>
+              <div className="composer-row">
+                <span className="select-wrap">
+                  <select
+                    className="composer-select"
+                    value={typeKey}
+                    aria-label="Tag type"
+                    onChange={(event) => setChosenType(event.target.value)}
+                  >
+                    {liveTypes.map((type) => (
+                      <option key={type.key} value={type.key}>
+                        {type.name}
+                      </option>
+                    ))}
+                  </select>
+                </span>
                 <input
-                  className="text-input"
-                  placeholder="e.g. CSS"
+                  className="composer-field"
+                  placeholder="New tag"
                   value={label}
                   spellCheck={false}
+                  aria-label="New tag label"
                   onChange={(event) => setLabel(event.target.value)}
                 />
-              </label>
-              <code className="slug-preview">
-                {label.trim() ? (canCreateTag ? `${typeKey}:${labelSlug}` : 'letters, digits or dashes') : ''}
-              </code>
-              <button type="submit" className="btn" disabled={!canCreateTag || busy}>
-                Add &amp; apply
-              </button>
-              <button type="button" className="row-action" onClick={() => setAddType(true)}>
-                New type
-              </button>
+                <button
+                  type="submit"
+                  className="composer-add"
+                  disabled={!canCreateTag || busy}
+                  aria-label="Add and apply tag"
+                  title="Add and apply"
+                >
+                  <Icon name="plus" size={15} />
+                </button>
+              </div>
+              <div className="sheet-composer-foot">
+                <p className="composer-note" aria-live="polite">
+                  {!label.trim()
+                    ? `New tag in ${liveTypes.find((type) => type.key === typeKey)?.name ?? typeKey}`
+                    : canCreateTag
+                      ? `${typeKey}:${labelSlug} · applied to ${linkWord(total)}`
+                      : 'letters, digits or dashes'}
+                </p>
+                <button type="button" className="row-action" onClick={() => setAddType(true)}>
+                  New type
+                </button>
+              </div>
             </form>
           )}
         </footer>

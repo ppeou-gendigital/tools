@@ -17,14 +17,20 @@
     "cli:build": "node cli/build.mjs",
     "icons": "node scripts/make-icons.mjs",
     "zip": "node scripts/package.mjs",
-    "cli:zip": "node cli/package.mjs"
+    "cli:zip": "node cli/package.mjs",
+    "catalog": "node scripts/tabler-catalog.mjs",
+    "predev": "npm run catalog",
+    "prebuild": "npm run catalog",
+    "prewatch": "npm run catalog"
   },
   "dependencies": {
+    "@tabler/icons-react": "^3.60.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.7.1",
+    "@tabler/icons": "^3.60.0",
     "@vitejs/plugin-react": "^6.0.3",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",

@@ -114,6 +114,10 @@
           "description": "Redirect target. Must be a live, non-merged tag; readers follow at most three hops.",
           "anyOf": [{ "$ref": "#/$defs/FullKey" }, { "type": "null" }]
         },
+        "sort_order": {
+          "type": "integer",
+          "description": "Place inside its type. Optional so documents written before order existed stay valid; a missing value reads as 0 and ties break by label."
+        },
         "updated_at": { "$ref": "#/$defs/Timestamp" },
         "deleted_at": { "$ref": "#/$defs/NullableTimestamp" }
       }

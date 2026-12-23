@@ -93,6 +93,38 @@ test('a merged or deleted bookmark does not count toward a tag', () => {
   assert.equal(tags[0].linkCount, 1)
 })
 
+test('tags keep their authored order inside a type', () => {
+  const { tags } = settingsFrom({
+    types: [type('it', 'IT', 10), type('read', 'Reading', 20)],
+    tags: [
+      tag('it', 'zebra', { sort_order: 20 }),
+      tag('it', 'alpha', { sort_order: 10 }),
+      tag('it', 'manual'),
+      tag('read', 'html', { sort_order: 20 }),
+      tag('read', 'css', { sort_order: 10 }),
+    ],
+  })
+
+  // `manual` has no sort_order: a tag from before order existed reads as 0 and
+  // sorts by label, which is the alphabetical order the board used to show.
+  assert.deepEqual(
+    tags.map((row) => row.key),
+    ['it:manual', 'it:alpha', 'it:zebra', 'read:css', 'read:html'],
+  )
+})
+
+test('archived tags keep the same order as the live ones', () => {
+  const { archived } = settingsFrom({
+    types: [type('it', 'IT', 10)],
+    tags: [
+      tag('it', 'zebra', { is_archived: true, sort_order: 20 }),
+      tag('it', 'alpha', { is_archived: true, sort_order: 10 }),
+    ],
+  })
+
+  assert.deepEqual(archived.map((row) => row.key), ['it:alpha', 'it:zebra'])
+})
+
 test('rows carry the type name and fall back to its key', () => {
   const { tags } = settingsFrom({
     types: [type('work', 'Work', 10)],

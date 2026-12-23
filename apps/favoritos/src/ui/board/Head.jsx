@@ -11,6 +11,16 @@ import { THEMES, themeIcon, themeLabel } from './theme.js'
 const stateWord = (state) =>
   state === 'stuck' ? 'storage unavailable' : state === 'up' ? 'ready' : 'empty'
 
+// The dot has no label of its own, so the chip explains it on hover: green
+// means the local store answered, grey that it is empty, red that it could not
+// be read. "rev" is the document revision, which is why the tooltip spells it.
+const stateHint = (state, revision) =>
+  state === 'stuck'
+    ? 'Storage: unavailable · links cannot be read or written'
+    : state === 'up'
+      ? `Storage: in this browser · document revision ${revision}`
+      : 'Storage: in this browser · nothing saved yet'
+
 function ThemeMenu({ theme, onTheme }) {
   const [open, setOpen] = useState(false)
   const wrapperRef = useRef(null)
@@ -132,6 +142,7 @@ export function Head({
   showFilter = true,
   theme,
   refreshing = false,
+  tabAction = null,
 }) {
   const links = counts.links
   const tags = counts.tags
@@ -182,15 +193,14 @@ export function Head({
         </label>
       )}
 
-      <div className="host">
+      <div className="host" title={stateHint(state, revision)}>
         <span className="dot" data-state={state} aria-hidden="true" />
         <span className="sr-only">{stateWord(state)}. </span>
-        <span>
-          local · rev {revision}
-        </span>
+        <span>{state === 'stuck' ? 'storage unavailable' : `local · rev ${revision}`}</span>
       </div>
 
       <div className="actions">
+        {tabAction}
         <button
           type="button"
           className="icon-btn"

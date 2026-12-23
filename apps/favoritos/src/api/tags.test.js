@@ -26,6 +26,66 @@ test('creating an existing tag returns it and writes nothing', async () => {
   assert.equal(await api.document.revision(), revision)
 })
 
+test('a new tag lands at the end of its type, and order is per type', async () => {
+  const { api } = await setup()
+  const ai = await api.tags.create({ type_key: 'technology', label: 'ai' })
+  const web = await api.tags.create({ type_key: 'technology', label: 'web' })
+  const llm = await api.tags.create({ type_key: 'it', label: 'llm' })
+
+  assert.equal(ai.tag.sort_order, 10)
+  assert.equal(web.tag.sort_order, 20)
+  // A second type starts its own sequence: Settings orders inside a type.
+  assert.equal(llm.tag.sort_order, 10)
+  assert.deepEqual(
+    (await api.tags.list()).map((tag) => tag.label),
+    ['llm', 'ai', 'web'],
+  )
+})
+
+test('update moves a tag inside its type without rewriting links', async () => {
+  const { api } = await setup()
+  const alpha = await api.tags.create({ type_key: 'it', label: 'alpha' })
+  const beta = await api.tags.create({ type_key: 'it', label: 'beta' })
+  const link = await api.bookmarks.save({ url: 'https://ai.example/paper', tag_keys: ['it:alpha'] })
+
+  const moved = await api.tags.update(beta.tag.id, { sort_order: 1 })
+  assert.equal(moved.tag.sort_order, 1)
+  assert.equal(moved.tag.label, 'beta')
+  assert.deepEqual(
+    (await api.tags.list()).map((tag) => tag.label),
+    ['beta', 'alpha'],
+  )
+  assert.deepEqual((await api.bookmarks.get(link.bookmark.id)).tag_keys, ['it:alpha'])
+
+  await assert.rejects(
+    () => api.tags.update(alpha.tag.id, { label: 'renamed' }),
+    (error) => error.code === CODES.INVALID_INPUT,
+  )
+  await assert.rejects(
+    () => api.tags.update(alpha.tag.id, { sort_order: 1.5 }),
+    (error) => error.code === CODES.INVALID_INPUT,
+  )
+})
+
+test('retyping sends the tag to the end of its new type and keeps the old order', async () => {
+  const { api } = await setup()
+  const alpha = await api.tags.create({ type_key: 'it', label: 'alpha' })
+  await api.tags.create({ type_key: 'it', label: 'beta' })
+  await api.tags.create({ type_key: 'technology', label: 'ai' })
+
+  const moved = await api.tags.retype(alpha.tag.id, 'technology')
+  assert.equal(moved.tag.sort_order, 20)
+  await api.tags.rename(alpha.tag.id, 'gamma')
+  assert.deepEqual(
+    (await api.tags.list({ type_key: 'technology' })).map((tag) => tag.label),
+    ['ai', 'gamma'],
+  )
+  assert.deepEqual(
+    (await api.tags.list({ type_key: 'it' })).map((tag) => tag.label),
+    ['beta'],
+  )
+})
+
 test('a tag needs an existing type', async () => {
   const { api } = await setup()
   await assert.rejects(

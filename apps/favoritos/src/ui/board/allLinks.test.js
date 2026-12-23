@@ -1,6 +1,6 @@
 // The landing list's one row per link, its tags, and the three filters. Pure:
 // build the board's groups first, exactly as the page does, so archived tags,
-// merges and the Inbox are part of the test rather than mocked away.
+// merges and Untagged are part of the test rather than mocked away.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

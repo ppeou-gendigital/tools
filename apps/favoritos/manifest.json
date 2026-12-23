@@ -22,7 +22,8 @@
   "permissions": [
     "contextMenus",
     "tabs",
-    "storage"
+    "storage",
+    "favicon"
   ],
   "background": {
     "service_worker": "src/platform/worker.js",

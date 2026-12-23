@@ -21,7 +21,7 @@ const COLLECTION = { type: 'types', tag: 'tags', bookmark: 'bookmarks' }
 
 const FIELDS = {
   type: ['name', 'icon', 'color_token', 'sort_order', 'deleted_at'],
-  tag: ['type_key', 'label', 'is_archived', 'merged_into', 'deleted_at'],
+  tag: ['type_key', 'label', 'is_archived', 'merged_into', 'sort_order', 'deleted_at'],
   bookmark: ['url', 'title', 'description', 'deleted_at'],
 }
 

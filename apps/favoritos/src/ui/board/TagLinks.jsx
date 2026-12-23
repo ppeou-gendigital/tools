@@ -14,6 +14,7 @@ import {
   linkRows,
 } from './tagLinks.js'
 import { TagSheet } from './TagSheet.jsx'
+import { Favicon } from './Favicon.jsx'
 import { Icon } from './icons.jsx'
 
 const linkWord = (count) => `${count} ${count === 1 ? 'link' : 'links'}`
@@ -265,9 +266,7 @@ export function TagLinks({
                         </td>
                         <td className="links-name-cell">
                           <span className="links-name">
-                            <span className="links-mono" aria-hidden="true">
-                              {row.monogram}
-                            </span>
+                            <Favicon className="links-mono" url={row.url} fallback={row.monogram} />
                             <span className="links-name-text" title={row.name}>
                               {row.name}
                             </span>

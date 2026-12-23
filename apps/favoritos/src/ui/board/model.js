@@ -5,11 +5,13 @@
 // A lane is a layout column, a group is a tag type, a tile is a tag, and a
 // bookmark is a row inside the tag's table. A type with four groups can share
 // two lanes; the order is always the one Settings shows — types by
-// `sort_order`, tags by their full key.
+// `sort_order`, then tags by their own `sort_order` inside the type.
 //
 // A bookmark with three tags appears under three tiles: that is the point of
 // tags over folders. Anything no visible tile holds — untagged, archived-only,
-// or pointing at a key that no longer resolves — lands in the Inbox.
+// or pointing at a key that no longer resolves — lands in the untagged group.
+// Its kind stays `inbox` because that is an internal id; the visible word is
+// "Untagged", which is what the group actually holds.
 
 import { tierFor } from './engine.js'
 
@@ -67,13 +69,13 @@ function inboxTile(bookmarks) {
     kind: 'inbox',
     key: null,
     typeKey: null,
-    typeName: 'Inbox',
+    typeName: 'Untagged',
     label: 'untagged',
     name: 'untagged',
     glyph: 'inbox',
     count,
     size: 'xs',
-    aria: `Inbox · untagged · ${linkWord(count)} · opens the link list`,
+    aria: `Untagged · ${linkWord(count)} · opens the link list`,
     bookmarkIds: bookmarks.map((bookmark) => bookmark.id),
   }
 }
@@ -88,6 +90,7 @@ function typeGroup(type, rows) {
     key: type.key,
     typeKey: type.key,
     name: type.name,
+    icon: type.icon || null,
     aside: `${tagWord(tiles.length)} · ${linkWord(links.size)}`,
     tiles,
   }
@@ -99,7 +102,7 @@ function inboxGroup(bookmarks) {
     kind: 'inbox',
     key: null,
     typeKey: null,
-    name: 'Inbox',
+    name: 'Untagged',
     aside: linkWord(bookmarks.length),
     tiles: [inboxTile(bookmarks)],
   }
@@ -117,7 +120,12 @@ export function groupsFrom({ types = [], tags = [], bookmarks = [] } = {}) {
   const typeKeys = new Set(liveTypes.map((type) => type.key))
   const visible = tags
     .filter((tag) => isVisible(tag) && typeKeys.has(tag.type_key))
-    .sort((a, b) => compare.compare(fullKeyOf(a), fullKeyOf(b)))
+    .sort(
+      (a, b) =>
+        compare.compare(a.type_key, b.type_key) ||
+        (a.sort_order ?? 0) - (b.sort_order ?? 0) ||
+        compare.compare(fullKeyOf(a), fullKeyOf(b)),
+    )
   const placed = new Map(visible.map((tag) => [fullKeyOf(tag), []]))
   const held = new Set()
 

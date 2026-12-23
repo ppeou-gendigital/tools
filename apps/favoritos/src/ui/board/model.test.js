@@ -75,7 +75,7 @@ function fixture() {
 test('a type is a group, a tag is an xs tile, a bookmark waits in the table', () => {
   const { groups, counts } = groupsFrom(fixture())
 
-  assert.deepEqual(groups.map((group) => group.name), ['Inbox', 'IT', 'Work'])
+  assert.deepEqual(groups.map((group) => group.name), ['Untagged', 'IT', 'Work'])
   assert.equal(counts.links, 6)
   assert.equal(counts.tags, 2)
 
@@ -92,7 +92,26 @@ test('a type is a group, a tag is an xs tile, a bookmark waits in the table', ()
   assert.deepEqual(work.tiles[0].bookmarkIds, ['b3', 'b6'])
 })
 
-test('untagged, archived-only and unresolvable links land in the Inbox tile', () => {
+test('tiles follow each tag’s sort_order, not its key', () => {
+  const { groups } = groupsFrom({
+    types: [type('it', 'IT', 10)],
+    tags: [
+      tag('z', 'it', 'zebra', { sort_order: 10 }),
+      tag('a', 'it', 'alpha', { sort_order: 20 }),
+    ],
+    bookmarks: [
+      bookmark({ tag_keys: ['it:zebra'] }),
+      bookmark({ tag_keys: ['it:alpha'] }),
+    ],
+  })
+
+  assert.deepEqual(
+    groups[0].tiles.map((tile) => tile.label),
+    ['zebra', 'alpha'],
+  )
+})
+
+test('untagged, archived-only and unresolvable links land in the Untagged tile', () => {
   const { groups } = groupsFrom(fixture())
   const inbox = groups[0]
 
@@ -137,14 +156,14 @@ test('merged keys resolve to the target tag, up to three hops', () => {
   assert.equal(counts.tags, 1)
 })
 
-test('a store with only untagged links is a single Inbox group', () => {
+test('a store with only untagged links is a single Untagged group', () => {
   const { groups } = groupsFrom({
     types: [type('it', 'IT', 10)],
     tags: [tag('t1', 'it', 'llm')],
     bookmarks: [bookmark({ id: 'loose', title: 'Loose' })],
   })
 
-  assert.deepEqual(groups.map((group) => group.name), ['Inbox'])
+  assert.deepEqual(groups.map((group) => group.name), ['Untagged'])
   assert.equal(groups[0].tiles[0].kind, 'inbox')
   assert.deepEqual(groups[0].tiles[0].bookmarkIds, ['loose'])
 })
@@ -156,7 +175,7 @@ test('a tag whose type is gone does not hide its links', () => {
     bookmarks: [bookmark({ id: 'orphan', title: 'Orphan', tag_keys: ['ghost:lost'] })],
   })
 
-  assert.equal(groups[0].name, 'Inbox')
+  assert.equal(groups[0].name, 'Untagged')
   assert.equal(groups[0].tiles[0].count, 1)
 })
 
@@ -190,13 +209,13 @@ test('lanes ask the viewport for its coverage tier, capped by the groups there a
   assert.equal(laneCountFor(1440, 0), 0)
 })
 
-test('lanesFrom keeps the Settings order: Inbox first, then types by sort order', () => {
+test('lanesFrom keeps the Settings order: Untagged first, then types by sort order', () => {
   const { groups, lanes } = lanesFrom(fixture(), { laneCount: 3 })
 
-  assert.deepEqual(groups.map((group) => group.name), ['Inbox', 'IT', 'Work'])
+  assert.deepEqual(groups.map((group) => group.name), ['Untagged', 'IT', 'Work'])
   assert.deepEqual(
     lanes.map((lane) => lane.items.map((item) => item.name)),
-    [['Inbox'], ['IT'], ['Work']],
+    [['Untagged'], ['IT'], ['Work']],
   )
 })
 
@@ -204,7 +223,7 @@ test('a group order with two groups in one lane keeps the order on the board', (
   const { lanes } = lanesFrom(fixture(), { laneCount: 2 })
   assert.deepEqual(
     lanes.map((lane) => lane.items.map((item) => item.name)),
-    [['Inbox', 'IT'], ['Work']],
+    [['Untagged', 'IT'], ['Work']],
   )
 })
 
