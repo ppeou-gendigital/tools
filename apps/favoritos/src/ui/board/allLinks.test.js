@@ -5,7 +5,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { groupsFrom } from './model.js'
-import { UNTAGGED, allLinksFrom, tagIndexFrom, visitLabel } from './allLinks.js'
+import {
+  TITLE_MAX,
+  UNTAGGED,
+  allLinksFrom,
+  renamePatch,
+  tagIndexFrom,
+  visitLabel,
+} from './allLinks.js'
 
 const type = (key, name, sortOrder) => ({
   key,
@@ -176,4 +183,23 @@ test('the visits line reads like a sentence', () => {
   assert.equal(visitLabel(0), 'no visits')
   assert.equal(visitLabel(1), '1 visit')
   assert.equal(visitLabel(4), '4 visits')
+})
+
+test('a rename writes the trimmed title, and writes nothing when it is unchanged', () => {
+  assert.deepEqual(renamePatch('Alpha', '  Alpha  '), null)
+  assert.deepEqual(renamePatch('Alpha', 'Beta'), { title: 'Beta' })
+  assert.deepEqual(renamePatch('Alpha', '   '), { title: '' })
+  assert.deepEqual(renamePatch('', ''), null)
+})
+
+test('an empty draft is how a link goes back to its default name', () => {
+  // The row falls back to the monogram and the domain, so clearing is a rename,
+  // not a refusal to save.
+  assert.deepEqual(renamePatch('Alpha', ''), { title: '' })
+})
+
+test('a rename is clamped the way the API clamps it', () => {
+  const long = 'x'.repeat(TITLE_MAX + 40)
+  assert.equal(renamePatch('', long).title.length, TITLE_MAX)
+  assert.equal(renamePatch('', long).title, 'x'.repeat(TITLE_MAX))
 })
