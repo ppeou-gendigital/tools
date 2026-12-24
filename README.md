@@ -40,9 +40,11 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   Click a row to open the link and its visit count updates in place. A link with
   three tags is still one row. The row's mark is the site's own favicon, served
   by Chrome from its cache (`favicon` permission, no icon bytes in the store);
-  a page with no icon keeps its two-letter tile. Each row has a `⋯` menu in its
-  bottom-right: `Edit tags…` opens the tag sheet for that one link, and
-  `Delete link` removes it with an undo toast that stays until dismissed.
+  a page with no icon keeps its two-letter tile. The name is renamed in place
+  from the row's `⋯` menu, which also holds `Delete link`, with an undo toast
+  that stays until dismissed. The tag line is a control: a chip's × takes that
+  tag off, and `+` opens a panel of the tags this link can wear — the same
+  grouped choices as the tag sheet, with a composer for a new one.
 - **Types & tags** at `board.html?view=types` — the Metro board
   (`docs/metro.md`) with lanes, type groups and tag marks, panned sideways, in
   light, dark or by the sun. The head's two tabs switch views, and the address
@@ -127,14 +129,21 @@ The landing view is a list, not a canvas: one row per live link, and the tags
 are a line inside the row rather than a column, which keeps every row readable
 at the popup's 800px and on a narrow tab.
 
-- **The row** is a button with three lines: the name (monogram and domain when
-  the title is empty), the URL, then its `type:label` tags followed by the
-  visits and the added date. A link with three tags is one row, not three.
+- **The row** is a button carrying the name (monogram and domain when the title
+  is empty) and the URL, then a line below it with its `type:label` tags and the
+  visits and added date. The tags are controls of their own, so the button stops
+  above them: a link with three tags is still one row, not three.
 - **Renaming** is in the row's menu: the name becomes a field in place and the
   row keeps its metrics. Enter or a click away saves, Escape puts the old name
   back, and an unchanged name writes nothing. An empty field is not a refusal —
   the row falls back to the monogram and the domain, the name a link saved
   without a title already shows.
+- **The tags line is editable in place**: the × on a chip takes that tag off
+  the link, and **+** opens a panel with the same grouped choices the tag sheet
+  shows, checked when the link has them. Toggling writes at once, and the
+  panel's composer creates a tag and applies it in one step. Only the visible
+  chip changes: tags the board is not showing, an archived one for instance,
+  stay on the record.
 - **Search** reads the name, URL, description and tags, so `jira` finds the
   links tagged `work:jira` as well as the ones whose URL contains it.
 - **The filters** are a type select and a tag select; the tag select is grouped
