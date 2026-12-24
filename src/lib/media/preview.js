@@ -453,11 +453,14 @@ export function describeMedia(record = {}) {
     base,
   )
   const lazy = absolutize(record.lazySrc || '', base)
-  const sources = Array.isArray(record.sources)
-    ? record.sources
-    : Array.isArray(record.pictureSources)
-      ? record.pictureSources
-      : []
+  // <img> records keep <picture> sources under pictureSources; video/audio use
+  // sources. Prefer whichever actually has entries.
+  const sources =
+    Array.isArray(record.sources) && record.sources.length > 0
+      ? record.sources
+      : Array.isArray(record.pictureSources)
+        ? record.pictureSources
+        : []
 
   // AEM's lazy loader swaps a tiny data-URI placeholder into `src` and keeps
   // the real asset in `data-src`. Show the real target and flag the state.

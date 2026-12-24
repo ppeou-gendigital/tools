@@ -479,3 +479,32 @@ test('readAudioRecord and readObjectRecord describe their sources', () => {
   }
   assert.equal(readMediaRecord(pdf), null)
 })
+
+test('picture sources win over an empty sources array', () => {
+  const descriptor = describeMedia({
+    kind: 'image',
+    tag: 'IMG',
+    base: 'https://www.example.com/',
+    currentSrc: 'https://www.example.com/hero.webp',
+    inPicture: true,
+    sources: [],
+    pictureSources: [
+      {
+        src: '',
+        srcset: '/hero-2560.webp 2560w',
+        media: '(min-width: 1441px)',
+        sizes: '100vw',
+        type: 'image/webp',
+      },
+    ],
+    complete: true,
+    naturalWidth: 2560,
+    naturalHeight: 784,
+    renderedWidth: 2183,
+    renderedHeight: 784,
+  })
+
+  assert.equal(descriptor.sources.length, 1)
+  assert.equal(descriptor.sources[0].media, '(min-width: 1441px)')
+  assert.equal(descriptor.flags.hasSources, true)
+})

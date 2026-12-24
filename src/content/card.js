@@ -265,10 +265,9 @@ function rect(entry) {
   }
 }
 
-export function createPreviewCard({ onHoverChange } = {}) {
+export function createPreviewCard() {
   let host = null
   let refs = null
-  let hovered = false
   let feedbackTimer = 0
   let descriptor = null
 
@@ -331,14 +330,6 @@ export function createPreviewCard({ onHoverChange } = {}) {
     })
 
     refs.card.addEventListener('click', onAction)
-    host.addEventListener('pointerenter', () => {
-      hovered = true
-      onHoverChange?.(true)
-    })
-    host.addEventListener('pointerleave', () => {
-      hovered = false
-      onHoverChange?.(false)
-    })
 
     document.documentElement.appendChild(host)
     return host
@@ -590,7 +581,6 @@ export function createPreviewCard({ onHoverChange } = {}) {
     refs?.video.removeAttribute('src')
     refs?.audio.pause()
     refs?.audio.removeAttribute('src')
-    hovered = false
     host.style.display = 'none'
     descriptor = null
   }
@@ -620,7 +610,6 @@ export function createPreviewCard({ onHoverChange } = {}) {
     destroy,
     containsTarget,
     containsEvent,
-    isHovered: () => hovered,
     hostId: HOST_ID,
   }
 }

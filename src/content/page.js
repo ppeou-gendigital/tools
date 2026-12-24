@@ -2,18 +2,12 @@ import { crawlDocument } from '../lib/media/crawl.js'
 import { describeMedia, readMediaRecord } from '../lib/media/preview.js'
 import { createPreviewCard } from './card.js'
 
-const HOVER_DELAY = 350
-const HIDE_GRACE = 160
 const FLASH_MS = 1400
 
-let hoverTimer = 0
-let hideTimer = 0
-let candidate = null
-let visible = false
 let lastCrawl = null
-let pointer = { x: 0, y: 0 }
 let pinnedId = null
 let highlightBox = null
+let visible = false
 
 // Lets support (and the page console) confirm the content script is attached:
 //   document.documentElement.dataset.aemJumpMedia   -> "1"
@@ -27,80 +21,10 @@ const frameToken =
   globalThis.crypto?.randomUUID?.() ??
   `frame-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
-const card = createPreviewCard({
-  onHoverChange(hovering) {
-    if (hovering) {
-      clearTimeout(hideTimer)
-      return
-    }
-    // Pointer left the card without landing on another media element.
-    if (visible && !candidate) scheduleHide()
-  },
-})
-
-
-function eventElement(event) {
-  const path = event.composedPath?.()
-  if (path && path.length > 0 && path[0] instanceof Element) return path[0]
-  return event.target instanceof Element ? event.target : null
-}
-
-function resolveMediaElement(target) {
-  if (!(target instanceof Element)) return null
-  const el = target.closest('img, picture, video, audio, object, embed')
-  if (el) {
-    if (el.tagName === 'PICTURE') return el.querySelector('img') ?? null
-    return el
-  }
-  // Walk out of nested <svg> wrappers so the outermost drawing is previewed.
-  let svg = target.closest('svg')
-  while (svg?.parentElement?.closest?.('svg')) {
-    svg = svg.parentElement.closest('svg')
-  }
-  return svg ?? null
-}
-
-// Content often sits on top of the artwork (hero text over a background
-// <picture>), so the element under the pointer is not the media itself. Look
-// through the hit-test stack for large media behind the overlay.
-function mediaUnderPoint(x, y) {
-  if (typeof document.elementsFromPoint !== 'function') return null
-  for (const node of document.elementsFromPoint(x, y)) {
-    if (card.containsTarget(node)) return null
-    const media = resolveMediaElement(node)
-    if (!media) continue
-    const rect = media.getBoundingClientRect()
-    if (rect.width < 240 || rect.height < 160) continue
-    return media
-  }
-  return null
-}
-
-function showCard(el, { force = false } = {}) {
-  if (!el?.isConnected) return
-  const rect = el.getBoundingClientRect()
-  if (rect.width < 2 || rect.height < 2) return
-
-  const record = readMediaRecord(el)
-  if (!record) return
-  const media = describeMedia(record)
-  if (!media.url && !media.markup && media.kind !== 'svg') return
-  if (media.flags.tracker) return
-  // Icons and spacers are noise; hold Alt to force them.
-  if (media.flags.tiny && !force) return
-
-  card.show(media, el)
-  visible = true
-}
-
-function hideCard() {
-  clearTimeout(hoverTimer)
-  clearTimeout(hideTimer)
-  if (!visible) return
-  card.hide()
-  visible = false
-  candidate = null
-}
+// The page never reacts to hovering media itself. Previews are driven by the
+// popup's Media list (`media:highlight`), so the card only exists while a row
+// points at an element.
+const card = createPreviewCard()
 
 function elementById(id) {
   const [token, indexText] = String(id ?? '').split(':')
@@ -188,10 +112,7 @@ function highlightById(id, on) {
 // While a popup row is pinned, scrolling follows the element instead of
 // dismissing the card.
 function onViewportChange() {
-  if (!pinnedId) {
-    hideCard()
-    return
-  }
+  if (!pinnedId) return
 
   const el = elementById(pinnedId)
   if (!el) {
@@ -216,105 +137,6 @@ function onViewportChange() {
   if (!record) return
   card.show(describeMedia(record), el)
   visible = true
-}
-
-function scheduleHide() {
-  clearTimeout(hideTimer)
-  hideTimer = window.setTimeout(() => {
-    if (card.isHovered()) return
-    hideCard()
-  }, HIDE_GRACE)
-}
-
-function onPointerOver(event) {
-  if (pinnedId) clearHighlight()
-  if (event.pointerType && event.pointerType !== 'mouse') return
-  if (card.containsEvent(event)) {
-    clearTimeout(hideTimer)
-    return
-  }
-
-  clearTimeout(hideTimer)
-  const direct = resolveMediaElement(eventElement(event))
-  if (direct && direct === candidate) return
-
-  candidate = direct
-  pointer = { x: event.clientX, y: event.clientY }
-  clearTimeout(hoverTimer)
-
-  const instant = Boolean(event.altKey)
-  hoverTimer = window.setTimeout(
-    () => {
-      const el = direct ?? mediaUnderPoint(pointer.x, pointer.y)
-      if (!el) return
-      candidate = el
-      showCard(el, { force: instant })
-    },
-    instant ? 0 : HOVER_DELAY,
-  )
-}
-
-function onPointerOut(event) {
-  if (card.containsEvent(event)) return
-  const related = event.relatedTarget
-  if (candidate && related instanceof Node && candidate.contains(related)) {
-    return
-  }
-  clearTimeout(hoverTimer)
-  candidate = null
-  if (visible) scheduleHide()
-}
-
-function onPointerDown(event) {
-  if (card.containsEvent(event)) return
-  if (pinnedId) {
-    clearHighlight()
-    return
-  }
-  hideCard()
-}
-
-function onKeyDown(event) {
-  if (event.key === 'Escape') {
-    hideCard()
-    return
-  }
-  // Alt pressed while already hovering: skip the remaining delay.
-  if (event.key === 'Alt' && !event.repeat && !visible) {
-    const el = candidate ?? mediaUnderPoint(pointer.x, pointer.y)
-    if (!el) return
-    clearTimeout(hoverTimer)
-    candidate = el
-    showCard(el, { force: true })
-  }
-}
-
-document.addEventListener('pointerover', onPointerOver, true)
-document.addEventListener(
-  'pointermove',
-  (event) => {
-    pointer = { x: event.clientX, y: event.clientY }
-  },
-  { capture: true, passive: true },
-)
-document.addEventListener('pointerout', onPointerOut, true)
-document.addEventListener('pointerdown', onPointerDown, true)
-document.addEventListener('dragstart', hideCard, true)
-document.addEventListener('keydown', onKeyDown, true)
-window.addEventListener('scroll', onViewportChange, {
-  capture: true,
-  passive: true,
-})
-window.addEventListener('wheel', onViewportChange, { passive: true })
-window.addEventListener('resize', onViewportChange)
-
-function collect(includeBackgrounds = true) {
-  const result = crawlDocument(document, { includeBackgrounds })
-  lastCrawl = result
-  return result.items.map(({ markup, ...item }) => ({
-    ...item,
-    id: `${frameToken}:${item.elementIndex}`,
-  }))
 }
 
 function flashElement(el) {
@@ -348,6 +170,38 @@ function revealById(id) {
   flashElement(el)
   return true
 }
+
+function collect(includeBackgrounds = true) {
+  const result = crawlDocument(document, { includeBackgrounds })
+  lastCrawl = result
+  return result.items.map(({ markup, ...item }) => ({
+    ...item,
+    id: `${frameToken}:${item.elementIndex}`,
+  }))
+}
+
+// Clicking the page releases a pinned row; scrolling keeps it pinned.
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (card.containsEvent(event)) return
+    if (pinnedId) clearHighlight()
+  },
+  true,
+)
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Escape' && pinnedId) clearHighlight()
+  },
+  true,
+)
+window.addEventListener('scroll', onViewportChange, {
+  capture: true,
+  passive: true,
+})
+window.addEventListener('wheel', onViewportChange, { passive: true })
+window.addEventListener('resize', onViewportChange)
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'media:collect') {
