@@ -371,7 +371,40 @@ function ArchivedRow({ tag, busy, onRestore }) {
   )
 }
 
-export function Settings({ api, status, types, tags, archived, onBack, onChanged }) {
+// The server line: where the shared copy lives and whether this browser is
+// looking at it. It is a status, not a control, except for the one button that
+// runs the same cycle on demand.
+function syncState(sync) {
+  switch (sync?.phase) {
+    case 'idle':
+      return 'up'
+    case 'offline':
+      return 'down'
+    case 'error':
+      return 'stuck'
+    default:
+      return 'busy'
+  }
+}
+
+function syncWord(sync) {
+  const host = sync?.host ?? '127.0.0.1:23001'
+  const links = sync?.remote?.counts?.links
+  switch (sync?.phase) {
+    case 'idle':
+      return `Server ${host} · ${links == null ? 'in step' : `${links} ${links === 1 ? 'link' : 'links'}`}`
+    case 'saving':
+      return `Server ${host} · writing…`
+    case 'offline':
+      return `Server ${host} · not answering`
+    case 'error':
+      return `Server ${host} · stopped`
+    default:
+      return `Server ${host} · reading…`
+  }
+}
+
+export function Settings({ api, status, types, tags, archived, sync, onBack, onChanged }) {
   const [names, setNames] = useState({})
   const [draft, setDraft] = useState('')
   const [tagDraft, setTagDraft] = useState('')
@@ -598,6 +631,24 @@ export function Settings({ api, status, types, tags, archived, onBack, onChanged
           tabIndex={0}
           aria-label="Tags, types and archived tags"
         >
+          <div className="settings-sync">
+            <span className="dot" data-state={syncState(sync)} aria-hidden="true" />
+            <span>{syncWord(sync)}</span>
+            {sync?.notice && <span className="settings-sync-note">{sync.notice}</span>}
+            <button
+              type="button"
+              className="row-action"
+              onClick={() => void sync?.syncNow()}
+              disabled={!sync?.configured}
+            >
+              Sync now
+            </button>
+          </div>
+          {sync?.error && (
+            <p className="settings-error" role="alert">
+              {sync.error}
+            </p>
+          )}
           {status === 'loading' && <p className="settings-hint">Reading your tags…</p>}
           {status === 'error' && (
             <p className="settings-error" role="alert">

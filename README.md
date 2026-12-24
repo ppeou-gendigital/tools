@@ -1,8 +1,9 @@
 # Favoritos
 
 A bookmark manager for Chrome that uses **tags instead of folders**. Local-first:
-the store is IndexedDB in your own browser, there is no account and no server.
-Sync is manual and comes later.
+the store is IndexedDB in your own browser, there is no account and no cloud.
+Every profile shares one copy through the sibling `local-ops` service on
+`127.0.0.1:23001`.
 
 Folders force one home per bookmark. Tags do not: a link can be `work:jira` and
 `read:css` at the same time and appears in both groups, because that is the
@@ -20,6 +21,17 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   button: click it to save the page behind the popup, then click the check it
   turns into to remove it. Only the popup has the button, since a full tab is
   the board itself.
+- **One copy on this machine.** The `local-ops` service keeps `favoritos` as a
+  named JSON document on disk (`~/.config/local-ops/store/favoritos.json`), and
+  every browser profile reads that same copy. The board finds the service on
+  `127.0.0.1:23001` by itself — the store routes accept an extension origin, so
+  there is nothing to paste. On open, and every few seconds while the board is
+  visible, it reads the server copy, merges it with this database (each side's
+  new links, tags and deletions land in the other, three-way against the last
+  synced state) and writes back whatever the server does not have yet. A field
+  changed on both sides is settled by the server's copy. Settings shows the
+  server line and a **Sync now** button; losing the server only means this
+  browser keeps its own copy until it answers again.
 - **All links** at `board.html` — the landing view, and what the toolbar opens.
   One flat list, one row per link, three lines to a row: the name, the URL, then
   the tags with the visits and the date it was added. Search runs over the name,
@@ -52,7 +64,9 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   first. This table is where bulk tagging lives; the board itself has no select
   mode.
 - **Settings** behind the gear: three lanes — tags, types and archived — with the
-  board's lane shell but a form and rows instead of tiles.
+  board's lane shell but a form and rows instead of tiles. Above them, the server
+  line names the local-ops copy this browser is looking at, says whether it is
+  answering, and offers **Sync now**.
   Create a type and
   rename it, move it up or down, delete it even while it holds tags; create a
   tag, move it inside its type, archive it, or delete it with the same three
