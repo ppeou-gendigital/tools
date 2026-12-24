@@ -5,8 +5,8 @@
 // Filtering and sorting are in memory: the page already holds the records, and
 // allLinks.js is the half that knows what "matches" and "newest" mean.
 
-import { useEffect, useMemo, useState } from 'react'
-import { UNTAGGED, allLinksFrom, tagIndexFrom, visitLabel } from './allLinks.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { TITLE_MAX, UNTAGGED, allLinksFrom, renamePatch, tagIndexFrom, visitLabel } from './allLinks.js'
 import { DEFAULT_DIRECTION, SORT_LABEL } from './tagLinks.js'
 import { Favicon } from './Favicon.jsx'
 import { Icon } from './icons.jsx'
@@ -71,6 +71,24 @@ export function AllLinks({
   const [tagFilter, setTagFilter] = useState('all')
   const [sortKey, setSortKey] = useState('added')
   const [direction, setDirection] = useState(DEFAULT_DIRECTION.added)
+  const [editing, setEditing] = useState(null)
+  const nameRef = useRef(null)
+  const editingRef = useRef(null)
+  // Escape unmounts the field before the browser can blur it; this flag keeps
+  // a blur that arrives anyway from saving the text the user just cancelled.
+  const cancelledRef = useRef(false)
+
+  useEffect(() => {
+    editingRef.current = editing
+  }, [editing])
+
+  // One focus per rename: the draft changes on every keystroke, so the effect
+  // keys on the id rather than on the whole editing state.
+  useEffect(() => {
+    if (!editing) return
+    nameRef.current?.focus()
+    nameRef.current?.select()
+  }, [editing?.id])
 
   const { options } = useMemo(() => tagIndexFrom(groups), [groups])
 
@@ -120,6 +138,74 @@ export function AllLinks({
     const [key, next] = String(value).split(':')
     setSortKey(key)
     setDirection(next === 'asc' ? 'asc' : 'desc')
+  }
+
+  // Renaming happens in place: the row's name becomes a field and the rest of
+  // the row keeps its metrics. The row is no longer a button while it is being
+  // edited, because a button cannot contain one.
+  const focusRow = (id) => {
+    requestAnimationFrame(() => {
+      document.querySelector(`.all-item[data-row-id="${id}"]`)?.focus()
+    })
+  }
+
+  // Focus returns to the row only when the edit ended without the user moving
+  // focus somewhere else: a Tab that lands on the next control keeps its
+  // target, and a click into another field keeps its caret.
+  const restoreFocus = (id) => {
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    focusRow(id)
+  }
+
+  const startRename = (row) => {
+    cancelledRef.current = false
+    setEditing({ id: row.id, draft: row.title })
+  }
+
+  const cancelRename = (row) => {
+    cancelledRef.current = true
+    setEditing(null)
+    focusRow(row.id)
+  }
+
+  // Enter blurs the field rather than committing directly, so a click away and
+  // a keypress take exactly the same path.
+  const commitRename = async (row) => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false
+      return
+    }
+
+    const patch = renamePatch(row.title, editingRef.current?.draft ?? '')
+    if (!patch) {
+      setEditing(null)
+      restoreFocus(row.id)
+      return
+    }
+
+    setRowBusy(true)
+    setRowError(null)
+    try {
+      await api.bookmarks.update(row.id, patch)
+      // Another row's rename may have started while the write was in flight;
+      // only the row this write belongs to closes.
+      if (editingRef.current?.id === row.id) {
+        setEditing(null)
+        restoreFocus(row.id)
+      }
+      await onChanged()
+    } catch (cause) {
+      setRowError(String(cause?.message ?? cause))
+      // The write failed, not the edit: keep the text where the user left it.
+      // The field is disabled for the length of the write, so the focus comes
+      // back on the frame after it is enabled again.
+      if (editingRef.current?.id === row.id) {
+        requestAnimationFrame(() => nameRef.current?.focus())
+      }
+    } finally {
+      setRowBusy(false)
+    }
   }
 
   // Deleting is a tombstone: the row leaves the list and the toast keeps one
@@ -281,42 +367,92 @@ export function AllLinks({
               const tagTitle = row.tags.length
                 ? row.tags.map((tag) => `${tag.typeKey}:${tag.label}`).join(' · ')
                 : 'No visible tag'
-              return (
-                <li key={row.id} className="all-row">
-                  <button type="button" className="all-item" onClick={() => onOpen(row.id, row.url)}>
-                    <span className="all-top">
-                      <Favicon className="all-mono" url={row.url} fallback={row.monogram} />
-                      <span className="all-name">{row.name}</span>
-                      <span className="all-open" aria-hidden="true">
-                        <Icon name="external" size={13} />
-                      </span>
-                    </span>
-                    <span className="all-url" title={row.url}>
-                      {row.url}
-                    </span>
-                    <span className="all-meta">
-                      <span className="all-tags" title={tagTitle}>
-                        {row.tags.length > 0 ? (
-                          row.tags.map((tag) => (
-                            <span className="all-tag" key={tag.key}>
-                              <span className="all-tag-type">{tag.typeKey}</span>:{tag.label}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="all-tag all-tag-untagged">untagged</span>
-                        )}
-                      </span>
-                      <span className="all-facts">
-                        {visitLabel(row.openCount)} · added {row.addedLabel}
-                      </span>
-                    </span>
-                  </button>
+              const editingThis = editing?.id === row.id
+              const meta = (
+                <span className="all-meta">
+                  <span className="all-tags" title={tagTitle}>
+                    {row.tags.length > 0 ? (
+                      row.tags.map((tag) => (
+                        <span className="all-tag" key={tag.key}>
+                          <span className="all-tag-type">{tag.typeKey}</span>:{tag.label}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="all-tag all-tag-untagged">untagged</span>
+                    )}
+                  </span>
+                  <span className="all-facts">
+                    {visitLabel(row.openCount)} · added {row.addedLabel}
+                  </span>
+                </span>
+              )
 
-                  <RowMenu
-                    row={row}
-                    onEditTags={(target) => setTagging(target)}
-                    onDelete={(target) => void removeLink(target)}
-                  />
+              return (
+                <li key={row.id} className="all-row" data-editing={editingThis || undefined}>
+                  {editingThis ? (
+                    // A button cannot hold a field, so the row is a div for as
+                    // long as the name is being edited. The rest keeps its place.
+                    <div className="all-item all-item-editing">
+                      <span className="all-top">
+                        <Favicon className="all-mono" url={row.url} fallback={row.monogram} />
+                        <input
+                          ref={nameRef}
+                          className="all-name-edit"
+                          value={editing.draft}
+                          placeholder={row.domain || row.url}
+                          aria-label={`Name for ${row.name}`}
+                          maxLength={TITLE_MAX}
+                          spellCheck={false}
+                          disabled={rowBusy}
+                          onChange={(event) => setEditing({ id: row.id, draft: event.target.value })}
+                          onBlur={() => void commitRename(row)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              event.currentTarget.blur()
+                            }
+                            if (event.key === 'Escape') {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              cancelRename(row)
+                            }
+                          }}
+                        />
+                      </span>
+                      <span className="all-url" title={row.url}>
+                        {row.url}
+                      </span>
+                      {meta}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="all-item"
+                      data-row-id={row.id}
+                      onClick={() => onOpen(row.id, row.url)}
+                    >
+                      <span className="all-top">
+                        <Favicon className="all-mono" url={row.url} fallback={row.monogram} />
+                        <span className="all-name">{row.name}</span>
+                        <span className="all-open" aria-hidden="true">
+                          <Icon name="external" size={13} />
+                        </span>
+                      </span>
+                      <span className="all-url" title={row.url}>
+                        {row.url}
+                      </span>
+                      {meta}
+                    </button>
+                  )}
+
+                  {!editingThis && (
+                    <RowMenu
+                      row={row}
+                      onRename={(target) => startRename(target)}
+                      onEditTags={(target) => setTagging(target)}
+                      onDelete={(target) => void removeLink(target)}
+                    />
+                  )}
                 </li>
               )
             })}

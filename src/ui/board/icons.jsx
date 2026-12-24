@@ -51,6 +51,12 @@ const GLYPHS = {
       <circle cx="8" cy="8" r="1.3" />
     </>
   ),
+  pencil: (
+    <>
+      <path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17v3z" />
+      <path d="M14 8l2 2" />
+    </>
+  ),
   // The type marks a tag group can wear. A type stores an icon name, so these
   // are the names the picker offers and the board draws in the group head.
   search: (

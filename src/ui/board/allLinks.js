@@ -51,6 +51,19 @@ export function visitLabel(count) {
   return `${count} ${count === 1 ? 'visit' : 'visits'}`
 }
 
+// The bookmark's title is clamped by the API; matching that here keeps the
+// field and the stored value from disagreeing about a very long paste.
+export const TITLE_MAX = 512
+
+// A rename writes only the title, and only when it really changes: opening the
+// field and leaving it alone must not bump the revision. An empty draft is not
+// a mistake — the row falls back to the monogram and the domain, so clearing
+// the field is how a link goes back to its default name.
+export function renamePatch(storedTitle, draft) {
+  const title = String(draft ?? '').slice(0, TITLE_MAX).trim()
+  return title === String(storedTitle ?? '') ? null : { title }
+}
+
 export function allLinksFrom(
   { groups = [], bookmarks = [] } = {},
   {

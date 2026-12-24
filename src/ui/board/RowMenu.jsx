@@ -1,6 +1,6 @@
-// The row menu: the two things that act on one link rather than opening it.
-// It is a sibling of the row button, not a child — a button cannot hold one —
-// and sits in the row's bottom-right corner.
+// The row menu: the things that act on one link rather than opening it. It is
+// a sibling of the row button, not a child — a button cannot hold one — and
+// sits in the row's bottom-right corner.
 //
 // Keyboard follows the theme menu: the trigger opens with focus on the first
 // item, arrows and Home/End move, Escape closes and returns focus.
@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
 
-export function RowMenu({ row, onEditTags, onDelete }) {
+export function RowMenu({ row, onRename, onEditTags, onDelete }) {
   const [open, setOpen] = useState(false)
   const wrapperRef = useRef(null)
   const triggerRef = useRef(null)
@@ -93,6 +93,19 @@ export function RowMenu({ row, onEditTags, onDelete }) {
             role="menuitem"
             tabIndex={-1}
             className="row-menu-item"
+            onClick={() => choose(onRename)}
+          >
+            <Icon name="pencil" size={14} />
+            <span>Rename…</span>
+          </button>
+          <button
+            ref={(element) => {
+              itemsRef.current[1] = element
+            }}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className="row-menu-item"
             onClick={() => choose(onEditTags)}
           >
             <Icon name="tag" size={14} />
@@ -100,7 +113,7 @@ export function RowMenu({ row, onEditTags, onDelete }) {
           </button>
           <button
             ref={(element) => {
-              itemsRef.current[1] = element
+              itemsRef.current[2] = element
             }}
             type="button"
             role="menuitem"

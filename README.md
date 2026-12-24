@@ -130,6 +130,11 @@ at the popup's 800px and on a narrow tab.
 - **The row** is a button with three lines: the name (monogram and domain when
   the title is empty), the URL, then its `type:label` tags followed by the
   visits and the added date. A link with three tags is one row, not three.
+- **Renaming** is in the row's menu: the name becomes a field in place and the
+  row keeps its metrics. Enter or a click away saves, Escape puts the old name
+  back, and an unchanged name writes nothing. An empty field is not a refusal —
+  the row falls back to the monogram and the domain, the name a link saved
+  without a title already shows.
 - **Search** reads the name, URL, description and tags, so `jira` finds the
   links tagged `work:jira` as well as the ones whose URL contains it.
 - **The filters** are a type select and a tag select; the tag select is grouped

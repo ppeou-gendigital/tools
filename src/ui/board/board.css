@@ -960,8 +960,15 @@ html[data-surface='popup'] .board-foot {
 .all-list li:last-child .all-item {
   border-bottom: 0;
 }
-.all-item:hover {
+.all-row:hover .all-item,
+.all-row:focus-within .all-item {
   background: var(--field);
+}
+/* An edited row is a div, not a button: hovering the field's own row must not
+   paint it like something a click would open. */
+.all-row[data-editing]:hover .all-item,
+.all-row[data-editing]:focus-within .all-item {
+  background: transparent;
 }
 .all-item:focus-visible {
   outline: 1px solid var(--accent);
@@ -1004,6 +1011,29 @@ html[data-surface='popup'] .board-foot {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* The name as a field: same slot, same 13px/600 metrics, so nothing below it
+   moves when the row is renamed in place. */
+.all-name-edit {
+  flex: 1;
+  min-width: 0;
+  margin: -2px 0;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--page-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.all-name-edit:focus {
+  outline: none;
+}
+.all-name-edit::placeholder {
+  color: var(--page-dim);
+  font-weight: 500;
 }
 .all-open {
   flex: 0 0 auto;
