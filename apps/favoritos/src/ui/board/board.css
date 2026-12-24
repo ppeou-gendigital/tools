@@ -1800,6 +1800,27 @@ html[data-surface='popup'] .board-foot {
 .settings-hint {
   color: var(--page-dim);
 }
+/* The server line: where the shared copy lives and that this browser has it. */
+.settings-sync {
+  width: min(100%, var(--settings-cluster));
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--page-dim);
+}
+.settings-sync-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--page-ink);
+}
+.settings-sync .row-action {
+  margin-left: auto;
+}
 .settings-error {
   padding: 9px 11px;
   border-left: 3px solid #fa5252;

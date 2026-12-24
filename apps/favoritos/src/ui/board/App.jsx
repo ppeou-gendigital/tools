@@ -18,6 +18,7 @@ import { POPUP_UNIT } from './engine.js'
 import { Head } from './Head.jsx'
 import { Icon } from './icons.jsx'
 import { Settings } from './Settings.jsx'
+import { useServerSync } from './useServerSync.js'
 import { TabSave } from './TabSave.jsx'
 import { TagLinks } from './TagLinks.jsx'
 import { savedBookmarkFor } from './tabSave.js'
@@ -114,6 +115,14 @@ export function App({ api, prefs, launch }) {
   useEffect(() => {
     void load()
   }, [load])
+
+  // Both browser profiles share the local-ops copy: this pulls it in, merges
+  // and writes back whatever the server does not have yet. A merge lands as an
+  // ordinary store write, so the onChange subscription above reloads the board.
+  const sync = useServerSync({
+    api,
+    revision: status === 'ready' ? data.revision : null,
+  })
 
   // The tab behind the popup does not change while the popup is open: Chrome
   // closes it when the user switches tabs. One read is enough.
@@ -347,6 +356,7 @@ export function App({ api, prefs, launch }) {
         types={settings.types}
         tags={settings.tags}
         archived={settings.archived}
+        sync={sync}
         onBack={() => setSettingsOpen(false)}
         onChanged={load}
       />
