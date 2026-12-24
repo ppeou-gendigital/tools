@@ -77,24 +77,22 @@ worker has not started yet.
 Two ways to inspect the images and videos a page loads without opening the
 Network panel:
 
-- **Hover card** — hover an `<img>`, `<picture>`, `<video>`, `<audio>`,
-  `<object>`/`<embed>`, or an inline `<svg>` on the rendered page for 350 ms
-  (hold Alt/Option to skip the delay). The card shows the cached thumbnail,
-  natural vs rendered size, format, transferred weight when the browser
-  reports it, alt text, `srcset`/`<source>` count, and the AEM DAM path with
-  its rendition name. Buttons copy the URL or DAM path, open the asset, and
-  jump to the Assets console on author hosts. Hover previews are always on;
-  there is no separate toggle.
 - **Popup → Media** — the footer's photo button opens a third view that
   live-scans the current tab (refreshing every 4 s) and lists its media. Hover a
   row to draw an orange pointer around the element on the page and show the
   preview card next to it; click a row to scroll the page to that element and
   flash it. Filter by kind or text; the list follows the page as it changes.
+  The card shows the cached thumbnail, natural vs rendered size, format,
+  transferred weight when the browser reports it, alt text, `srcset`/`<source>`
+  count, and the AEM DAM path with its rendition name; buttons copy the URL or
+  DAM path, open the asset, and jump to the Assets console on author hosts.
+  Hovering media on the page itself does nothing — previews are driven by the
+  list.
 - **DevTools → Media panel** — the same list inside DevTools, with a large
   preview pane, broken/lazy filters and a backgrounds toggle. Useful when you
   want the list and the big asset side by side. DevTools cannot preview
-  hovered nodes in the Elements tree — no extension can — so use the popup view
-  (or the page hover card) while inspecting markup.
+  hovered nodes in the Elements tree — no extension can — so use the popup
+  view while inspecting markup.
 
 Media support at a glance:
 
@@ -106,8 +104,7 @@ Media support at a glance:
   serialized copy, so `position`/`inset` on the live element cannot offset the
   thumbnail. SVGs over 60 KB of markup get facts but no thumbnail; over 200 KB
   the markup is truncated before copying. Inline SVG under 32 px per side is
-  treated as an icon and skipped by the panel (the hover card skips under
-  24 px unless you hold Alt).
+  treated as an icon and skipped by the lists.
 - Not collected: `<canvas>` (no source URL), PDFs and other `<object>` payloads
   that are not media, and iframe URLs themselves (their contents are crawled
   when the frame runs the content script).
@@ -118,18 +115,18 @@ Details worth knowing:
   asset in `data-src`; the card reports the real target and flags the state.
 - Background scanning is bounded (4 000 media items, 6 000 candidate elements)
   and skips anything under 24 px, so icon sprites stay quiet.
-- The panel lists all frames (AEM's editor uses iframes); the hover card works
-  inside a frame too.
+- The panel lists all frames (AEM's editor uses iframes); the pointer box and
+  card also work for media inside a frame.
 - Reveal needs the page's content script, so it works on http(s) pages. Local
   files need **Allow access to file URLs** enabled on `chrome://extensions` —
-  this also applies to hovering a `file://` prototype.
+  this also applies to pointing at media in a `file://` prototype.
 - Reloading the extension from `chrome://extensions` leaves old content scripts
   orphaned; refresh open tabs (and reopen DevTools) before expecting previews
   again.
 - Assets console links only appear for author-style hosts (`author-*`, ports
   4502/4503).
 - The content script gives the extension access to http(s) and file pages. It
-  only reads the DOM when you hover an element or open the Media panel.
+  only reads the DOM when you open the Media view or the Media panel.
 
 ## Develop
 
@@ -256,8 +253,8 @@ src/lib/media/
   crawl.js      document -> media list (images, videos, backgrounds, dedupe)
   client.js     DevTools panel -> background messages
 src/content/
-  page.js       hover intent, settings sync, media:collect/reveal messages
-  card.js       shadow-DOM hover card, copy/open actions
+  page.js       media:collect/report, highlight, reveal; pointer box and pinning
+  card.js       shadow-DOM preview card, copy/open actions
 src/devtools/
   page.js       devtools_page bootstrap: registers the Media panel
   main.jsx      panel shell and theme
