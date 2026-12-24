@@ -144,3 +144,11 @@ test('planTags skips unselected and deleted links', () => {
   const plan = planTags({ bookmarks, selectedIds: ['a', 'c'], adds: ['work:jira'] })
   assert.deepEqual(plan.map((row) => row.id), ['a'])
 })
+
+test('removing one chip keeps a key the board is not showing', () => {
+  // The row's × names one visible tag. An archived tag the link still carries
+  // is not in the chip list, and must not be swept away with it.
+  const bookmarks = [link('a', ['it:ai', 'work:old'])]
+  const plan = planTags({ bookmarks, selectedIds: ['a'], removes: ['it:ai'] })
+  assert.deepEqual(plan, [{ id: 'a', tag_keys: ['work:old'] }])
+})

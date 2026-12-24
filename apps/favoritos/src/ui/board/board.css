@@ -948,32 +948,24 @@ html[data-surface='popup'] .board-foot {
   grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   margin: 0;
-  padding: 10px 6px;
+  /* The tag line sits below this button, so the row's bottom inset is its own. */
+  padding: 10px 6px 4px;
   border: 0;
-  border-bottom: 1px solid var(--panel-border);
   background: transparent;
   color: var(--page-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.all-list li:last-child .all-item {
-  border-bottom: 0;
-}
-.all-row:hover .all-item,
-.all-row:focus-within .all-item {
-  background: var(--field);
-}
-/* An edited row is a div, not a button: hovering the field's own row must not
-   paint it like something a click would open. */
-.all-row[data-editing]:hover .all-item,
-.all-row[data-editing]:focus-within .all-item {
-  background: transparent;
-}
 .all-item:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -2px;
   border-radius: 6px;
+}
+/* An edited row is a div, not a button: it must not read as something a click
+   would open. */
+.all-item-editing {
+  cursor: default;
 }
 .all-top {
   display: flex;
@@ -1059,11 +1051,11 @@ html[data-surface='popup'] .board-foot {
 .all-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding-left: 30px;
-  /* room for the row menu in the bottom-right corner */
-  padding-right: 32px;
+  /* 36px lines the chips up with the name above them; the right inset keeps
+     the row menu's corner free. */
+  padding: 0 38px 9px 36px;
 }
 .all-tags {
   flex: 1 1 auto;
@@ -1077,7 +1069,10 @@ html[data-surface='popup'] .board-foot {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 220px;
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 3px 1px 7px;
   border-radius: 999px;
   border: 1px solid var(--field-border);
   background: var(--field);
@@ -1086,6 +1081,9 @@ html[data-surface='popup'] .board-foot {
   font-size: 10.5px;
   line-height: 1.5;
   white-space: nowrap;
+}
+.all-tag-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1094,8 +1092,67 @@ html[data-surface='popup'] .board-foot {
   opacity: 0.75;
 }
 .all-tag-untagged {
+  padding: 1px 7px;
   font-family: inherit;
   font-style: italic;
+}
+/* Removing is one × per chip, quiet until the row is under the pointer or in
+   the focus ring, and always present where hover does not exist. */
+.all-tag-x {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--page-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.all-tag:hover .all-tag-x,
+.all-row:focus-within .all-tag-x {
+  opacity: 1;
+}
+.all-tag-x:hover {
+  background: var(--field-border);
+  color: var(--page-ink);
+}
+.all-tag-x:focus-visible {
+  opacity: 1;
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: none) {
+  .all-tag-x {
+    opacity: 1;
+  }
+}
+.all-tag-add {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--field-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--page-dim);
+  cursor: pointer;
+}
+.all-tag-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--page-ink);
+}
+.all-tag-add:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.all-tag-add:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .all-facts {
   flex: 0 0 auto;
@@ -1105,13 +1162,91 @@ html[data-surface='popup'] .board-foot {
   white-space: nowrap;
 }
 
+/* The tag panel: the sheet's body for one link, anchored to its + chip. Fixed
+   positioning, because the list's scroll box would clip an absolute panel; the
+   row flips it upward when it does not fit below. */
+.tag-pop {
+  position: fixed;
+  z-index: 55;
+  width: min(340px, calc(100vw - 16px));
+  max-height: min(60vh, 420px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow: 0 20px 44px -18px rgb(0 0 0 / 0.55);
+}
+.tag-pop:focus,
+.tag-pop:focus-visible {
+  outline: none;
+}
+.tag-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 7px 6px 12px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.tag-pop-head .icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.tag-pop-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--page-dim);
+}
+.tag-pop-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+}
+.tag-pop-body .sheet-filter {
+  margin-bottom: 10px;
+}
+.tag-pop-empty {
+  margin: 2px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--page-dim);
+}
+.tag-pop-error {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-left: 3px solid #fa5252;
+  background: var(--field);
+  font-size: 12px;
+}
+.tag-pop-composer {
+  padding: 9px 12px 10px;
+  border-top: 1px solid var(--panel-border);
+}
+.tag-pop-composer .composer-row {
+  background: var(--field);
+}
+.tag-pop-composer .composer-note {
+  margin: 4px 3px 0;
+}
+
 /* The row menu sits over the row's bottom-right corner rather than in the
    row button, which cannot contain it. It stays quiet until the row is
    hovered or focused, and is always visible where hover does not exist. */
 .all-row {
   position: relative;
+  border-bottom: 1px solid var(--panel-border);
 }
-.all-row:hover .all-item {
+.all-list li:last-child {
+  border-bottom: 0;
+}
+/* One hover paints the whole row, button and tag line alike. */
+.all-row:hover,
+.all-row:focus-within {
   background: var(--field);
 }
 .row-menu-wrap {

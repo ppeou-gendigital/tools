@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
 
-export function RowMenu({ row, onRename, onEditTags, onDelete }) {
+export function RowMenu({ row, onRename, onDelete }) {
   const [open, setOpen] = useState(false)
   const wrapperRef = useRef(null)
   const triggerRef = useRef(null)
@@ -101,19 +101,6 @@ export function RowMenu({ row, onRename, onEditTags, onDelete }) {
           <button
             ref={(element) => {
               itemsRef.current[1] = element
-            }}
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className="row-menu-item"
-            onClick={() => choose(onEditTags)}
-          >
-            <Icon name="tag" size={14} />
-            <span>Edit tags…</span>
-          </button>
-          <button
-            ref={(element) => {
-              itemsRef.current[2] = element
             }}
             type="button"
             role="menuitem"

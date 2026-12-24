@@ -5,13 +5,14 @@
 // Filtering and sorting are in memory: the page already holds the records, and
 // allLinks.js is the half that knows what "matches" and "newest" mean.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TITLE_MAX, UNTAGGED, allLinksFrom, renamePatch, tagIndexFrom, visitLabel } from './allLinks.js'
 import { DEFAULT_DIRECTION, SORT_LABEL } from './tagLinks.js'
+import { planTags } from './picker.js'
 import { Favicon } from './Favicon.jsx'
 import { Icon } from './icons.jsx'
 import { RowMenu } from './RowMenu.jsx'
-import { TagSheet } from './TagSheet.jsx'
+import { TagPopover } from './TagPopover.jsx'
 
 const SORT_OPTIONS = [
   ['added', 'desc', `${SORT_LABEL.added} · newest`],
@@ -64,7 +65,7 @@ export function AllLinks({
   onChanged,
 }) {
   const [query, setQuery] = useState('')
-  const [tagging, setTagging] = useState(null)
+  const [tagOpen, setTagOpen] = useState(null)
   const [deleted, setDeleted] = useState(null)
   const [rowError, setRowError] = useState(null)
   const [rowBusy, setRowBusy] = useState(false)
@@ -126,6 +127,13 @@ export function AllLinks({
       ),
     [groups, bookmarks, query, filter, tagFilter, sortKey, direction],
   )
+
+  // A tag write can take the row out of a filtered list; the panel follows it
+  // rather than hovering over a row that is no longer there.
+  useEffect(() => {
+    if (!tagOpen) return
+    if (!rows.some((row) => row.id === tagOpen.id)) setTagOpen(null)
+  }, [rows, tagOpen])
 
   const filtered = query.trim() !== '' || filter !== 'all' || tagFilter !== 'all'
   const clear = () => {
@@ -239,6 +247,32 @@ export function AllLinks({
       setRowBusy(false)
     }
   }
+
+  // The × on a chip is the fast path: one key comes off, and the rest of the
+  // set — tags the board hides included — is carried through by planTags.
+  const removeTag = async (row, key) => {
+    setRowBusy(true)
+    setRowError(null)
+    try {
+      const plan = planTags({ bookmarks, selectedIds: [row.id], removes: [key] })
+      for (const step of plan) {
+        await api.bookmarks.update(step.id, { tag_keys: step.tag_keys })
+      }
+      await onChanged()
+    } catch (cause) {
+      setRowError(String(cause?.message ?? cause))
+    } finally {
+      setRowBusy(false)
+    }
+  }
+
+  const openTags = (row, anchor) => {
+    setTagOpen((current) =>
+      current?.id === row.id ? null : { id: row.id, name: row.name, anchor },
+    )
+  }
+
+  const closeTags = useCallback(() => setTagOpen(null), [])
 
   return (
     <main className="all-page" aria-label="All links">
@@ -368,23 +402,49 @@ export function AllLinks({
                 ? row.tags.map((tag) => `${tag.typeKey}:${tag.label}`).join(' · ')
                 : 'No visible tag'
               const editingThis = editing?.id === row.id
+              // The tag line is a control, so it sits below the row button
+              // rather than inside it: a button cannot hold buttons of its own.
               const meta = (
-                <span className="all-meta">
+                <div className="all-meta">
                   <span className="all-tags" title={tagTitle}>
                     {row.tags.length > 0 ? (
                       row.tags.map((tag) => (
                         <span className="all-tag" key={tag.key}>
-                          <span className="all-tag-type">{tag.typeKey}</span>:{tag.label}
+                          <span className="all-tag-label">
+                            <span className="all-tag-type">{tag.typeKey}</span>:{tag.label}
+                          </span>
+                          <button
+                            type="button"
+                            className="all-tag-x"
+                            aria-label={`Remove ${tag.typeKey}:${tag.label} from ${row.name}`}
+                            title={`Remove ${tag.typeKey}:${tag.label}`}
+                            disabled={rowBusy}
+                            onClick={() => void removeTag(row, tag.key)}
+                          >
+                            <Icon name="close" size={9} />
+                          </button>
                         </span>
                       ))
                     ) : (
                       <span className="all-tag all-tag-untagged">untagged</span>
                     )}
                   </span>
+                  <button
+                    type="button"
+                    className="all-tag-add"
+                    aria-haspopup="dialog"
+                    aria-expanded={tagOpen?.id === row.id}
+                    aria-label={`Edit the tags for ${row.name}`}
+                    title="Edit tags"
+                    disabled={rowBusy}
+                    onClick={(event) => openTags(row, event.currentTarget)}
+                  >
+                    <Icon name="plus" size={12} />
+                  </button>
                   <span className="all-facts">
                     {visitLabel(row.openCount)} · added {row.addedLabel}
                   </span>
-                </span>
+                </div>
               )
 
               return (
@@ -422,7 +482,6 @@ export function AllLinks({
                       <span className="all-url" title={row.url}>
                         {row.url}
                       </span>
-                      {meta}
                     </div>
                   ) : (
                     <button
@@ -441,15 +500,15 @@ export function AllLinks({
                       <span className="all-url" title={row.url}>
                         {row.url}
                       </span>
-                      {meta}
                     </button>
                   )}
+
+                  {meta}
 
                   {!editingThis && (
                     <RowMenu
                       row={row}
                       onRename={(target) => startRename(target)}
-                      onEditTags={(target) => setTagging(target)}
                       onDelete={(target) => void removeLink(target)}
                     />
                   )}
@@ -494,14 +553,15 @@ export function AllLinks({
         </div>
       ) : null}
 
-      {tagging && (
-        <TagSheet
+      {tagOpen && (
+        <TagPopover
           api={api}
+          row={tagOpen}
+          anchorEl={tagOpen.anchor}
           types={types}
           tags={tags}
           bookmarks={bookmarks}
-          selectedIds={[tagging.id]}
-          onClose={() => setTagging(null)}
+          onClose={closeTags}
           onChanged={onChanged}
         />
       )}
