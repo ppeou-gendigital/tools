@@ -110,6 +110,12 @@ with the derived `F`. `Decide` blocks generation.
 }
 ```
 
+`scrollbar` is the platform's classic scrollbar width: 15 on Windows and Linux,
+0 where scrollbars overlay. `options.includeScrollbarGutter` emits
+`html { scrollbar-gutter: stable }` so that width is reserved from the first
+paint; it is skipped when `scrollbar` is 0, because an overlay platform has
+nothing to reserve.
+
 Optional per-row `rowGutter` sets the flex deck's vertical gap; it defaults to
 `gutter` and never changes the grid:
 

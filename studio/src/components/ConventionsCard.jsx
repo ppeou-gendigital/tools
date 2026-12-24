@@ -1,7 +1,23 @@
-import { Group, NumberInput, Paper, SimpleGrid, Switch, TextInput, Title } from '@mantine/core'
+import {
+  Code,
+  Group,
+  NumberInput,
+  Paper,
+  SimpleGrid,
+  Switch,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
 
 export function ConventionsCard({ state, issues, onChange, onNamespace, onOption }) {
   const namespaces = state.namespaces ?? {}
+  // `scrollbar` is the platform's classic scrollbar width: 15 on Windows and
+  // Linux, 0 where scrollbars overlay. Nothing can be reserved for a 0px
+  // scrollbar, so the gutter switch only means something above 0.
+  const scrollbar = Math.round(Number(state.scrollbar) || 0)
+  const hasScrollbar = scrollbar > 0
+  const emitsGutter = hasScrollbar && state.options.includeScrollbarGutter !== false
   const input = (key, label) => (
     <TextInput
       key={key}
@@ -36,7 +52,7 @@ export function ConventionsCard({ state, issues, onChange, onNamespace, onOption
         {input('grid', 'Grid namespace')}
         {input('flex', 'Flex namespace')}
         <NumberInput
-          label="Scrollbar px"
+          label="Scrollbar px (classic)"
           value={state.scrollbar ?? ''}
           onChange={(value) => onChange('scrollbar', value)}
           min={0}
@@ -61,11 +77,28 @@ export function ConventionsCard({ state, issues, onChange, onNamespace, onOption
           onChange={(event) => onOption('includeFlex', event.currentTarget.checked)}
         />
         <Switch
-          label="scrollbar-gutter"
-          checked={state.options.includeScrollbarGutter !== false}
+          label="Reserve gutter"
+          checked={emitsGutter}
+          disabled={!hasScrollbar}
           onChange={(event) => onOption('includeScrollbarGutter', event.currentTarget.checked)}
         />
       </Group>
+
+      <Text size="xs" c="dimmed" mt="sm">
+        {emitsGutter ? (
+          <>
+            Generates <Code>html &#123; scrollbar-gutter: stable; &#125;</Code> — the preview
+            frame reserves {scrollbar}px
+          </>
+        ) : hasScrollbar ? (
+          <>
+            No gutter rule — the preview frame is the full viewport, and on the generated page
+            the space comes and goes with the scrollbar
+          </>
+        ) : (
+          'Scrollbar 0: an overlay platform has nothing to reserve, so no gutter rule is generated'
+        )}
+      </Text>
     </Paper>
   )
 }

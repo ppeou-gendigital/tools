@@ -14,6 +14,7 @@ export function PreviewIsland({
   presets,
   thresholds,
   active,
+  metrics,
   visible,
   valid,
   status,
@@ -24,6 +25,9 @@ export function PreviewIsland({
 }) {
   const label = active?.label ?? '—'
   const name = active?.name ?? ''
+  // Measured inside the frame once it has laid out; the config is only the
+  // fallback for the very first paint.
+  const scrollbar = metrics ? metrics.scrollbar : Math.max(0, Math.round(Number(view?.scrollbar) || 0))
 
   return (
     <div className="island-wrap">
@@ -97,8 +101,15 @@ export function PreviewIsland({
 
               <div className="island-meta">
                 {valid ? (
-                  <span className="island-readout">
-                    scrollbar {view?.scrollbar ?? 0} · visible {visible}
+                  <span
+                    className="island-readout"
+                    title={
+                      metrics
+                        ? `Measured in the frame — viewport ${metrics.viewport}, scrollbar ${metrics.scrollbar}, visible ${metrics.visible}`
+                        : 'Measured inside the preview frame'
+                    }
+                  >
+                    scrollbar {scrollbar} · visible {visible}
                   </span>
                 ) : (
                   <button

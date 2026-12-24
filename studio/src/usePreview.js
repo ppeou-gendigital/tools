@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getCore } from './core.js'
 import { buildFrameDoc } from './preview.js'
 
@@ -24,15 +24,35 @@ export function usePreview(cfg) {
   const CORE = getCore()
   const [viewport, setViewport] = useState(1024)
   const [doc, setDoc] = useState('')
-  const lastCss = useRef('')
+  const [metrics, setMetrics] = useState(null)
+  const lastKey = useRef('')
   const lastCfg = useRef(null)
+
+  // The frame reports `innerWidth − clientWidth` after every layout, so the
+  // readout prints what was really rendered. The config's `scrollbar` value
+  // describes the platform the generated CSS targets; it cannot promise a frame
+  // width on its own.
+  const reportMetrics = useCallback((next) => {
+    setMetrics((prev) =>
+      prev &&
+      prev.viewport === next.viewport &&
+      prev.scrollbar === next.scrollbar &&
+      prev.visible === next.visible
+        ? prev
+        : next,
+    )
+  }, [])
 
   useEffect(() => {
     if (!cfg) return
     lastCfg.current = cfg
     const css = CORE.generateCss(cfg)
-    if (css === lastCss.current) return
-    lastCss.current = css
+    // The frame also renders the scrollbar emulation, which is deliberately not
+    // part of the generated CSS: a new scrollbar width must rebuild the document
+    // even when the stylesheet is byte-identical.
+    const key = `${cfg.scrollbar}|${cfg.options.includeScrollbarGutter}|${css}`
+    if (key === lastKey.current) return
+    lastKey.current = key
     setDoc(buildFrameDoc(cfg))
   }, [CORE, cfg])
 
@@ -53,6 +73,14 @@ export function usePreview(cfg) {
   // breakpoint back to the editor row by name, not by array position.
   const active = view ? CORE.selectBreakpoint(view, viewport) : null
 
+  // Until the first measurement lands, mirror what the frame will do: reserve
+  // `scrollbar` px only when the generated CSS reserves the gutter.
+  const reserved = !view
+    ? 0
+    : view.options?.includeScrollbarGutter === false
+      ? 0
+      : Math.max(0, Math.round(Number(view.scrollbar) || 0))
+
   return {
     viewport,
     setWidth,
@@ -62,7 +90,9 @@ export function usePreview(cfg) {
     thresholds,
     active,
     activeName: cfg && active ? active.name : null,
-    visible: view ? Math.max(0, viewport - view.scrollbar) : 0,
+    metrics,
+    onMetrics: reportMetrics,
+    visible: metrics ? metrics.visible : view ? Math.max(0, viewport - reserved) : 0,
     valid: Boolean(cfg),
   }
 }

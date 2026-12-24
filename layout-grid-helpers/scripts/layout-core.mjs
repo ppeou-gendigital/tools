@@ -690,7 +690,13 @@ function flexBlock(cfg) {
 
 export function generateCss(cfg) {
   const parts = [header(cfg)];
-  if (cfg.options.includeScrollbarGutter) parts.push(scrollbarBlock());
+  // A 0px scrollbar (overlay platform) has nothing to reserve. Emitting the
+  // rule there would reserve the platform's scrollbar anyway, contradicting the
+  // config, so the block is skipped and the reason is recorded.
+  if (cfg.options.includeScrollbarGutter && cfg.scrollbar > 0) parts.push(scrollbarBlock());
+  else if (cfg.options.includeScrollbarGutter) {
+    parts.push("/* scrollbar-gutter omitted: scrollbar is 0, nothing to reserve */");
+  }
   parts.push(configBlock(cfg), mappingBlock(cfg), contractBlock(cfg), matrixBlock(cfg));
   if (cfg.options.includeGrid) {
     parts.push(gridBlock(cfg), itemBlock(cfg), subgridBlock(cfg));

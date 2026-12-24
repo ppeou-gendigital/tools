@@ -100,7 +100,7 @@ function measureFlex(doc) {
   }
 }
 
-function measureWidths(iframe) {
+function measureWidths(iframe, onMetrics) {
   const doc = iframe?.contentDocument
   if (!doc) return
   measureSpans(doc)
@@ -112,22 +112,44 @@ function measureWidths(iframe) {
     const next = `· ${formatWidth(width)}`
     if (slot.textContent !== next) slot.textContent = next
   }
+  const metrics = frameMetrics(doc)
+  if (metrics) {
+    // The painted gutter band follows the space the frame really reserved.
+    doc.documentElement.style.setProperty('--demo-gutter', `${metrics.scrollbar}px`)
+    onMetrics?.(metrics)
+  }
+}
+
+/**
+ * The frame's own numbers: `innerWidth` is the emulated viewport, `clientWidth`
+ * the width the layout really gets once the scrollbar is taken out. The island
+ * prints this pair instead of deriving it from the config, so the readout can
+ * never claim a width the frame did not render.
+ */
+function frameMetrics(doc) {
+  const view = doc?.defaultView
+  const root = doc?.documentElement
+  if (!view || !root) return null
+  const viewport = Math.round(view.innerWidth)
+  if (!viewport) return null
+  const visible = Math.round(root.clientWidth)
+  return { viewport, scrollbar: Math.max(0, viewport - visible), visible }
 }
 
 /**
  * The measured frame only: the island owns the controls and the readouts, so
  * Mantine chrome never enters this document.
  */
-export function PreviewPane({ doc, viewport, active }) {
+export function PreviewPane({ doc, viewport, active, onMetrics }) {
   const frameRef = useRef(null)
 
   // Width changes only resize the iframe; config changes rebuild its document.
   // Measure after layout in both cases, and again once the document loads.
   useEffect(() => {
     if (!active) return
-    const raf = window.requestAnimationFrame(() => measureWidths(frameRef.current))
+    const raf = window.requestAnimationFrame(() => measureWidths(frameRef.current, onMetrics))
     return () => window.cancelAnimationFrame(raf)
-  }, [doc, viewport, active])
+  }, [doc, viewport, active, onMetrics])
 
   if (!active) {
     return (
@@ -146,7 +168,7 @@ export function PreviewPane({ doc, viewport, active }) {
           ref={frameRef}
           title="Layout preview"
           srcDoc={doc}
-          onLoad={() => measureWidths(frameRef.current)}
+          onLoad={() => measureWidths(frameRef.current, onMetrics)}
           style={{ width: `${viewport}px` }}
         />
       </div>

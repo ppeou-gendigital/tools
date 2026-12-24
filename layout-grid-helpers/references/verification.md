@@ -60,7 +60,9 @@ immediate parent.
 - **The gutter does not move the numbers.** Run the matrix twice, once with
   `document.documentElement.style.overflowY = 'scroll'` and once without. Every
   cell must be identical. If a number changes, a viewport unit is in the path or
-  `scrollbar-gutter: stable` is missing.
+  `scrollbar-gutter: stable` is missing. This check applies while `scrollbar` is
+  above 0: a config with `"scrollbar": 0` describes an overlay platform and
+  deliberately emits no gutter rule.
 - **Nesting.** Put `fluid-width` inside `static-width` and confirm it measures
   the inner width. If it measures the outer width, the reset is missing.
 - **No media query in the class layer.** Grep the sheet between the contract and

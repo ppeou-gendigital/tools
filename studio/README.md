@@ -45,12 +45,20 @@ directory so Vite can serve them.
 The page is preview-first. There is no header or permanent editor column:
 
 - The viewport controls live in a black capsule docked to the bottom edge
-  (`PreviewIsland`): breakpoint, slider, pixel input, preset widths,
-  scrollbar/visible readout. It collapses to a compact pill and floats over the
-  stage, expanding upward, so the top of the frame — the title and the first
-  helper samples — is never covered; expanded, it floats over the lower rows,
-  and the demo's trailing filler lets the last row scroll clear. Opening or
-  collapsing it never moves the preview.
+  (`PreviewIsland`): breakpoint, slider, pixel input, preset widths, and the
+  measured `scrollbar · visible` pair. It collapses to a compact pill and floats
+  over the stage, expanding upward, so the top of the frame — the title and the
+  first helper samples — is never covered; expanded, it floats over the lower
+  rows, and the demo's trailing filler lets the last row scroll clear. Opening
+  or collapsing it never moves the preview.
+- The frame emulates the scrollbar the config declares (`preview.js`): while
+  `options.includeScrollbarGutter` is on and `scrollbar` is above 0 it gets a
+  classic scrollbar of exactly that width, styled so the reserved band is
+  visible; at 0 or with the option off the frame is the full viewport. Styling
+  `::-webkit-scrollbar` is what makes this work on platforms that overlay their
+  scrollbars. These rules live in the preview document only — the generated
+  stylesheet never carries them — so a scrollbar change rebuilds the frame even
+  when the CSS is unchanged.
 - The floating button at the bottom-right opens a 440px config card
   (`ConfigPanel`) over the stage. The panel is non-modal — no overlay, no focus
   trap — so the viewport controls stay usable while editing, and opening it
@@ -65,7 +73,10 @@ The page is preview-first. There is no header or permanent editor column:
   frame after each resize and config rebuild, and writes the number into the
   node; the frame itself stays script-free, so the measurement reflects the
   generated CSS. This covers the width-class wrappers, grid cells, and subgrid
-  children, where `span 2` reports two tracks plus the gap.
+  children, where `span 2` reports two tracks plus the gap. The same pass reads
+  `innerWidth − clientWidth` off the frame and reports the island's readout, so
+  the printed scrollbar and visible width are measured rather than recomputed
+  from the config.
 - The page is four numbered sections. Each section sits in its own tinted band
   with a coloured number chip and top rule; helper rows inside a section are
   separated by whitespace and labelled above their grid, so sections and

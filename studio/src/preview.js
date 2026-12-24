@@ -12,11 +12,46 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 const ROW_GUTTER_RAMP = [8, 16, 24, 32]
 const rowGutters = (cfg) => cfg.breakpoints.map((bp, i) => ROW_GUTTER_RAMP[i] ?? bp.gutter)
 
+const scrollbarSize = (cfg) => Math.max(0, Math.round(Number(cfg.scrollbar) || 0))
+
+/**
+ * The frame emulates the scrollbar the config declares: a classic scrollbar of
+ * exactly `scrollbar` px while the generated CSS reserves the gutter, and none
+ * at all at 0 or with the option off. Styling ::-webkit-scrollbar opts into
+ * classic scrollbars, so `scrollbar-gutter` can reserve space even where the
+ * platform overlays them. Preview-only: the generated stylesheet carries none
+ * of these rules. Firefox cannot set an exact width, so there the frame keeps
+ * the platform scrollbar; the island prints what the frame really measured.
+ */
+function scrollbarCss(cfg) {
+  const size = scrollbarSize(cfg)
+  if (cfg.options.includeScrollbarGutter && size > 0) {
+    return [
+      // No `scrollbar-width` here: once it is set, Chrome ignores
+      // ::-webkit-scrollbar and falls back to the platform bar, which on macOS
+      // hides its thumb until you scroll.
+      'html{overflow-y:scroll;scrollbar-gutter:stable}',
+      `::-webkit-scrollbar{width:${size}px}`,
+      '::-webkit-scrollbar-track{background:#e9eef6;box-shadow:inset 1px 0 0 #c9d3e3}',
+      '::-webkit-scrollbar-thumb{background:#aab8cc;border:3px solid #e9eef6;border-radius:9px}',
+    ].join('')
+  }
+  // No reservation: the frame is the full viewport, as on an overlay platform.
+  return 'html{scrollbar-width:none;-ms-overflow-style:none}::-webkit-scrollbar{width:0;display:none}'
+}
+
 export function demoCss(cfg) {
   const v = cfg.namespaces.layout
   const rg = rowGutters(cfg)
   return [
     'html,body{margin:0;padding:0}',
+    // Painted stand-in for the reserved band: a browser can reserve the scrollbar
+    // and still draw nothing at rest. The width comes from the measured
+    // reservation, so an overlay platform paints none.
+    'html::after{content:"";position:fixed;top:0;right:0;bottom:0;width:var(--demo-gutter,0);background:#e9eef6;box-shadow:inset 1px 0 0 #c9d3e3;pointer-events:none}',
+    // The measured width inside the frame must be `viewport − scrollbar`, the
+    // same number the generated CSS assumes, on every platform.
+    scrollbarCss(cfg),
     "body{font:12px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111827;background:#fff}",
     '.demo-page{padding-block:6px}',
     // Section chrome: a chip, a title, and a deck. Each block carries its own
