@@ -62,6 +62,10 @@ page.
 - Compare any two sources: open file, workspace file, clipboard, URL.
 - Side-by-side diff with per-chunk revert controls, previous/next change,
   collapse-unchanged, whole-side “Take left/right”, and apply to buffers.
+- Compare **up to four sources** in one aligned, read-only view. Choose any column
+  as the reference; the others are compared against it. Line numbers, missing-line
+  gaps, synced vertical scrolling, reference selection, ignore whitespace/case,
+  change navigation and “Open as file” are included.
 - Ignore whitespace and ignore case compare a normalised copy but map highlights
   back to the real documents.
 - “Compare with formatted” shows Prettier output against the current buffer.
