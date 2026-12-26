@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useIde } from './useIde.js'
 import { TitleBar } from './components/TitleBar.jsx'
 import { TabBar } from './components/TabBar.jsx'
+import { docPathLabel, docPathTooltip } from '../../lib/docPath.js'
 import { Sidebar } from './components/Sidebar.jsx'
 import { StatusBar } from './components/StatusBar.jsx'
 import { EditorArea, Welcome } from './components/EditorArea.jsx'
@@ -71,11 +72,18 @@ export function App() {
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
 
+  const activeDocPath = activeDoc ? docPathLabel(activeDoc, ide.workspaces) : ''
+  const activeDocPathTitle = activeDoc
+    ? docPathTooltip(activeDoc, ide.workspaces, {
+        dirty: activeDoc.text !== activeDoc.savedText,
+      })
+    : ''
+
   useEffect(() => {
     document.title = activeDoc
-      ? `${activeDoc.name}${activeDoc.text !== activeDoc.savedText ? ' •' : ''} — notatnik`
+      ? `${activeDocPath}${activeDoc.text !== activeDoc.savedText ? ' •' : ''} — notatnik`
       : 'notatnik'
-  }, [activeDoc])
+  }, [activeDoc, activeDocPath])
 
   async function openWorkspacePath(path) {
     const workspace = ide.activeWorkspace
@@ -344,6 +352,7 @@ export function App() {
         sidebarOpen={ide.sidebarOpen}
         onToggleSidebar={() => actions.setSidebarOpen(!ide.sidebarOpen)}
         fileName={ide.welcomeOpen || ide.activeComparisonId ? null : activeDoc?.name}
+        filePath={ide.welcomeOpen || ide.activeComparisonId ? null : activeDocPath}
         dirty={
           !ide.welcomeOpen && !ide.activeComparisonId && activeDoc
             ? activeDoc.text !== activeDoc.savedText
@@ -352,6 +361,7 @@ export function App() {
       />
       <TabBar
         docs={ide.docs}
+        workspaces={ide.workspaces}
         activeId={ide.activeComparisonId ? null : ide.activeId}
         comparisons={ide.comparisons}
         activeComparisonId={ide.activeComparisonId}
@@ -480,6 +490,8 @@ export function App() {
 
       <StatusBar
         doc={activeDoc}
+        path={activeDocPath}
+        pathTitle={activeDocPathTitle}
         cursor={ide.cursor}
         prefs={ide.prefs}
         home={ide.welcomeOpen}
@@ -549,6 +561,7 @@ export function App() {
       {ide.dialog?.type === 'compare-picker' ? (
         <ComparePicker
           docs={ide.docs}
+          workspaces={ide.workspaces}
           files={ide.dialog.files ?? []}
           tabs={ide.dialog.tabs ?? []}
           initialSources={ide.dialog.initialSources}

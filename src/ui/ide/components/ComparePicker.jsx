@@ -3,6 +3,7 @@ import { IconPlus, IconX } from '@tabler/icons-react'
 import { Modal } from './Dialog.jsx'
 import { MAX_COMPARE_SOURCES } from '../../../lib/multidiff.js'
 import { parseCurl } from '../../../lib/curl.js'
+import { docPathLabel } from '../../../lib/docPath.js'
 
 const EMPTY_REQUEST = { method: 'GET', headers: '', body: '' }
 
@@ -30,6 +31,7 @@ function SourceCard({
   onReference,
   files,
   docs,
+  workspaces = [],
   tabs,
 }) {
   const [curlError, setCurlError] = useState('')
@@ -96,7 +98,9 @@ function SourceCard({
             <optgroup label="Open files">
               {docs.map((doc) => (
                 <option value={`doc:${doc.id}`} key={`doc:${doc.id}`}>
-                  {doc.path ? `${doc.name} — ${doc.path}` : doc.name}
+                  {docPathLabel(doc, workspaces) === doc.name
+                    ? doc.name
+                    : `${doc.name} — ${docPathLabel(doc, workspaces)}`}
                 </option>
               ))}
             </optgroup>
@@ -252,6 +256,7 @@ function SourceCard({
 
 export function ComparePicker({
   docs,
+  workspaces = [],
   files,
   tabs = [],
   initialLeft,
@@ -347,6 +352,7 @@ export function ComparePicker({
             source={source}
             files={files}
             docs={docs}
+            workspaces={workspaces}
             tabs={tabs}
             reference={sources.length > 2 && index === referenceIndex}
             removable={sources.length > 2}

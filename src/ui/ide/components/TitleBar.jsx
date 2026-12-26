@@ -80,6 +80,7 @@ export function TitleBar({
   sidebarOpen,
   onToggleSidebar,
   fileName,
+  filePath,
   dirty = false,
 }) {
   const ThemeIcon = THEME_ICONS[theme] ?? IconSunrise
@@ -94,7 +95,11 @@ export function TitleBar({
       >
         <img src="/icons/icon.svg" alt="" width={20} height={20} />
         <span className="brand-name">notatnik</span>
-        {fileName ? <span className="brand-doc">{fileName}</span> : null}
+        {fileName ? (
+          <span className="brand-doc" title={filePath || fileName}>
+            {filePath || fileName}
+          </span>
+        ) : null}
         {dirty ? <span className="brand-dirty" title="Unsaved changes" aria-label="Unsaved changes" /> : null}
       </button>
       <MenuBar menus={menus} />
