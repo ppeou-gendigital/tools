@@ -183,6 +183,15 @@ button {
   align-items: center;
   gap: 7px;
   min-width: 150px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.brand:hover .brand-name {
+  color: var(--accent);
 }
 .brand img {
   border-radius: 4px;
@@ -1301,6 +1310,11 @@ button {
 .welcome-inner {
   width: min(760px, 100%);
   text-align: center;
+}
+.welcome-return {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 10px;
 }
 .welcome-inner > img {
   border-radius: 10px;

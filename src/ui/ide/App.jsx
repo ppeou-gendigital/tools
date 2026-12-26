@@ -215,6 +215,12 @@ export function App() {
         { label: 'Word wrap', checked: ide.prefs.wordWrap, run: () => actions.updatePrefs({ wordWrap: !ide.prefs.wordWrap }) },
         { separator: true },
         {
+          label: 'Welcome page',
+          shortcut: '⌥H',
+          checked: ide.welcomeOpen,
+          run: actions.showWelcome,
+        },
+        {
           label: `Theme: ${ide.prefs.theme}`,
           run: () =>
             actions.updatePrefs({
@@ -332,11 +338,12 @@ export function App() {
           })
         }
         onOpenPalette={() => actions.openPalette('commands')}
+        onOpenWelcome={actions.showWelcome}
         onSettings={() => actions.setSettingsOpen(true)}
         sidebarOpen={ide.sidebarOpen}
         onToggleSidebar={() => actions.setSidebarOpen(!ide.sidebarOpen)}
-        fileName={activeDoc?.name}
-        dirty={activeDoc ? activeDoc.text !== activeDoc.savedText : false}
+        fileName={ide.welcomeOpen ? null : activeDoc?.name}
+        dirty={!ide.welcomeOpen && activeDoc ? activeDoc.text !== activeDoc.savedText : false}
       />
       <TabBar
         docs={ide.docs}
@@ -399,7 +406,10 @@ export function App() {
           ) : null}
 
           {activeDoc ? (
-            <div className="editor-wrap" style={{ display: ide.compare ? 'none' : undefined }}>
+            <div
+              className="editor-wrap"
+              style={{ display: ide.compare || ide.welcomeOpen ? 'none' : undefined }}
+            >
               <EditorArea
                 doc={activeDoc}
                 prefs={ide.prefs}
@@ -419,8 +429,10 @@ export function App() {
             </div>
           ) : null}
 
-          {!activeDoc && !ide.compare ? (
+          {(ide.welcomeOpen || !activeDoc) && !ide.compare ? (
             <Welcome
+              activeDoc={activeDoc}
+              onReturn={actions.hideWelcome}
               onNew={actions.newDoc}
               onOpenFile={actions.openFiles}
               onOpenFolder={actions.openFolder}
@@ -437,6 +449,8 @@ export function App() {
         doc={activeDoc}
         cursor={ide.cursor}
         prefs={ide.prefs}
+        home={ide.welcomeOpen}
+        openCount={ide.docs.length}
         saving={activeDoc ? ide.savingIds?.has(activeDoc.id) : false}
         onPrefsChange={actions.updatePrefs}
         onEncodingChange={(value) => activeDoc && actions.changeEncoding(activeDoc.id, value)}

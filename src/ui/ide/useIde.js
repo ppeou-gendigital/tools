@@ -71,6 +71,7 @@ export function useIde() {
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(null)
   const [recents, setRecents] = useState([])
   const [cursor, setCursor] = useState(null)
+  const [welcomeOpen, setWelcomeOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(DEFAULT_PREFS.sidebarOpen)
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_PREFS.sidebarWidth)
   const [splitPercent, setSplitPercent] = useState(DEFAULT_PREFS.splitPercent)
@@ -98,6 +99,7 @@ export function useIde() {
   const suspendedAutosaveRef = useRef(new Set())
   const autosaveTimersRef = useRef(new Map())
   const previousActiveRef = useRef(activeId)
+  const wasWelcomeRef = useRef(false)
 
   function getView() {
     if (editorRef.current) return editorRef.current
@@ -452,6 +454,7 @@ export function useIde() {
       if (!known) continue
       try {
         if (await known.isSameEntry(handle)) {
+          setWelcomeOpen(false)
           setActiveId(doc.id)
           setCursor(null)
           return doc.id
@@ -488,6 +491,7 @@ export function useIde() {
         lastModified: file.lastModified,
       })
       addDocs([doc])
+      setWelcomeOpen(false)
       setActiveId(doc.id)
       setCursor(null)
       addRecent({
@@ -519,6 +523,7 @@ export function useIde() {
       eol: detectEol(text).eol,
     })
     addDocs([doc])
+    setWelcomeOpen(false)
     setActiveId(doc.id)
     setCursor(null)
     addRecent({ name: file.name, path: '', kind: 'dropped' })
@@ -635,7 +640,18 @@ export function useIde() {
     toast('Workspace removed from the sidebar', 'info')
   }
 
+  function showWelcome() {
+    setCompare(null)
+    setWelcomeOpen(true)
+    getView()?.contentDOM.blur()
+  }
+
+  function hideWelcome() {
+    setWelcomeOpen(false)
+  }
+
   function newDoc() {
+    setWelcomeOpen(false)
     const count = docsRef.current.filter((doc) => /^Untitled-\d+$/.test(doc.name)).length + 1
     const doc = makeDoc({ name: `Untitled-${count}`, text: '' })
     addDocs([doc])
@@ -670,11 +686,13 @@ export function useIde() {
         (entry) => entry.source.kind === 'url' && (entry.source.url === finalUrl || entry.path === finalUrl),
       )
       if (existing) {
+        setWelcomeOpen(false)
         setActiveId(existing.id)
         toast(`${name} is already open`, 'info')
         return
       }
       addDocs([doc])
+      setWelcomeOpen(false)
       setActiveId(doc.id)
       setCursor(null)
       addRecent({ name, path: finalUrl, kind: 'url', url: finalUrl })
@@ -1259,6 +1277,7 @@ export function useIde() {
   function openCompareAsDoc(title, text) {
     const doc = makeDoc({ name: basename(title) || 'compare.txt', text })
     addDocs([doc])
+    setWelcomeOpen(false)
     setActiveId(doc.id)
     setCompare(null)
     toast(`Opened ${doc.name} as a new file`, 'success')
@@ -1266,6 +1285,7 @@ export function useIde() {
 
   async function openMatch(entry, match) {
     if (entry.docId) {
+      setWelcomeOpen(false)
       setActiveId(entry.docId)
       setPendingReveal({ docId: entry.docId, line: match.line, column: match.column, length: match.to - match.from })
       return
@@ -1407,7 +1427,10 @@ export function useIde() {
               detail: doc.path || 'open',
               badge: 'open',
               kind: 'file',
-              run: () => setActiveId(doc.id),
+              run: () => {
+                setWelcomeOpen(false)
+                setActiveId(doc.id)
+              },
             })),
             ...recentsRef.current
               .filter((recent) => !docsRef.current.some((doc) => doc.path && doc.path === recent.path))
@@ -1462,6 +1485,7 @@ export function useIde() {
       { id: 'find-files', label: 'Find in files', shortcut: '⌘⇧F', run: () => { setFindOpen(true); setSidebarOpen(true) } },
       { id: 'settings', label: 'Settings', shortcut: '⌘,', run: () => setSettingsOpen(true) },
       { id: 'theme', label: 'Cycle theme', run: () => updatePrefs({ theme: prefsRef.current.theme === 'dark' ? 'light' : prefsRef.current.theme === 'light' ? 'system' : 'dark' }) },
+      { id: 'welcome', label: 'Show welcome page', shortcut: '⌥H', run: showWelcome },
       { id: 'sidebar', label: 'Toggle sidebar', run: () => setSidebarOpen((value) => !value) },
       { id: 'wrap', label: 'Toggle word wrap', run: () => updatePrefs({ wordWrap: !prefsRef.current.wordWrap }) },
       { id: 'stats', label: 'Document statistics', run: showStats },
@@ -1519,10 +1543,18 @@ export function useIde() {
         newDoc()
         return
       }
+      if (!mod && event.altKey && key === 'h') {
+        event.preventDefault()
+        showWelcome()
+        return
+      }
       if (!mod && event.altKey && /^[1-9]$/.test(key)) {
         event.preventDefault()
         const doc = docsRef.current[Number(key) - 1]
-        if (doc) setActiveId(doc.id)
+        if (doc) {
+          setWelcomeOpen(false)
+          setActiveId(doc.id)
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -1549,10 +1581,16 @@ export function useIde() {
   }, [pendingReveal, activeId])
 
   useEffect(() => {
+    const wasWelcome = wasWelcomeRef.current
+    wasWelcomeRef.current = welcomeOpen
     if (compare) return undefined
-    const frame = requestAnimationFrame(() => getView()?.requestMeasure())
+    const frame = requestAnimationFrame(() => {
+      const view = getView()
+      view?.requestMeasure()
+      if (wasWelcome && !welcomeOpen) view?.focus()
+    })
     return () => cancelAnimationFrame(frame)
-  }, [compare])
+  }, [compare, welcomeOpen])
 
   useEffect(() => {
     const onFocus = async () => {
@@ -1623,6 +1661,7 @@ export function useIde() {
     recents,
     cursor,
     savingIds,
+    welcomeOpen,
     sidebarOpen,
     sidebarWidth,
     splitPercent,
@@ -1677,9 +1716,12 @@ export function useIde() {
       setDialog,
       setToastState,
       setActiveId: (id) => {
+        setWelcomeOpen(false)
         setActiveId(id)
         setCursor(null)
       },
+      showWelcome,
+      hideWelcome,
       newDoc,
       openFiles,
       openFolder,

@@ -25,8 +25,22 @@ export function StatusBar({
   onEolChange,
   onLanguageChange,
   saving = false,
+  home = false,
+  openCount = 0,
   onSave,
 }) {
+  if (home) {
+    return (
+      <footer className="statusbar">
+        <span className="status-item">Welcome</span>
+        <span className="status-spacer" />
+        <span className="status-item muted">
+          {openCount} {openCount === 1 ? 'file' : 'files'} open · pick a tab to return
+        </span>
+      </footer>
+    )
+  }
+
   if (!doc) {
     return (
       <footer className="statusbar">
