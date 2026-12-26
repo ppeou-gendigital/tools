@@ -1,0 +1,46 @@
+{
+  "name": "notatnik",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A local-first text IDE in a tab: edit, compare, format and minify files.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "watch": "vite build --watch",
+    "test": "node --test \"src/lib/**/*.test.js\" \"src/db/**/*.test.js\"",
+    "icons": "node scripts/make-icons.mjs",
+    "zip": "node scripts/package.mjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.0.0",
+    "@codemirror/commands": "^6.0.0",
+    "@codemirror/language": "^6.0.0",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/merge": "^6.13.0",
+    "@codemirror/search": "^6.0.0",
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
+    "@lezer/highlight": "^1.2.5",
+    "@prettier/plugin-xml": "^3.4.2",
+    "@tabler/icons-react": "^3.60.0",
+    "csso": "^5.0.5",
+    "dompurify": "^3.5.2",
+    "highlight.js": "^11.13.0",
+    "json5": "^2.2.3",
+    "marked": "^18.4.4",
+    "prettier": "^3.10.3",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "svgo": "^4.1.0",
+    "terser": "^5.51.4",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "^2.7.1",
+    "@vitejs/plugin-react": "^6.0.3",
+    "fake-indexeddb": "^6.2.9",
+    "linkedom": "^0.18.11",
+    "vite": "^8.1.3"
+  }
+}
