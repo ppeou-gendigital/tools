@@ -38,6 +38,7 @@ import {
 import { isDirty, serializableDoc, sessionSnapshot } from '../../lib/session.js'
 import { TRANSFORMS, stats as textStats } from '../../lib/textops.js'
 import { prettierOptionsFrom } from '../../lib/prettierOptions.js'
+import { MAX_COMPARE_BYTES, MAX_COMPARE_LINES } from '../../lib/multidiff.js'
 import { runTool } from './tools/toolsClient.js'
 
 function makeDoc(input) {
@@ -1184,7 +1185,7 @@ export function useIde() {
     if (side.selection.startsWith('doc:')) {
       const doc = docsRef.current.find((entry) => entry.id === side.selection.slice(4))
       if (!doc) throw new Error('That file is no longer open')
-      return { title: doc.name, text: doc.text, docId: doc.id, readOnly: doc.readOnly }
+      return { title: doc.name, text: doc.text, docId: doc.id, readOnly: doc.readOnly, language: doc.language }
     }
     if (side.selection.startsWith('file:')) {
       const path = side.selection.slice(5)
@@ -1195,7 +1196,7 @@ export function useIde() {
       const docId = await openHandle(handle, { workspace, path, name: basename(path) })
       const doc = docsRef.current.find((entry) => entry.id === docId)
       if (!doc) throw new Error('That file could not be opened')
-      return { title: doc.name, text: doc.text, docId: doc.id, readOnly: doc.readOnly }
+      return { title: doc.name, text: doc.text, docId: doc.id, readOnly: doc.readOnly, language: doc.language }
     }
     if (side.selection === 'clipboard') {
       const text = await navigator.clipboard.readText()
@@ -1207,22 +1208,54 @@ export function useIde() {
       const allowed = await requestOriginPermission(url)
       if (!allowed) throw new Error('Access to that address was not granted')
       const { text, name } = await fetchRemoteText(url)
-      return { title: name, text, readOnly: true }
+      return { title: name, text, readOnly: true, language: detectLanguage(name) }
     }
     throw new Error('Unknown comparison source')
   }
 
-  async function compareFromPicker(left, right) {
+  async function compareFromPicker(input, pickedReference = 0) {
     setDialog(null)
     setJob({ label: 'Preparing comparison…' })
     try {
-      const [a, b] = await Promise.all([resolveSide(left), resolveSide(right)])
-      setCompare({ key: newId('cmp'), left: a, right: b })
+      const sides = Array.isArray(input) ? input : [input]
+      const resolved = await Promise.all(sides.map(resolveSide))
+      if (resolved.length > 2) {
+        const tooLarge = resolved.find(
+          (source) =>
+            source.text.length > MAX_COMPARE_BYTES ||
+            source.text.split('\n').length > MAX_COMPARE_LINES,
+        )
+        if (tooLarge) {
+          throw new Error(
+            `${tooLarge.title} is too large for multi-file compare (limit ${MAX_COMPARE_LINES.toLocaleString()} lines or 2 MB)`,
+          )
+        }
+      }
+      if (resolved.length === 2) {
+        setCompare({ key: newId('cmp'), left: resolved[0], right: resolved[1] })
+      } else {
+        setCompare({
+          key: newId('cmp'),
+          sources: resolved,
+          referenceIndex: Math.min(Math.max(0, pickedReference), resolved.length - 1),
+        })
+      }
     } catch (error) {
       toastError(error)
     } finally {
       setJob(null)
     }
+  }
+
+  function openCompareSource(source) {
+    setCompare(null)
+    setWelcomeOpen(false)
+    if (source.docId && docsRef.current.some((doc) => doc.id === source.docId)) {
+      setActiveId(source.docId)
+      setCursor(null)
+      return
+    }
+    openCompareAsDoc(source.title, source.text)
   }
 
   function compareWithSelected() {
@@ -1761,6 +1794,7 @@ export function useIde() {
       compareWithClipboard,
       applyCompareText,
       openCompareAsDoc,
+      openCompareSource,
       openMatch,
       newFileIn,
       newFolderIn,

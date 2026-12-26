@@ -6,6 +6,7 @@ import { Sidebar } from './components/Sidebar.jsx'
 import { StatusBar } from './components/StatusBar.jsx'
 import { EditorArea, Welcome } from './components/EditorArea.jsx'
 import { CompareView } from './components/CompareView.jsx'
+import { MultiCompareView } from './components/MultiCompareView.jsx'
 import { CommandPalette } from './components/CommandPalette.jsx'
 import { SettingsDialog } from './components/SettingsDialog.jsx'
 import { ComparePicker } from './components/ComparePicker.jsx'
@@ -395,14 +396,23 @@ export function App() {
 
         <main className="main-area">
           {ide.compare ? (
-            <CompareView
-              spec={ide.compare}
-              prefs={ide.prefs}
-              onClose={actions.closeCompare}
-              onApply={actions.applyCompareText}
-              onOpenAsDoc={actions.openCompareAsDoc}
-              onSaveDoc={(id) => void actions.saveDoc(id)}
-            />
+            ide.compare.sources ? (
+              <MultiCompareView
+                key={ide.compare.key}
+                spec={ide.compare}
+                onClose={actions.closeCompare}
+                onOpenSource={actions.openCompareSource}
+              />
+            ) : (
+              <CompareView
+                spec={ide.compare}
+                prefs={ide.prefs}
+                onClose={actions.closeCompare}
+                onApply={actions.applyCompareText}
+                onOpenAsDoc={actions.openCompareAsDoc}
+                onSaveDoc={(id) => void actions.saveDoc(id)}
+              />
+            )
           ) : null}
 
           {activeDoc ? (
