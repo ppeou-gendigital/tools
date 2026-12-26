@@ -19,8 +19,17 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["storage", "unlimitedStorage"],
-  "optional_host_permissions": ["<all_urls>"],
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "scripting",
+    "contextMenus",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "src/platform/worker.js",
     "type": "module"
@@ -33,5 +42,6 @@
       },
       "description": "Open notatnik"
     }
-  }
+  },
+  "devtools_page": "devtools.html"
 }

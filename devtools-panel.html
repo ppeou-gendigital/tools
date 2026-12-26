@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/devtools/panel.css" />
+    <title>notatnik</title>
+  </head>
+  <body>
+    <div class="panel">
+      <header class="panel-head">
+        <strong>notatnik</strong>
+        <span>Select 2–4 requests to compare</span>
+      </header>
+      <div class="panel-tools">
+        <input id="filter" type="search" placeholder="Filter requests" />
+        <button id="clear" type="button">Clear</button>
+      </div>
+      <div id="list" class="request-list">
+        <p class="empty">Waiting for network requests…</p>
+      </div>
+      <footer class="panel-foot">
+        <span id="status"></span>
+        <button id="send" type="button" class="primary" disabled>Compare in notatnik</button>
+      </footer>
+    </div>
+    <script type="module" src="/src/devtools/panel.js"></script>
+  </body>
+</html>

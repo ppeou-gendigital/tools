@@ -17,7 +17,11 @@ export default defineConfig({
     // ide.html is opened by the worker with chrome.tabs, not by the manifest,
     // so it has to be an explicit rollup input.
     rollupOptions: {
-      input: { ide: 'ide.html' },
+      input: {
+        ide: 'ide.html',
+        devtools: 'devtools.html',
+        devtoolsPanel: 'devtools-panel.html',
+      },
     },
   },
   worker: {

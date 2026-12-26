@@ -24,6 +24,8 @@ import {
 } from '../../platform/fsa.js'
 import { fetchRemoteText, requestOriginPermission } from '../../platform/remote.js'
 import { loadFormatConfig } from '../../platform/formatConfig.js'
+import { captureTab, listOpenTabs } from '../../platform/tabs.js'
+import { DEFAULT_LOCAL_OPS_URL, fetchViaLocalOps } from '../../platform/local-ops.js'
 import { listWorkspaceFiles } from '../../platform/search.js'
 import { newId } from '../../lib/ids.js'
 import { basename, dirname, extname, joinPath } from '../../lib/paths.js'
@@ -39,6 +41,8 @@ import { isDirty, serializableDoc, sessionSnapshot } from '../../lib/session.js'
 import { TRANSFORMS, stats as textStats } from '../../lib/textops.js'
 import { prettierOptionsFrom } from '../../lib/prettierOptions.js'
 import { MAX_COMPARE_BYTES, MAX_COMPARE_LINES } from '../../lib/multidiff.js'
+import { parseHeaderText } from '../../lib/curl.js'
+import { fileNameFromUrl } from '../../lib/url.js'
 import { runTool } from './tools/toolsClient.js'
 
 function makeDoc(input) {
@@ -79,7 +83,8 @@ export function useIde() {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
   const [refreshToken, setRefreshToken] = useState(0)
-  const [compare, setCompare] = useState(null)
+  const [comparisons, setComparisons] = useState([])
+  const [activeComparisonId, setActiveComparisonId] = useState(null)
   const [pendingCompareId, setPendingCompareId] = useState(null)
   const [palette, setPalette] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -90,6 +95,7 @@ export function useIde() {
   const [savingIds, setSavingIds] = useState(new Set())
 
   const docsRef = useRef(docs)
+  const comparisonsRef = useRef(comparisons)
   const workspacesRef = useRef(workspaces)
   const prefsRef = useRef(prefs)
   const activeIdRef = useRef(activeId)
@@ -101,6 +107,9 @@ export function useIde() {
   const autosaveTimersRef = useRef(new Map())
   const previousActiveRef = useRef(activeId)
   const wasWelcomeRef = useRef(false)
+  const consumeCaptureRef = useRef(false)
+  const consumeDevtoolsRef = useRef(false)
+  const compareSaveTimersRef = useRef(new Map())
 
   function getView() {
     if (editorRef.current) return editorRef.current
@@ -117,11 +126,13 @@ export function useIde() {
 
   docsRef.current = docs
   workspacesRef.current = workspaces
+  comparisonsRef.current = comparisons
   prefsRef.current = prefs
   activeIdRef.current = activeId
   recentsRef.current = recents
 
   const activeDoc = docs.find((doc) => doc.id === activeId) ?? null
+  const compare = comparisons.find((entry) => entry.id === activeComparisonId) ?? null
   const activeDocRef = useRef(activeDoc)
   activeDocRef.current = activeDoc
   const activeWorkspace =
@@ -180,6 +191,13 @@ export function useIde() {
     setDocs(next)
   }
 
+  function showDocument(id) {
+    setActiveComparisonId(null)
+    setWelcomeOpen(false)
+    setActiveId(id)
+    setCursor(null)
+  }
+
   function addRecent(entry) {
     const key = entry.handleKey
       ? `h:${entry.handleKey}`
@@ -206,15 +224,23 @@ export function useIde() {
     let cancelled = false
     void (async () => {
       try {
-        const [storedPrefs, storedDocs, storedWorkspaces, session, storedRecents, handleRecords] =
-          await Promise.all([
-            prefsStore.load(),
-            db.all('docs'),
-            db.all('workspaces'),
-            db.get('session', 'main'),
-            db.all('recents'),
-            db.all('handles'),
-          ])
+        const [
+          storedPrefs,
+          storedDocs,
+          storedWorkspaces,
+          session,
+          storedRecents,
+          handleRecords,
+          storedCompares,
+        ] = await Promise.all([
+          prefsStore.load(),
+          db.all('docs'),
+          db.all('workspaces'),
+          db.get('session', 'main'),
+          db.all('recents'),
+          db.all('handles'),
+          db.all('compares'),
+        ])
         if (cancelled) return
 
         handlesRef.current = new Map(handleRecords.map((record) => [record.id, record.handle]))
@@ -238,8 +264,9 @@ export function useIde() {
               savedText: record.savedText ?? record.text ?? '',
             }),
           )
-        } else if (storedDocs.length) {
+        } else if (storedDocs.length || storedCompares.length) {
           await db.clear('docs')
+          await db.clear('compares')
           await db.del('session', 'main')
         }
 
@@ -247,12 +274,20 @@ export function useIde() {
           restoredDocs = [makeDoc({ name: 'Untitled-1', text: '' })]
         }
 
+        const restoredCompares = storedPrefs.restoreSession
+          ? storedCompares.map((entry) => ({ ...entry, key: entry.id, title: entry.title ?? compareTitle(entry) }))
+          : []
         const storedActive = restoredDocs.find((doc) => doc.id === session?.activeId)
         setPrefs(storedPrefs)
         prefsRef.current = storedPrefs
         setDocs(restoredDocs)
         docsRef.current = restoredDocs
         setActiveId(storedActive?.id ?? restoredDocs[0]?.id ?? null)
+        setComparisons(restoredCompares)
+        comparisonsRef.current = restoredCompares
+        setActiveComparisonId(
+          restoredCompares.find((entry) => entry.id === session?.activeComparisonId)?.id ?? null,
+        )
         setWorkspaces(restoredWorkspaces)
         setActiveWorkspaceId(
           restoredWorkspaces.find((workspace) => workspace.id === session?.activeWorkspaceId)?.id ??
@@ -283,18 +318,54 @@ export function useIde() {
 
   useEffect(() => {
     if (!ready) return undefined
+    void consumePendingCaptures()
+    void consumePendingDevtools()
+    const onFocus = () => {
+      void consumePendingCaptures()
+      void consumePendingDevtools()
+    }
+    const onMessage = (message) => {
+      if (message?.type === 'notatnik:compare-capture') void consumePendingCaptures()
+    }
+    const onChanged = (changes, area) => {
+      if (area !== 'session') return
+      if (changes.pendingCompareCaptures) void consumePendingCaptures()
+      if (changes.pendingDevtoolsCompare) void consumePendingDevtools()
+    }
+    window.addEventListener('focus', onFocus)
+    globalThis.chrome?.runtime?.onMessage?.addListener(onMessage)
+    globalThis.chrome?.storage?.session?.onChanged?.addListener(onChanged)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      globalThis.chrome?.runtime?.onMessage?.removeListener(onMessage)
+      globalThis.chrome?.storage?.session?.onChanged?.removeListener(onChanged)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready])
+
+  useEffect(() => {
+    if (!ready) return undefined
     const timer = setTimeout(() => {
       void db.putMany('docs', docs.map(serializableDoc)).catch((error) => console.warn(error))
       void db
         .put('session', {
           key: 'main',
-          ...sessionSnapshot({ docs, activeId, workspaces, activeWorkspaceId }),
+          ...sessionSnapshot({ docs, activeId, workspaces, activeWorkspaceId, comparisons, activeComparisonId }),
         })
         .catch((error) => console.warn(error))
     }, 600)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, docs, activeId, workspaces, activeWorkspaceId])
+  }, [ready, docs, activeId, workspaces, activeWorkspaceId, comparisons, activeComparisonId])
+
+  useEffect(() => {
+    if (!ready) return undefined
+    const timer = setTimeout(() => {
+      void db.putMany('compares', comparisons).catch((error) => console.warn(error))
+    }, 500)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, comparisons])
 
   useEffect(() => {
     if (!ready) return undefined
@@ -397,6 +468,8 @@ export function useIde() {
     () => () => {
       for (const timer of autosaveTimersRef.current.values()) clearTimeout(timer)
       autosaveTimersRef.current.clear()
+      for (const timer of compareSaveTimersRef.current.values()) clearTimeout(timer)
+      compareSaveTimersRef.current.clear()
     },
     [],
   )
@@ -455,9 +528,7 @@ export function useIde() {
       if (!known) continue
       try {
         if (await known.isSameEntry(handle)) {
-          setWelcomeOpen(false)
-          setActiveId(doc.id)
-          setCursor(null)
+          showDocument(doc.id)
           return doc.id
         }
       } catch {
@@ -492,9 +563,7 @@ export function useIde() {
         lastModified: file.lastModified,
       })
       addDocs([doc])
-      setWelcomeOpen(false)
-      setActiveId(doc.id)
-      setCursor(null)
+      showDocument(doc.id)
       addRecent({
         name: doc.name,
         path: doc.path,
@@ -524,9 +593,7 @@ export function useIde() {
       eol: detectEol(text).eol,
     })
     addDocs([doc])
-    setWelcomeOpen(false)
-    setActiveId(doc.id)
-    setCursor(null)
+    showDocument(doc.id)
     addRecent({ name: file.name, path: '', kind: 'dropped' })
     return doc.id
   }
@@ -641,6 +708,65 @@ export function useIde() {
     toast('Workspace removed from the sidebar', 'info')
   }
 
+  const MAX_COMPARE_TABS = 6
+
+  function compareSources(spec) {
+    if (!spec) return []
+    return spec.sources ?? [spec.left, spec.right].filter(Boolean)
+  }
+
+  function compareTitle(spec) {
+    const sources = compareSources(spec)
+    if (!sources.length) return 'Compare'
+    if (sources.length === 1) return sources[0].title
+    if (sources.length === 2) return `${sources[0].title} ↔ ${sources[1].title}`
+    return `${sources[0].title} +${sources.length - 1}`
+  }
+
+  function setCompare(spec) {
+    if (!spec) {
+      setActiveComparisonId(null)
+      return
+    }
+    const id = spec.id ?? spec.key ?? newId('cmp')
+    const existing = comparisonsRef.current.some((entry) => entry.id === id)
+    if (!existing && comparisonsRef.current.length >= MAX_COMPARE_TABS) {
+      toast(`Close a Compare tab first (limit ${MAX_COMPARE_TABS})`, 'warning')
+      return
+    }
+    const session = {
+      ...spec,
+      id,
+      key: id,
+      title: spec.title ?? compareTitle(spec),
+      createdAt: spec.createdAt ?? Date.now(),
+    }
+    setComparisons((current) => {
+      const next = current.some((entry) => entry.id === id)
+        ? current.map((entry) => (entry.id === id ? session : entry))
+        : [...current, session]
+      comparisonsRef.current = next
+      return next
+    })
+    setWelcomeOpen(false)
+    setActiveComparisonId(id)
+  }
+
+  function activateComparison(id) {
+    if (!comparisonsRef.current.some((entry) => entry.id === id)) return
+    setActiveComparisonId(id)
+    setWelcomeOpen(false)
+  }
+
+  function closeComparison(id = activeComparisonId) {
+    if (!id) return
+    const next = comparisonsRef.current.filter((entry) => entry.id !== id)
+    comparisonsRef.current = next
+    setComparisons(next)
+    if (activeComparisonId === id) setActiveComparisonId(null)
+    void db.del('compares', id).catch(() => {})
+  }
+
   function showWelcome() {
     setCompare(null)
     setWelcomeOpen(true)
@@ -656,8 +782,7 @@ export function useIde() {
     const count = docsRef.current.filter((doc) => /^Untitled-\d+$/.test(doc.name)).length + 1
     const doc = makeDoc({ name: `Untitled-${count}`, text: '' })
     addDocs([doc])
-    setActiveId(doc.id)
-    setCursor(null)
+    showDocument(doc.id)
   }
 
   async function openUrl(url, { compare: compareMode = false } = {}) {
@@ -665,7 +790,11 @@ export function useIde() {
     try {
       const allowed = await requestOriginPermission(url)
       if (!allowed) throw new Error('Access to that address was not granted')
-      const { text, name, finalUrl } = await fetchRemoteText(url)
+      const remote = await fetchRemoteText(url)
+      if (!compareMode && !remote.ok) {
+        throw new Error(`${remote.status} ${remote.statusText || ''} for ${url}`.trim())
+      }
+      const { text, name, finalUrl } = remote
       if (compareMode) {
         const left = activeDocRef.current
           ? {
@@ -687,14 +816,12 @@ export function useIde() {
         (entry) => entry.source.kind === 'url' && (entry.source.url === finalUrl || entry.path === finalUrl),
       )
       if (existing) {
-        setWelcomeOpen(false)
-        setActiveId(existing.id)
+        showDocument(existing.id)
         toast(`${name} is already open`, 'info')
         return
       }
       addDocs([doc])
-      setWelcomeOpen(false)
-      setActiveId(doc.id)
+      showDocument(doc.id)
       setCursor(null)
       addRecent({ name, path: finalUrl, kind: 'url', url: finalUrl })
       toast(`Opened ${name}`, 'success')
@@ -1168,8 +1295,112 @@ export function useIde() {
     setDialog({ type: 'stats', stats: textStats(doc.text), name: doc.name })
   }
 
-  function openComparePicker() {
-    setDialog({ type: 'compare-picker', files: [] })
+  function captureToSource(capture) {
+    return {
+      selection: 'tab',
+      tabId: capture.tabId ?? null,
+      tabExtract: capture.tabExtract ?? 'dom',
+      tabTitle: capture.title,
+      capturedText: capture.text,
+      capturedTitle: capture.title,
+      capturedUrl: capture.url,
+      capturedContentType: capture.contentType,
+      capturedAt: capture.fetchedAt,
+    }
+  }
+
+  async function openSourcesComparison(sources, referenceIndex = 0) {
+    if (!Array.isArray(sources) || sources.length < 2) return
+    const capped = sources.slice(0, MAX_COMPARE_SOURCES)
+    setJob({ label: 'Preparing comparison…' })
+    try {
+      if (capped.length > 2) {
+        const tooLarge = capped.find(
+          (source) =>
+            String(source.text ?? '').length > MAX_COMPARE_BYTES ||
+            String(source.text ?? '').split('\n').length > MAX_COMPARE_LINES,
+        )
+        if (tooLarge) {
+          throw new Error(
+            `${tooLarge.title} is too large for multi-file compare (limit ${MAX_COMPARE_LINES.toLocaleString()} lines or 2 MB)`,
+          )
+        }
+      }
+      setJob({ label: 'Formatting comparison…' })
+      const prepared = await prepareComparisonSources(
+        capped.map((source) => ({ ...source, rawText: source.rawText ?? source.text })),
+      )
+      if (prepared.sources.length === 2) {
+        setCompare({
+          key: newId('cmp'),
+          left: prepared.sources[0],
+          right: prepared.sources[1],
+          formatted: prepared.formatted,
+          canFormat: prepared.canFormat,
+        })
+      } else {
+        setCompare({
+          key: newId('cmp'),
+          sources: prepared.sources,
+          referenceIndex: Math.min(Math.max(0, referenceIndex), prepared.sources.length - 1),
+          formatted: prepared.formatted,
+          canFormat: prepared.canFormat,
+        })
+      }
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setJob(null)
+    }
+  }
+
+  async function consumePendingDevtools() {
+    if (consumeDevtoolsRef.current || !globalThis.chrome?.storage?.session) return
+    consumeDevtoolsRef.current = true
+    try {
+      const stored = await chrome.storage.session.get('pendingDevtoolsCompare')
+      const sources = Array.isArray(stored?.pendingDevtoolsCompare)
+        ? stored.pendingDevtoolsCompare
+        : []
+      if (!sources.length) return
+      await chrome.storage.session.remove('pendingDevtoolsCompare')
+      await openSourcesComparison(sources)
+    } catch (error) {
+      console.warn('notatnik: could not consume DevTools comparison', error)
+    } finally {
+      consumeDevtoolsRef.current = false
+    }
+  }
+
+  async function consumePendingCaptures() {
+    if (consumeCaptureRef.current || !globalThis.chrome?.storage?.session) return
+    consumeCaptureRef.current = true
+    try {
+      const stored = await chrome.storage.session.get('pendingCompareCaptures')
+      const captures = Array.isArray(stored?.pendingCompareCaptures)
+        ? stored.pendingCompareCaptures
+        : []
+      if (!captures.length) return
+      await chrome.storage.session.remove('pendingCompareCaptures')
+      const sources = captures.slice(0, 4).map(captureToSource)
+      if (sources.length === 1 && activeIdRef.current) {
+        sources.push({ selection: `doc:${activeIdRef.current}` })
+      }
+      openComparePicker({ sources })
+    } catch (error) {
+      console.warn('notatnik: could not consume captured pages', error)
+    } finally {
+      consumeCaptureRef.current = false
+    }
+  }
+
+  function openComparePicker(options = {}) {
+    setDialog({
+      type: 'compare-picker',
+      files: [],
+      tabs: [],
+      initialSources: options.sources,
+    })
     const workspace = activeWorkspaceRef.current
     if (workspace?.handle) {
       void listWorkspaceFiles(workspace.handle, { ignores: prefsRef.current.ignores, maxFiles: 1000 })
@@ -1178,6 +1409,43 @@ export function useIde() {
         })
         .catch(() => {})
     }
+    void listOpenTabs()
+      .then((tabs) => {
+        setDialog((current) => (current?.type === 'compare-picker' ? { ...current, tabs } : current))
+      })
+      .catch(() => {})
+  }
+
+  function sideRequest(side) {
+    const method = String(side.request?.method || 'GET').toUpperCase()
+    const raw = side.request?.headers
+    const headers = raw && typeof raw === 'object' ? raw : parseHeaderText(raw ?? '')
+    return {
+      method,
+      headers,
+      body: side.request?.body ?? '',
+    }
+  }
+
+  function remoteSource(result, extra = {}) {
+    return {
+      ...extra,
+      title: result.name || extra.title || 'remote.txt',
+      text: result.text,
+      rawText: result.text,
+      readOnly: true,
+      originalReadOnly: true,
+      meta: {
+        status: result.status ?? null,
+        statusText: result.statusText ?? '',
+        contentType: result.contentType ?? '',
+        finalUrl: result.finalUrl ?? extra.url ?? '',
+        fetchedAt: result.fetchedAt ?? Date.now(),
+        bytes: result.bytes ?? new TextEncoder().encode(result.text).length,
+        duration: result.duration ?? null,
+        fetchMode: result.fetchMode ?? extra.fetchMode ?? 'browser',
+      },
+    }
   }
 
   async function resolveSide(side) {
@@ -1185,7 +1453,16 @@ export function useIde() {
     if (side.selection.startsWith('doc:')) {
       const doc = docsRef.current.find((entry) => entry.id === side.selection.slice(4))
       if (!doc) throw new Error('That file is no longer open')
-      return { title: doc.name, text: doc.text, docId: doc.id, readOnly: doc.readOnly, language: doc.language }
+      return {
+        kind: 'doc',
+        title: doc.name,
+        text: doc.text,
+        rawText: doc.text,
+        docId: doc.id,
+        readOnly: doc.readOnly,
+        originalReadOnly: doc.readOnly,
+        language: doc.language,
+      }
     }
     if (side.selection.startsWith('file:')) {
       const path = side.selection.slice(5)
@@ -1196,21 +1473,187 @@ export function useIde() {
       const docId = await openHandle(handle, { workspace, path, name: basename(path) })
       const doc = docsRef.current.find((entry) => entry.id === docId)
       if (!doc) throw new Error('That file could not be opened')
-      return { title: doc.name, text: doc.text, docId: doc.id, readOnly: doc.readOnly, language: doc.language }
+      return {
+        kind: 'file',
+        title: doc.name,
+        text: doc.text,
+        rawText: doc.text,
+        docId: doc.id,
+        path: doc.path,
+        language: doc.language,
+        readOnly: doc.readOnly,
+        originalReadOnly: doc.readOnly,
+      }
     }
     if (side.selection === 'clipboard') {
       const text = await navigator.clipboard.readText()
-      return { title: 'Clipboard', text, readOnly: true }
+      return {
+        kind: 'clipboard',
+        title: 'Clipboard',
+        text,
+        rawText: text,
+        readOnly: true,
+        originalReadOnly: true,
+      }
+    }
+    if (side.selection === 'tab') {
+      const captured = side.capturedText != null
+      if (captured) {
+        return {
+          kind: 'tab',
+          tabId: side.tabId ?? null,
+          tabExtract: side.tabExtract ?? 'dom',
+          title: side.capturedTitle || side.tabTitle || 'Captured tab',
+          text: side.capturedText,
+          rawText: side.capturedText,
+          readOnly: true,
+          originalReadOnly: true,
+          meta: {
+            status: null,
+            statusText: '',
+            contentType: side.capturedContentType ?? '',
+            finalUrl: side.capturedUrl ?? side.url ?? '',
+            fetchedAt: side.capturedAt ?? Date.now(),
+            bytes: new TextEncoder().encode(side.capturedText).length,
+            duration: null,
+            fetchMode: 'tab',
+          },
+        }
+      }
+      if (!side.tabId) throw new Error('Choose an open tab')
+      const capture = await captureTab(side.tabId, side.tabExtract ?? 'dom')
+      return {
+        ...capture,
+        rawText: capture.text,
+        readOnly: true,
+        originalReadOnly: true,
+        language: detectLanguage(fileNameFromUrl(capture.tabUrl || '')),
+      }
     }
     if (side.selection === 'url') {
       const url = side.url?.trim()
       if (!url) throw new Error('Enter a URL')
-      const allowed = await requestOriginPermission(url)
-      if (!allowed) throw new Error('Access to that address was not granted')
-      const { text, name } = await fetchRemoteText(url)
-      return { title: name, text, readOnly: true, language: detectLanguage(name) }
+      const request = sideRequest(side)
+      const fetchMode = side.fetchMode === 'local-ops' ? 'local-ops' : 'browser'
+      if (fetchMode === 'browser') {
+        const allowed = await requestOriginPermission(url)
+        if (!allowed) throw new Error('Access to that address was not granted')
+      }
+      const result =
+        fetchMode === 'local-ops'
+          ? await fetchViaLocalOps({
+              baseUrl: prefsRef.current.localOpsUrl || DEFAULT_LOCAL_OPS_URL,
+              token: prefsRef.current.localOpsToken,
+              url,
+              ...request,
+            })
+          : await fetchRemoteText(url, request)
+      return remoteSource(result, {
+        kind: 'url',
+        url,
+        fetchMode,
+        request,
+        language: detectLanguage(fileNameFromUrl(url)),
+      })
     }
     throw new Error('Unknown comparison source')
+  }
+
+  function parserForSource(source) {
+    if (source.language?.parser) return source.language.parser
+    const byName = detectLanguage(source.title || source.url || '').parser
+    if (byName) return byName
+    const type = String(source.meta?.contentType || '').toLowerCase()
+    if (type.includes('json')) return 'json'
+    if (type.includes('html')) return 'html'
+    if (type.includes('css')) return 'css'
+    if (type.includes('javascript')) return 'babel'
+    if (type.includes('yaml')) return 'yaml'
+    if (type.includes('markdown')) return 'markdown'
+    if (type.includes('xml') || type.includes('svg')) return 'xml'
+    return null
+  }
+
+  async function normalizeComparisonSource(source) {
+    const parser = parserForSource(source)
+    if (!parser || source.text.length > prefsRef.current.formatLimit) {
+      return { ...source, formattedText: null, parser }
+    }
+    try {
+      const result = await runTool({
+        kind: 'format',
+        text: source.text,
+        parser,
+        options: prettierOptionsFrom({ prefs: prefsRef.current }),
+      })
+      return { ...source, formattedText: result.text, parser }
+    } catch {
+      return { ...source, formattedText: null, parser }
+    }
+  }
+
+  function applySourceFormat(source, formatted) {
+    const raw = source.rawText ?? source.text
+    const readOnly = formatted ? true : Boolean(source.originalReadOnly ?? source.readOnly)
+    return {
+      ...source,
+      rawText: raw,
+      text: formatted && source.formattedText ? source.formattedText : raw,
+      readOnly,
+    }
+  }
+
+  async function prepareComparisonSources(sources) {
+    const normalized = await Promise.all(sources.map(normalizeComparisonSource))
+    const canFormat = normalized.some((source) => source.formattedText != null)
+    const formatted = canFormat
+    return {
+      sources: normalized.map((source) => applySourceFormat(source, formatted)),
+      formatted,
+      canFormat,
+    }
+  }
+
+  function updateComparison(id, updater) {
+    setComparisons((current) => {
+      const next = current.map((entry) => (entry.id === id ? updater(entry) : entry))
+      comparisonsRef.current = next
+      return next
+    })
+  }
+
+  function updateComparisonEdit(id, side, text) {
+    const session = comparisonsRef.current.find((entry) => entry.id === id)
+    if (!session || session.formatted || !session[side === 'a' ? 'left' : 'right']) return
+    const source = side === 'a' ? session.left : session.right
+    source.text = text
+    source.rawText = text
+    const timers = compareSaveTimersRef.current
+    const running = timers.get(id)
+    if (running) clearTimeout(running)
+    timers.set(
+      id,
+      setTimeout(() => {
+        timers.delete(id)
+        void db.put('compares', session).catch(() => {})
+      }, 500),
+    )
+  }
+
+  function toggleComparisonFormat(id) {
+    const session = comparisonsRef.current.find((entry) => entry.id === id)
+    if (!session || !session.canFormat) return
+    const formatted = !session.formatted
+    updateComparison(id, (entry) => ({
+      ...entry,
+      formatted,
+      ...(entry.sources
+        ? { sources: entry.sources.map((source) => applySourceFormat(source, formatted)) }
+        : {
+            left: applySourceFormat(entry.left, formatted),
+            right: applySourceFormat(entry.right, formatted),
+          }),
+    }))
   }
 
   async function compareFromPicker(input, pickedReference = 0) {
@@ -1231,13 +1674,23 @@ export function useIde() {
           )
         }
       }
-      if (resolved.length === 2) {
-        setCompare({ key: newId('cmp'), left: resolved[0], right: resolved[1] })
+      setJob({ label: 'Formatting comparison…' })
+      const prepared = await prepareComparisonSources(resolved)
+      if (prepared.sources.length === 2) {
+        setCompare({
+          key: newId('cmp'),
+          left: prepared.sources[0],
+          right: prepared.sources[1],
+          formatted: prepared.formatted,
+          canFormat: prepared.canFormat,
+        })
       } else {
         setCompare({
           key: newId('cmp'),
-          sources: resolved,
-          referenceIndex: Math.min(Math.max(0, pickedReference), resolved.length - 1),
+          sources: prepared.sources,
+          referenceIndex: Math.min(Math.max(0, pickedReference), prepared.sources.length - 1),
+          formatted: prepared.formatted,
+          canFormat: prepared.canFormat,
         })
       }
     } catch (error) {
@@ -1247,12 +1700,121 @@ export function useIde() {
     }
   }
 
+  async function refetchComparisonSource(source) {
+    if (source.kind === 'tab' || source.tabId) {
+      if (!source.tabId) throw new Error('That tab is no longer available')
+      const capture = await captureTab(source.tabId, source.tabExtract ?? 'dom')
+      return {
+        ...source,
+        ...capture,
+        title: source.title || capture.title,
+        rawText: capture.text,
+        readOnly: true,
+        originalReadOnly: true,
+      }
+    }
+    if (source.kind === 'url' || source.kind === 'devtools' || source.url) {
+      const url = source.url
+      if (!url) throw new Error('That source has no URL')
+      const request = source.request ?? { method: 'GET', headers: {}, body: '' }
+      const fetchMode = source.fetchMode === 'local-ops' ? 'local-ops' : 'browser'
+      let result
+      if (fetchMode === 'local-ops') {
+        result = await fetchViaLocalOps({
+          baseUrl: prefsRef.current.localOpsUrl || DEFAULT_LOCAL_OPS_URL,
+          token: prefsRef.current.localOpsToken,
+          url,
+          method: request.method || 'GET',
+          headers: request.headers || {},
+          body: request.body || '',
+        })
+      } else {
+        const allowed = await requestOriginPermission(url)
+        if (!allowed) throw new Error('Access to that address was not granted')
+        result = await fetchRemoteText(url, request)
+      }
+      return remoteSource(result, {
+        ...source,
+        kind: source.kind || 'url',
+        title: source.title || result.name,
+        url,
+        fetchMode,
+        request,
+      })
+    }
+    if (source.docId) {
+      const doc = docsRef.current.find((entry) => entry.id === source.docId)
+      if (!doc) throw new Error('That file is no longer open')
+      return {
+        ...source,
+        text: doc.text,
+        rawText: doc.text,
+        readOnly: doc.readOnly,
+        originalReadOnly: doc.readOnly,
+        meta: {
+          ...source.meta,
+          fetchedAt: Date.now(),
+          error: null,
+        },
+      }
+    }
+    throw new Error('This source cannot be refreshed')
+  }
+
+  async function refreshComparisonSources(id) {
+    const session = comparisonsRef.current.find((entry) => entry.id === id)
+    if (!session) return
+    const original = session.sources ?? [session.left, session.right].filter(Boolean)
+    const refreshable = original.filter(
+      (source) => source && (source.url || source.tabId || source.docId),
+    )
+    if (!refreshable.length) {
+      toast('Only URL, tab and open-file sources can be refreshed', 'info')
+      return
+    }
+    setJob({ label: 'Refreshing comparison…' })
+    const updated = [...original]
+    let changed = false
+    try {
+      for (let index = 0; index < original.length; index += 1) {
+        const source = original[index]
+        if (!source || !(source.url || source.tabId || source.docId)) continue
+        try {
+          const fresh = await refetchComparisonSource(source)
+          const normalized = await normalizeComparisonSource({
+            ...fresh,
+            rawText: fresh.rawText ?? fresh.text,
+          })
+          updated[index] = applySourceFormat(normalized, session.formatted)
+          changed = true
+        } catch (error) {
+          updated[index] = {
+            ...source,
+            meta: { ...source.meta, error: error.message, errorAt: Date.now() },
+          }
+          toast(`Could not refresh ${source.title}: ${error.message}`, 'warning')
+        }
+      }
+      if (!changed) return
+      const canFormat = updated.some((source) => source.formattedText != null)
+      updateComparison(id, (entry) => {
+        const next = {
+          ...entry,
+          canFormat,
+          ...(entry.sources ? { sources: updated } : { left: updated[0], right: updated[1] }),
+        }
+        return { ...next, title: compareTitle(next) }
+      })
+      toast('Comparison refreshed', 'success')
+    } finally {
+      setJob(null)
+    }
+  }
+
   function openCompareSource(source) {
     setCompare(null)
-    setWelcomeOpen(false)
     if (source.docId && docsRef.current.some((doc) => doc.id === source.docId)) {
-      setActiveId(source.docId)
-      setCursor(null)
+      showDocument(source.docId)
       return
     }
     openCompareAsDoc(source.title, source.text)
@@ -1310,16 +1872,13 @@ export function useIde() {
   function openCompareAsDoc(title, text) {
     const doc = makeDoc({ name: basename(title) || 'compare.txt', text })
     addDocs([doc])
-    setWelcomeOpen(false)
-    setActiveId(doc.id)
-    setCompare(null)
+    showDocument(doc.id)
     toast(`Opened ${doc.name} as a new file`, 'success')
   }
 
   async function openMatch(entry, match) {
     if (entry.docId) {
-      setWelcomeOpen(false)
-      setActiveId(entry.docId)
+      showDocument(entry.docId)
       setPendingReveal({ docId: entry.docId, line: match.line, column: match.column, length: match.to - match.from })
       return
     }
@@ -1460,10 +2019,7 @@ export function useIde() {
               detail: doc.path || 'open',
               badge: 'open',
               kind: 'file',
-              run: () => {
-                setWelcomeOpen(false)
-                setActiveId(doc.id)
-              },
+              run: () => showDocument(doc.id),
             })),
             ...recentsRef.current
               .filter((recent) => !docsRef.current.some((doc) => doc.path && doc.path === recent.path))
@@ -1584,10 +2140,7 @@ export function useIde() {
       if (!mod && event.altKey && /^[1-9]$/.test(key)) {
         event.preventDefault()
         const doc = docsRef.current[Number(key) - 1]
-        if (doc) {
-          setWelcomeOpen(false)
-          setActiveId(doc.id)
-        }
+        if (doc) showDocument(doc.id)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -1702,6 +2255,8 @@ export function useIde() {
     findOpen,
     refreshToken,
     compare,
+    comparisons,
+    activeComparisonId,
     pendingCompareId,
     palette,
     settingsOpen,
@@ -1743,16 +2298,17 @@ export function useIde() {
       setFindOpen,
       setRefreshToken,
       setCompare,
-      closeCompare: () => setCompare(null),
+      activateComparison,
+      closeComparison,
+      toggleComparisonFormat,
+      refreshComparisonSources,
+      updateComparisonEdit,
+      closeCompare: closeComparison,
       setPalette,
       setSettingsOpen,
       setDialog,
       setToastState,
-      setActiveId: (id) => {
-        setWelcomeOpen(false)
-        setActiveId(id)
-        setCursor(null)
-      },
+      setActiveId: showDocument,
       showWelcome,
       hideWelcome,
       newDoc,

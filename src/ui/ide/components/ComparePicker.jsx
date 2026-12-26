@@ -2,15 +2,61 @@ import { useState } from 'react'
 import { IconPlus, IconX } from '@tabler/icons-react'
 import { Modal } from './Dialog.jsx'
 import { MAX_COMPARE_SOURCES } from '../../../lib/multidiff.js'
+import { parseCurl } from '../../../lib/curl.js'
 
-function sourceOrDefault(value, fallback) {
-  if (value?.selection) return { selection: value.selection, url: value.url ?? '' }
-  return { selection: fallback, url: '' }
+const EMPTY_REQUEST = { method: 'GET', headers: '', body: '' }
+
+function normalizeSource(value, fallback) {
+  const selection = value?.selection ?? fallback
+  return {
+    url: '',
+    fetchMode: 'browser',
+    tabExtract: 'dom',
+    tabId: null,
+    request: { ...EMPTY_REQUEST },
+    ...value,
+    selection,
+    request: { ...EMPTY_REQUEST, ...(value?.request ?? {}) },
+  }
 }
 
-function SourceCard({ index, source, onChange, onRemove, removable, reference, onReference, files, docs }) {
-  const needsUrl = source.selection === 'url'
+function SourceCard({
+  index,
+  source,
+  onChange,
+  onRemove,
+  removable,
+  reference,
+  onReference,
+  files,
+  docs,
+  tabs,
+}) {
+  const [curlError, setCurlError] = useState('')
   const id = `compare-source-${index}`
+  const isUrl = source.selection === 'url'
+  const isTab = source.selection === 'tab'
+  const method = source.request?.method ?? 'GET'
+  const captured = source.capturedText != null
+
+  const pasteCurl = async () => {
+    setCurlError('')
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!text.trim()) throw new Error('The clipboard is empty')
+      const request = parseCurl(text)
+      onChange({
+        ...source,
+        selection: 'url',
+        url: request.url,
+        fetchMode: source.fetchMode ?? 'browser',
+        request: { method: request.method, headers: request.headers, body: request.body },
+      })
+    } catch (error) {
+      setCurlError(error.message)
+    }
+  }
+
   return (
     <div className={`compare-source-card ${reference ? 'is-reference' : ''}`}>
       <header className="source-card-head">
@@ -18,12 +64,7 @@ function SourceCard({ index, source, onChange, onRemove, removable, reference, o
         <div className="source-card-actions">
           {removable ? (
             <label className="reference-choice">
-              <input
-                type="radio"
-                name="compare-reference"
-                checked={reference}
-                onChange={onReference}
-              />
+              <input type="radio" name="compare-reference" checked={reference} onChange={onReference} />
               Reference
             </label>
           ) : null}
@@ -69,12 +110,54 @@ function SourceCard({ index, source, onChange, onRemove, removable, reference, o
               ))}
             </optgroup>
           ) : null}
-          <optgroup label="Other">
-            <option value="clipboard">Clipboard text</option>
+          <optgroup label="Browser and network">
+            <option value="tab">Open browser tab…</option>
             <option value="url">Remote URL…</option>
+            <option value="clipboard">Clipboard text</option>
           </optgroup>
         </select>
-        {needsUrl ? (
+
+        {isTab ? (
+          <>
+            <label htmlFor={`${id}-tab`}>Open tab</label>
+            <select
+              id={`${id}-tab`}
+              name={`${id}-tab`}
+              value={source.tabId ?? ''}
+              onChange={(event) =>
+                onChange({
+                  ...source,
+                  tabId: event.target.value ? Number(event.target.value) : null,
+                  capturedText: undefined,
+                })
+              }
+            >
+              <option value="">Choose a tab…</option>
+              {tabs.map((tab) => (
+                <option value={tab.id} key={tab.id}>
+                  {tab.title} — {tab.url}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={`${id}-extract`}>Read as</label>
+            <select
+              id={`${id}-extract`}
+              name={`${id}-extract`}
+              value={source.tabExtract ?? 'dom'}
+              onChange={(event) => onChange({ ...source, tabExtract: event.target.value })}
+            >
+              <option value="dom">Rendered HTML</option>
+              <option value="fetch">Page fetch (with session cookies)</option>
+            </select>
+            <p className="picker-hint">
+              {captured
+                ? `Already captured: ${source.capturedTitle || source.capturedUrl || 'page'}. The snapshot is used even if the tab closes.`
+                : 'The tab must stay open until the comparison is captured.'}
+            </p>
+          </>
+        ) : null}
+
+        {isUrl ? (
           <>
             <label htmlFor={`${id}-url`}>Address</label>
             <input
@@ -84,8 +167,76 @@ function SourceCard({ index, source, onChange, onRemove, removable, reference, o
               placeholder="https://raw.githubusercontent.com/…"
               onChange={(event) => onChange({ ...source, url: event.target.value })}
             />
+            <details className="request-options">
+              <summary>
+                Request options
+                {source.fetchMode === 'local-ops' ? <span className="pill">local-ops</span> : null}
+              </summary>
+              <div className="request-options-body">
+                <div className="request-grid">
+                  <label>
+                    Fetch via
+                    <select
+                      name={`${id}-fetch-mode`}
+                      value={source.fetchMode ?? 'browser'}
+                      onChange={(event) => onChange({ ...source, fetchMode: event.target.value })}
+                    >
+                      <option value="browser">Browser</option>
+                      <option value="local-ops">Local Ops proxy</option>
+                    </select>
+                  </label>
+                  <label>
+                    Method
+                    <select
+                      name={`${id}-method`}
+                      value={method}
+                      onChange={(event) =>
+                        onChange({
+                          ...source,
+                          request: { ...source.request, method: event.target.value },
+                        })
+                      }
+                    >
+                      <option value="GET">GET</option>
+                      <option value="POST">POST</option>
+                    </select>
+                  </label>
+                </div>
+                <label htmlFor={`${id}-headers`}>Headers</label>
+                <textarea
+                  id={`${id}-headers`}
+                  rows={3}
+                  value={source.request?.headers ?? ''}
+                  placeholder="accept: application/json&#10;authorization: Bearer …"
+                  onChange={(event) =>
+                    onChange({ ...source, request: { ...source.request, headers: event.target.value } })
+                  }
+                />
+                {method !== 'GET' ? (
+                  <>
+                    <label htmlFor={`${id}-body`}>Body</label>
+                    <textarea
+                      id={`${id}-body`}
+                      rows={3}
+                      value={source.request?.body ?? ''}
+                      onChange={(event) =>
+                        onChange({ ...source, request: { ...source.request, body: event.target.value } })
+                      }
+                    />
+                  </>
+                ) : null}
+                <div className="request-actions">
+                  <button type="button" className="btn small" onClick={pasteCurl}>
+                    Paste cURL
+                  </button>
+                  {curlError ? <span className="error small">{curlError}</span> : null}
+                </div>
+              </div>
+            </details>
           </>
-        ) : (
+        ) : null}
+
+        {!isUrl && !isTab ? (
           <p className="picker-hint">
             {source.selection === 'clipboard'
               ? 'Uses the text currently on your clipboard.'
@@ -93,20 +244,39 @@ function SourceCard({ index, source, onChange, onRemove, removable, reference, o
                 ? 'Reads the file from the active workspace.'
                 : 'Uses the current buffer of the selected tab.'}
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   )
 }
 
-export function ComparePicker({ docs, files, initialLeft, initialRight, onCompare, onCancel }) {
-  const [sources, setSources] = useState(() => [
-    sourceOrDefault(initialLeft, docs[0] ? `doc:${docs[0].id}` : 'clipboard'),
-    sourceOrDefault(
-      initialRight,
-      docs[1] ? `doc:${docs[1].id}` : docs[0] ? `doc:${docs[0].id}` : 'url',
-    ),
-  ])
+export function ComparePicker({
+  docs,
+  files,
+  tabs = [],
+  initialLeft,
+  initialRight,
+  initialSources,
+  onCompare,
+  onCancel,
+}) {
+  const [sources, setSources] = useState(() => {
+    if (Array.isArray(initialSources) && initialSources.length) {
+      const list = initialSources.slice(0, MAX_COMPARE_SOURCES).map((source) => normalizeSource(source))
+      while (list.length < 2) {
+        const fallback = docs[0] ? `doc:${docs[0].id}` : 'url'
+        list.push(normalizeSource(null, fallback))
+      }
+      return list
+    }
+    return [
+      normalizeSource(initialLeft, docs[0] ? `doc:${docs[0].id}` : 'clipboard'),
+      normalizeSource(
+        initialRight,
+        docs[1] ? `doc:${docs[1].id}` : docs[0] ? `doc:${docs[0].id}` : 'url',
+      ),
+    ]
+  })
   const [referenceIndex, setReferenceIndex] = useState(0)
 
   const update = (index, source) => {
@@ -128,7 +298,10 @@ export function ComparePicker({ docs, files, initialLeft, initialRight, onCompar
     const nextDoc = docs.find((doc) => !used.has(`doc:${doc.id}`))
     setSources((current) => [
       ...current,
-      nextDoc ? { selection: `doc:${nextDoc.id}`, url: '' } : { selection: 'url', url: '' },
+      normalizeSource(
+        nextDoc ? { selection: `doc:${nextDoc.id}` } : { selection: 'url' },
+        nextDoc ? `doc:${nextDoc.id}` : 'url',
+      ),
     ])
   }
 
@@ -136,10 +309,11 @@ export function ComparePicker({ docs, files, initialLeft, initialRight, onCompar
 
   const ready =
     sources.length >= 2 &&
-    sources.every(
-      (source) =>
-        source.selection && (source.selection !== 'url' || source.url.trim().length > 0),
-    )
+    sources.every((source) => {
+      if (source.selection === 'url') return Boolean(source.url.trim())
+      if (source.selection === 'tab') return Boolean(source.tabId || source.capturedText != null)
+      return Boolean(source.selection)
+    })
 
   return (
     <Modal
@@ -173,6 +347,7 @@ export function ComparePicker({ docs, files, initialLeft, initialRight, onCompar
             source={source}
             files={files}
             docs={docs}
+            tabs={tabs}
             reference={sources.length > 2 && index === referenceIndex}
             removable={sources.length > 2}
             onChange={(next) => update(index, next)}

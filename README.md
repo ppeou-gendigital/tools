@@ -59,13 +59,28 @@ page.
 - Click a result to open the file and select the match.
 
 ### Compare
-- Compare any two sources: open file, workspace file, clipboard, URL.
-- Side-by-side diff with per-chunk revert controls, previous/next change,
-  collapse-unchanged, whole-side “Take left/right”, and apply to buffers.
-- Compare **up to four sources** in one aligned, read-only view. Choose any column
-  as the reference; the others are compared against it. Line numbers, missing-line
-  gaps, synced vertical scrolling, reference selection, ignore whitespace/case,
-  change navigation and “Open as file” are included.
+- Compare open files, workspace files, clipboard, browser tabs, URLs and DevTools
+  network responses.
+- **Multiple Compare tabs** sit alongside file tabs. Switching to a file hides
+  the comparison but does not close it; Compare tabs survive reloads with their
+  snapshots and options.
+- Two sources use the editable side-by-side merge view. Three or four use an
+  aligned, read-only view with a selectable reference column, line numbers,
+  missing-line gaps, synced vertical scrolling, change navigation, inline word
+  highlights and “Open as file”.
+- **Formatted** mode prettifies JS/JSON/CSS/HTML/XML/Markdown/YAML before diffing;
+  **Raw** restores the editable merge behaviour.
+- URL sources show HTTP status, content type, final URL and fetched time, with
+  **Refresh** for URL, tab and open-file sources.
+- Fetch modes: **Browser**, **open tab** (rendered HTML or page fetch with the
+  tab's session), and **Local Ops proxy** for intranet hosts.
+- Per-source **Request options** support method, headers, body and **Paste cURL**
+  (Copy as cURL from the DevTools Network panel).
+- A **notatnik DevTools panel** can send 2–4 real network responses into a new
+  comparison with their response bodies. The native Network context menu itself
+  cannot be extended by Chrome extensions.
+- A page context menu, **Send page to notatnik compare**, captures the current
+  page as a comparison source.
 - Ignore whitespace and ignore case compare a normalised copy but map highlights
   back to the real documents.
 - “Compare with formatted” shows Prettier output against the current buffer.
@@ -149,12 +164,33 @@ cannot reliably override them, so notatnik uses alternatives.
 
 ## Permissions and privacy
 
-- `storage`, `unlimitedStorage`: preferences and document buffers (IndexedDB).
-- Optional `host_permissions`: requested only when you open a URL, for that
-  origin. No install-time access to browsing data.
-- No account, telemetry, network calls other than the URLs you explicitly open.
+- `storage`, `unlimitedStorage`: preferences, document buffers and compare
+  snapshots in IndexedDB.
+- `tabs`, `scripting`, `activeTab`: list open pages, read a selected tab, and
+  capture a page from the context menu.
+- `contextMenus`: the “Send page to notatnik compare” page action.
+- `devtools_page`: the notatnik panel in Chrome DevTools.
+- Optional `host_permissions`: requested only when you open a URL or read a tab,
+  for that origin. No install-time access to browsing data.
+- Local Ops access is limited to the configured localhost origin and is used only
+  for sources explicitly set to **Local Ops proxy**.
+- Request headers are stored with compare snapshots. Treat Authorization/Cookie
+  headers as sensitive; they never leave the machine except in the request you
+  asked notatnik to make.
+- No account, telemetry, cloud backend or upload. Network calls are the URLs you
+  explicitly open and the Local Ops proxy you choose.
 - File handles are stored in IndexedDB. Chrome may require a one-click
   “Reconnect” grant after a restart; handles never leave the machine.
+
+## Local Ops proxy
+
+The companion Local Ops server (`http://127.0.0.1:23001`) exposes
+`POST /api/fetch` for sources that Chrome cannot reach, typically intranet
+hosts. Configure it under **Settings → Connections**; the extension asks once
+for access to the localhost origin. The server runs the fetch on your machine
+and returns text plus status and headers. It is never used for a source unless
+you select **Local Ops proxy**. Start it with `npm run server` from the
+`local-ops` project so Node uses the system CA store.
 
 ## Architecture
 
@@ -190,7 +226,14 @@ scripts/             icon generation, release zip
 - Replace-in-files is not implemented yet; find-in-files is read-only.
 - Minifying TypeScript source is not supported (Terser cannot parse it).
 - Very large files (>5 MB by default) are editable but formatting, comparison
-  and search are limited to keep the tab responsive.
+  and search are limited to keep the tab responsive. Multi-compare is capped at
+  10,000 lines / 2 MB per source and six open Compare tabs.
+- Opening a tab requires per-origin access and the `tabs`/`scripting`
+  permissions. Chrome-reserved pages cannot be read.
+- Chrome cannot extend the DevTools Network right-click menu. Use the notatnik
+  DevTools panel or **Copy as cURL → Paste cURL**.
+- Local Ops is required only for intranet/proxied URLs; it must be running and
+  reachable from `127.0.0.1:23001` (or the configured URL).
 - No terminal, Git integration, LSP or cloud sync.
 
 ## License

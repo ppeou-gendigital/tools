@@ -14,8 +14,10 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconExternalLink,
+  IconRefresh,
   IconX,
 } from '@tabler/icons-react'
+import { diffWordsWithSpace } from 'diff'
 import { buildMultiDiff } from '../../../lib/multidiff.js'
 import { editorThemeExtensions } from '../editor/theme.js'
 import { languageConf } from '../editor/setup.js'
@@ -30,22 +32,90 @@ const multiPaneTheme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
 })
 
-function lineDecorations(display) {
-  const ranges = []
+function lineStarts(display) {
+  const starts = []
   let offset = 0
+  for (const line of display.lines) {
+    starts.push(offset)
+    offset += line.length + 1
+  }
+  return starts
+}
+
+function mergeRanges(ranges) {
+  const sorted = [...ranges].sort((a, b) => a.from - b.from || a.to - b.to)
+  const merged = []
+  for (const range of sorted) {
+    const previous = merged.at(-1)
+    if (previous && range.from <= previous.to) previous.to = Math.max(previous.to, range.to)
+    else merged.push({ ...range })
+  }
+  return merged
+}
+
+function buildWordMarks(result) {
+  const marks = result.panes.map(() => [])
+  if (result.rows.length > 2500) return marks
+  result.rows.forEach((row, lineIndex) => {
+    if (!row.changed) return
+    const reference = row.cells[result.referenceIndex]
+    if (!reference || reference.missing || !reference.text) return
+    row.cells.forEach((cell, paneIndex) => {
+      if (paneIndex === result.referenceIndex || !cell || cell.missing) return
+      if (!cell.text || cell.text === reference.text) return
+      if (cell.text.length > 5000 || reference.text.length > 5000) return
+      const parts = diffWordsWithSpace(reference.text, cell.text)
+      let a = 0
+      let b = 0
+      for (const part of parts) {
+        if (part.added) {
+          marks[paneIndex].push({ line: lineIndex, from: b, to: b + part.value.length })
+          b += part.value.length
+        } else if (part.removed) {
+          marks[result.referenceIndex].push({ line: lineIndex, from: a, to: a + part.value.length })
+          a += part.value.length
+        } else {
+          a += part.value.length
+          b += part.value.length
+        }
+      }
+    })
+  })
+  return marks.map((paneMarks) => {
+    const byLine = new Map()
+    for (const mark of paneMarks) {
+      if (mark.from === mark.to) continue
+      const entry = byLine.get(mark.line) ?? []
+      entry.push({ from: mark.from, to: mark.to })
+      byLine.set(mark.line, entry)
+    }
+    return byLine
+  })
+}
+
+function paneState(display, wordMarks) {
+  const starts = lineStarts(display)
+  const ranges = []
   for (let index = 0; index < display.lines.length; index += 1) {
     if (display.changed[index]) {
       const classes = display.missing[index]
         ? 'cm-multi-changed cm-multi-missing'
         : 'cm-multi-changed'
-      ranges.push(Decoration.line({ class: classes }).range(offset))
+      ranges.push({ from: starts[index], decoration: Decoration.line({ class: classes }) })
     }
-    offset += display.lines[index].length + 1
   }
-  return Decoration.set(ranges, true)
-}
-
-function paneState(display) {
+  for (const [line, intervals] of wordMarks ?? []) {
+    const start = starts[line]
+    if (start == null) continue
+    for (const interval of mergeRanges(intervals)) {
+      ranges.push({
+        from: start + interval.from,
+        decoration: Decoration.mark({ class: 'cm-multi-word' }),
+        to: start + interval.to,
+      })
+    }
+  }
+  ranges.sort((a, b) => a.from - b.from)
   return EditorState.create({
     doc: display.text,
     extensions: [
@@ -63,13 +133,18 @@ function paneState(display) {
       ...editorThemeExtensions,
       multiPaneTheme,
       languageConf.of([]),
-      EditorView.decorations.of(lineDecorations(display)),
+      EditorView.decorations.of(
+        Decoration.set(
+          ranges.map((range) => range.decoration.range(range.from, range.to)),
+          true,
+        ),
+      ),
       keymap.of(defaultKeymap),
     ],
   })
 }
 
-export function MultiCompareView({ spec, onClose, onOpenSource }) {
+export function MultiCompareView({ spec, onClose, onOpenSource, onToggleFormat, onRefresh }) {
   const [referenceIndex, setReferenceIndex] = useState(spec.referenceIndex ?? 0)
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false)
   const [ignoreCase, setIgnoreCase] = useState(false)
@@ -86,6 +161,7 @@ export function MultiCompareView({ spec, onClose, onOpenSource }) {
       }),
     [spec.sources, referenceIndex, ignoreWhitespace, ignoreCase],
   )
+  const wordMarks = useMemo(() => buildWordMarks(result), [result])
 
   useEffect(() => {
     setChunkIndex(-1)
@@ -102,7 +178,7 @@ export function MultiCompareView({ spec, onClose, onOpenSource }) {
       const display = result.panes[index]
       const view = new EditorView({
         parent: host,
-        state: paneState(display),
+        state: paneState(display, wordMarks[index]),
       })
       views.push(view)
       void loadLanguage(spec.sources[index].title, spec.sources[index].language?.id).then(
@@ -143,7 +219,7 @@ export function MultiCompareView({ spec, onClose, onOpenSource }) {
       for (const view of views) view.destroy()
       viewsRef.current = []
     }
-  }, [result, spec.sources])
+  }, [result, spec.sources, wordMarks])
 
   const jump = (direction) => {
     if (!result.chunks.length) return
@@ -219,7 +295,26 @@ export function MultiCompareView({ spec, onClose, onOpenSource }) {
         >
           Case
         </button>
+        {spec.canFormat ? (
+          <button
+            className={`toggle ${spec.formatted ? 'on' : ''}`}
+            title="Compare formatted copies"
+            onClick={() => onToggleFormat(spec.id)}
+          >
+            Formatted
+          </button>
+        ) : null}
         <span className="compare-spacer" />
+        {onRefresh ? (
+          <button
+            className="icon-btn"
+            title="Refresh URL and tab sources"
+            aria-label="Refresh sources"
+            onClick={() => onRefresh(spec.id)}
+          >
+            <IconRefresh size={15} />
+          </button>
+        ) : null}
         <span className="multi-readonly">read-only</span>
         <button className="icon-btn" onClick={onClose} title="Close compare" aria-label="Close compare">
           <IconX size={16} />
@@ -234,9 +329,35 @@ export function MultiCompareView({ spec, onClose, onOpenSource }) {
           >
             <header className="multi-pane-head">
               <span className="multi-pane-index">{index + 1}</span>
-              <span className="multi-pane-title" title={source.title}>
+              <span
+                className="multi-pane-title"
+                title={[
+                  source.title,
+                  source.meta?.finalUrl,
+                  source.meta?.contentType,
+                  source.meta?.fetchedAt ? `fetched ${new Date(source.meta.fetchedAt).toLocaleTimeString()}` : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n')}
+              >
                 {source.title}
               </span>
+              {source.meta?.error ? (
+                <span className="multi-meta error" title={source.meta.error}>
+                  error
+                </span>
+              ) : source.meta?.status ? (
+                <span
+                  className={`multi-meta ${source.meta.status >= 400 ? 'warn' : ''}`}
+                  title={`${source.meta.status} ${source.meta.statusText || ''} · ${source.meta.contentType || 'text'} · ${source.meta.fetchMode || 'browser'}`}
+                >
+                  {source.meta.status}
+                </span>
+              ) : source.kind === 'tab' || source.kind === 'devtools' ? (
+                <span className="multi-meta" title={source.meta?.contentType || ''}>
+                  {source.kind === 'tab' ? 'tab' : 'net'}
+                </span>
+              ) : null}
               {index === referenceIndex ? <span className="pill">reference</span> : null}
               <button
                 className="link-btn multi-open"

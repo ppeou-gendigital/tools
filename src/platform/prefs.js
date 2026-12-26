@@ -12,6 +12,8 @@ export const DEFAULT_PREFS = {
   autosave: 'idle',
   autosaveDelay: 1500,
   autosaveBuffer: true,
+  localOpsUrl: 'http://127.0.0.1:23001',
+  localOpsToken: '',
   restoreSession: true,
   showHidden: true,
   sidebarOpen: true,

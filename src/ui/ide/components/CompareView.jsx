@@ -7,13 +7,14 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconDeviceFloppy,
+  IconRefresh,
   IconX,
 } from '@tabler/icons-react'
 import { makeExtensions, languageConf } from '../editor/setup.js'
 import { loadLanguage } from '../editor/languages.js'
 import { createDiffOverride } from '../../../lib/diffmap.js'
 
-export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSaveDoc }) {
+export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSaveDoc, onToggleFormat, onRefresh, onChange }) {
   const hostRef = useRef(null)
   const mergeRef = useRef(null)
   const liveRef = useRef({ a: spec.left.text, b: spec.right.text })
@@ -35,8 +36,11 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
       extensions: makeExtensions({
         prefs,
         readOnly: spec.left.readOnly,
-        onUpdate: ({ text }) => {
-          if (text != null) liveRef.current.a = text
+        onUpdate: ({ text, changed }) => {
+          if (text != null) {
+            liveRef.current.a = text
+            if (changed) onChange?.('a', text)
+          }
           touch()
         },
       }),
@@ -46,8 +50,11 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
       extensions: makeExtensions({
         prefs,
         readOnly: spec.right.readOnly,
-        onUpdate: ({ text }) => {
-          if (text != null) liveRef.current.b = text
+        onUpdate: ({ text, changed }) => {
+          if (text != null) {
+            liveRef.current.b = text
+            if (changed) onChange?.('b', text)
+          }
           touch()
         },
       }),
@@ -64,7 +71,7 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
       parent: host,
       highlightChanges: true,
       gutter: true,
-      revertControls: 'a-to-b',
+      revertControls: spec.formatted ? undefined : 'a-to-b',
       collapseUnchanged: { margin: 3, minSize: 6 },
       diffConfig,
     })
@@ -148,16 +155,45 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
         >
           Case
         </button>
+        {spec.canFormat ? (
+          <button
+            className={`toggle ${spec.formatted ? 'on' : ''}`}
+            title="Compare formatted copies (read-only)"
+            onClick={() => onToggleFormat?.(spec.id)}
+          >
+            Formatted
+          </button>
+        ) : null}
         <span className="compare-sep" />
-        <button className="btn small" onClick={takeLeft} title="Use the left side on the right">
+        <button
+          className="btn small"
+          onClick={takeLeft}
+          disabled={spec.formatted}
+          title={spec.formatted ? 'Switch to Raw to merge' : 'Use the left side on the right'}
+        >
           <IconArrowRight size={14} /> Take left
         </button>
-        <button className="btn small" onClick={takeRight} title="Use the right side on the left">
+        <button
+          className="btn small"
+          onClick={takeRight}
+          disabled={spec.formatted}
+          title={spec.formatted ? 'Switch to Raw to merge' : 'Use the right side on the left'}
+        >
           <IconArrowLeft size={14} /> Take right
         </button>
         <span className="compare-spacer" />
+        {onRefresh ? (
+          <button
+            className="icon-btn"
+            title="Refresh URL and tab sources"
+            aria-label="Refresh sources"
+            onClick={() => onRefresh(spec.id)}
+          >
+            <IconRefresh size={15} />
+          </button>
+        ) : null}
         {spec.left.docId || spec.right.docId ? (
-          <button className="btn small primary" onClick={applyToFiles} title="Write both panes into their editor buffers">
+          <button className="btn small primary" onClick={applyToFiles} disabled={spec.formatted} title={spec.formatted ? 'Switch to Raw to apply' : 'Write both panes into their editor buffers'}>
             <IconDeviceFloppy size={14} /> Apply to buffers
           </button>
         ) : null}
@@ -170,8 +206,16 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
       </header>
 
       <div className="compare-labels">
-        <div className="compare-label" title={spec.left.title}>
+        <div
+          className="compare-label"
+          title={[spec.left.title, spec.left.meta?.finalUrl, spec.left.meta?.contentType].filter(Boolean).join('\n')}
+        >
           {spec.left.title}
+          {spec.left.meta?.status ? (
+            <span className={`compare-meta ${spec.left.meta.status >= 400 ? 'warn' : ''}`}>
+              {spec.left.meta.status}
+            </span>
+          ) : null}
           {spec.left.readOnly ? <span className="pill">read-only</span> : null}
           {spec.left.docId && onSaveDoc ? (
             <button className="link-btn" onClick={() => onSaveDoc(spec.left.docId)}>
@@ -179,8 +223,16 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
             </button>
           ) : null}
         </div>
-        <div className="compare-label" title={spec.right.title}>
+        <div
+          className="compare-label"
+          title={[spec.right.title, spec.right.meta?.finalUrl, spec.right.meta?.contentType].filter(Boolean).join('\n')}
+        >
           {spec.right.title}
+          {spec.right.meta?.status ? (
+            <span className={`compare-meta ${spec.right.meta.status >= 400 ? 'warn' : ''}`}>
+              {spec.right.meta.status}
+            </span>
+          ) : null}
           {spec.right.readOnly ? <span className="pill">read-only</span> : null}
           {spec.right.docId && onSaveDoc ? (
             <button className="link-btn" onClick={() => onSaveDoc(spec.right.docId)}>

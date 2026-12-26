@@ -5,7 +5,7 @@ import { createIndexedDb, STORE_NAMES } from './indexeddb.js'
 
 test('indexeddb stores documents, handles and the session', async () => {
   const db = createIndexedDb()
-  assert.deepEqual(STORE_NAMES, ['docs', 'handles', 'workspaces', 'recents', 'session'])
+  assert.deepEqual(STORE_NAMES, ['docs', 'handles', 'workspaces', 'recents', 'compares', 'session'])
 
   await db.clear('docs')
   await db.clear('session')
