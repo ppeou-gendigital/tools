@@ -509,6 +509,27 @@ tampered client cannot launch an app against `/etc`. Commands are spawned with
 Chrome`, `Opera`) are accepted, and the app and URL reach `open` as separate
 argv elements — never a shell string.
 
+`POST /api/fetch` is the compare picker's server-side text fetch, used for
+intranet URLs and requests that need explicit headers:
+
+```json
+{
+  "url": "https://internal.example/path",
+  "method": "GET",
+  "headers": { "Authorization": "Bearer …" },
+  "body": null,
+  "timeoutMs": 15000,
+  "maxBytes": 2097152
+}
+```
+
+It accepts only `http(s)`, follows redirects, returns the status, final URL,
+content type, exposed headers, text and byte count, and caps responses at
+5 MB / 60 s. Hop-by-hop headers are stripped. Responses with non-text content
+types are rejected with `415`. Start the server with `npm run server` so Node
+uses the system CA store (`--use-system-ca`), which is required for corporate
+TLS roots on macOS.
+
 Scans share a 5s cache (`?fresh=1` skips it), stop a root after 8s, and cap the
 list at 1,000 projects. Symlinked directories are not followed. Git branch and
 dirty state come from `git rev-parse` and `git status --porcelain

@@ -23,6 +23,7 @@ import { allowedOrigin, corsHeaders, isExtensionCaller } from './cors.mjs'
 import { KillError, createKiller } from './kill.mjs'
 import { HttpError, createJobRunner } from './jobs.mjs'
 import { STORE_LIMIT, createStore, etagOf } from './store.mjs'
+import { proxyFetch } from './fetch.mjs'
 
 const flags = new Set(process.argv.slice(2))
 
@@ -213,6 +214,12 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return send(res, 200, { ok: true, version: '0.1.0' }, cors)
+    }
+
+    if (url.pathname === '/api/fetch') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' }, cors)
+      const body = await readJson(req, { limit: 128 * 1024 })
+      return send(res, 200, await proxyFetch(body), cors)
     }
 
     if (req.method === 'GET' && url.pathname === '/api/state') {
