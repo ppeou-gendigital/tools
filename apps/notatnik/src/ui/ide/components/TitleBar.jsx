@@ -75,6 +75,7 @@ export function TitleBar({
   theme,
   onCycleTheme,
   onOpenPalette,
+  onOpenWelcome,
   onSettings,
   sidebarOpen,
   onToggleSidebar,
@@ -84,12 +85,18 @@ export function TitleBar({
   const ThemeIcon = THEME_ICONS[theme] ?? IconSunrise
   return (
     <header className="titlebar">
-      <div className="brand">
+      <button
+        type="button"
+        className="brand"
+        onClick={onOpenWelcome}
+        title="Welcome page"
+        aria-label="Open welcome page"
+      >
         <img src="/icons/icon.svg" alt="" width={20} height={20} />
         <span className="brand-name">notatnik</span>
         {fileName ? <span className="brand-doc">{fileName}</span> : null}
         {dirty ? <span className="brand-dirty" title="Unsaved changes" aria-label="Unsaved changes" /> : null}
-      </div>
+      </button>
       <MenuBar menus={menus} />
       <div className="titlebar-actions">
         <button

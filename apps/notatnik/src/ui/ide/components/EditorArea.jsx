@@ -9,6 +9,7 @@ import {
   IconLink,
   IconWand,
   IconArrowsDiff,
+  IconArrowLeft,
 } from '@tabler/icons-react'
 import { CodeMirrorHost } from '../editor/CodeMirrorHost.jsx'
 import { MarkdownPreview } from './MarkdownPreview.jsx'
@@ -31,10 +32,27 @@ function Breadcrumb({ doc }) {
   )
 }
 
-export function Welcome({ onNew, onOpenFile, onOpenFolder, onOpenUrl, onCompare, recents, onOpenRecent }) {
+export function Welcome({
+  activeDoc,
+  onReturn,
+  onNew,
+  onOpenFile,
+  onOpenFolder,
+  onOpenUrl,
+  onCompare,
+  recents,
+  onOpenRecent,
+}) {
   return (
     <div className="welcome">
       <div className="welcome-inner">
+        {activeDoc ? (
+          <div className="welcome-return">
+            <button className="btn small" onClick={onReturn}>
+              <IconArrowLeft size={14} /> Back to {activeDoc.name}
+            </button>
+          </div>
+        ) : null}
         <img src="/icons/icon.svg" alt="" width={44} height={44} />
         <h1>notatnik</h1>
         <p className="welcome-sub">A local-first editor for files in your browser tab.</p>

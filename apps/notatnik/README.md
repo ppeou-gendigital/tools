@@ -18,6 +18,8 @@ page.
 - Save, Save As, Save a copy; dirty markers; save all.
 - Clear unsaved indicators: a dot in the tab’s close slot, dots in the tree and
   open-files list, a marker in the title bar, and an `Unsaved` status pill.
+- A welcome/home view that does not close your tabs: click the notatnik wordmark,
+  use View → Welcome page, or press `Alt+H`. `Back to <file>` or any tab returns.
 - Optional autosave to disk for files opened with write access: off, after idle
   (1.5 s by default), or on focus loss. Autosave pauses itself on conflicts or
   permission failures instead of overwriting anything.
@@ -135,6 +137,7 @@ real storage, permissions and service worker.
 | `Alt+W` | Close tab |
 | `Alt+1…9` | Switch tab |
 | `Alt+N` | New file |
+| `Alt+H` | Welcome page |
 | `⌘/Ctrl+,` | Settings |
 
 Chrome owns `⌘W`, `⌘T`, `⌘N`, `⌘Shift+T/N` and `Ctrl+Tab`; an extension tab
