@@ -96,7 +96,7 @@ function SourceCard({
             <optgroup label="Open files">
               {docs.map((doc) => (
                 <option value={`doc:${doc.id}`} key={`doc:${doc.id}`}>
-                  {doc.name}
+                  {doc.path ? `${doc.name} — ${doc.path}` : doc.name}
                 </option>
               ))}
             </optgroup>

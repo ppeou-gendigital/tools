@@ -64,6 +64,10 @@ page.
 - **Multiple Compare tabs** sit alongside file tabs. Switching to a file hides
   the comparison but does not close it; Compare tabs survive reloads with their
   snapshots and options.
+- Tabs and pane headers label URL sources by **host and path**, not the page
+  title, so stage and production pages that share a `<title>` stay
+  distinguishable. Hover for the full URL, redirect target, status, content type
+  and fetch mode.
 - Two sources use the editable side-by-side merge view. Three or four use an
   aligned, read-only view with a selectable reference column, line numbers,
   missing-line gaps, synced vertical scrolling, change navigation, inline word
