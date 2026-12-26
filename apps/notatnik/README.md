@@ -68,6 +68,10 @@ page.
   title, so stage and production pages that share a `<title>` stay
   distinguishable. Hover for the full URL, redirect target, status, content type
   and fetch mode.
+- Workspace files are shown as `folder/relative/path` in file tab tooltips, the
+  title bar, the status bar, the picker and compare panes, so a file at the
+  folder root is not just its bare name. Hover explains when a file was opened
+  outside a folder and Chrome cannot expose its disk path.
 - Two sources use the editable side-by-side merge view. Three or four use an
   aligned, read-only view with a selectable reference column, line numbers,
   missing-line gaps, synced vertical scrolling, change navigation, inline word
@@ -236,6 +240,9 @@ scripts/             icon generation, release zip
   permissions. Chrome-reserved pages cannot be read.
 - Chrome cannot extend the DevTools Network right-click menu. Use the notatnik
   DevTools panel or **Copy as cURL → Paste cURL**.
+- The File System Access API does not expose absolute disk paths. For files
+  opened outside a folder notatnik can only show the file name; open the folder
+  to get folder-qualified paths.
 - Local Ops is required only for intranet/proxied URLs; it must be running and
   reachable from `127.0.0.1:23001` (or the configured URL).
 - No terminal, Git integration, LSP or cloud sync.

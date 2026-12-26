@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { IconArrowsDiff, IconPlus, IconX } from '@tabler/icons-react'
 import { compareTooltip } from '../../../lib/compareLabels.js'
+import { docPathTooltip } from '../../../lib/docPath.js'
 
 export function TabBar({
   docs,
+  workspaces = [],
   activeId,
   comparisons = [],
   activeComparisonId = null,
@@ -32,7 +34,7 @@ export function TabBar({
               tabIndex={active ? 0 : -1}
               ref={active ? activeRef : undefined}
               className={`tab ${active ? 'active' : ''} ${doc.readOnly ? 'readonly' : ''}`}
-              title={`${doc.path || doc.name}${dirty ? ' — unsaved changes' : ''}`}
+              title={docPathTooltip(doc, workspaces, { dirty })}
               onClick={() => onSelect(doc.id)}
               onAuxClick={(event) => {
                 if (event.button === 1) onClose(doc.id)

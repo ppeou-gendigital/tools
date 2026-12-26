@@ -18,6 +18,8 @@ function findEncodingOption(doc) {
 
 export function StatusBar({
   doc,
+  path,
+  pathTitle,
   cursor,
   prefs,
   onPrefsChange,
@@ -61,9 +63,9 @@ export function StatusBar({
 
   return (
     <footer className="statusbar">
-      <span className="status-item path" title={doc.path || doc.name}>
+      <span className="status-item path" title={pathTitle || path || doc.path || doc.name}>
         {doc.readOnly ? 'read-only · ' : ''}
-        {doc.path || doc.source?.kind || 'untitled'}
+        {path || doc.path || doc.source?.kind || 'untitled'}
       </span>
       <span className="status-spacer" />
       <label className="status-select status-language" title="Language / formatter">

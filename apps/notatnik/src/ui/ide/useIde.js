@@ -44,6 +44,7 @@ import { MAX_COMPARE_BYTES, MAX_COMPARE_LINES } from '../../lib/multidiff.js'
 import { parseHeaderText } from '../../lib/curl.js'
 import { fileNameFromUrl } from '../../lib/url.js'
 import { compareTabTitle } from '../../lib/compareLabels.js'
+import { docPathLabel } from '../../lib/docPath.js'
 import { runTool } from './tools/toolsClient.js'
 
 function makeDoc(input) {
@@ -1448,7 +1449,7 @@ export function useIde() {
       return {
         kind: 'doc',
         title: doc.name,
-        path: doc.path || null,
+        path: docPathLabel(doc, workspacesRef.current) || null,
         text: doc.text,
         rawText: doc.text,
         docId: doc.id,
@@ -1472,7 +1473,7 @@ export function useIde() {
         text: doc.text,
         rawText: doc.text,
         docId: doc.id,
-        path: doc.path,
+        path: docPathLabel(doc, workspacesRef.current),
         language: doc.language,
         readOnly: doc.readOnly,
         originalReadOnly: doc.readOnly,
