@@ -2,13 +2,14 @@
 // the session snapshot live here; preferences live in chrome.storage.
 
 const DB_NAME = 'notatnik'
-const VERSION = 1
+const VERSION = 2
 
 const STORES = {
   docs: { keyPath: 'id' },
   handles: { keyPath: 'id' },
   workspaces: { keyPath: 'id' },
   recents: { keyPath: 'id' },
+  compares: { keyPath: 'id' },
   session: { keyPath: 'key' },
 }
 

@@ -39,12 +39,14 @@ export function externalChange(doc, file) {
   }
 }
 
-export function sessionSnapshot({ docs, activeId, workspaces, activeWorkspaceId }) {
+export function sessionSnapshot({ docs, activeId, workspaces, activeWorkspaceId, comparisons = [], activeComparisonId = null }) {
   return {
     docIds: docs.map((doc) => doc.id),
     activeId,
     workspaceIds: workspaces.map((workspace) => workspace.id),
     activeWorkspaceId,
+    comparisonIds: comparisons.map((entry) => entry.id),
+    activeComparisonId,
     savedAt: Date.now(),
   }
 }

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Modal } from './Dialog.jsx'
+import { pingLocalOps } from '../../../platform/local-ops.js'
 
 export function SettingsDialog({ prefs, onSave, onClose }) {
   const [draft, setDraft] = useState(prefs)
   const [tab, setTab] = useState('editor')
+  const [localOpsStatus, setLocalOpsStatus] = useState('')
 
   const set = (patch) => setDraft((current) => ({ ...current, ...patch }))
   const setPrettier = (patch) => setDraft((current) => ({ ...current, prettier: { ...current.prettier, ...patch } }))
@@ -39,6 +41,7 @@ export function SettingsDialog({ prefs, onSave, onClose }) {
             ['appearance', 'Appearance'],
             ['files', 'Files & search'],
             ['formatter', 'Formatting'],
+            ['connections', 'Connections'],
           ].map(([id, label]) => (
             <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
               {label}
@@ -233,6 +236,55 @@ export function SettingsDialog({ prefs, onSave, onClose }) {
                   onChange={(event) => setSearch({ maxResults: Number(event.target.value) })}
                 />
               </label>
+            </div>
+          ) : null}
+
+          {tab === 'connections' ? (
+            <div className="settings-group">
+              <label className="settings-row column">
+                <span>Local Ops server</span>
+                <input
+                  type="text"
+                  name="local-ops-url"
+                  value={draft.localOpsUrl}
+                  placeholder="http://127.0.0.1:23001"
+                  onChange={(event) => set({ localOpsUrl: event.target.value })}
+                />
+              </label>
+              <label className="settings-row column">
+                <span>Token</span>
+                <input
+                  type="password"
+                  name="local-ops-token"
+                  value={draft.localOpsToken}
+                  placeholder="Optional pairing token"
+                  autoComplete="off"
+                  onChange={(event) => set({ localOpsToken: event.target.value })}
+                />
+              </label>
+              <div className="settings-row">
+                <span>Check the companion server</span>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={async () => {
+                    try {
+                      const result = await pingLocalOps(draft.localOpsUrl)
+                      setLocalOpsStatus(`Connected to ${result.app} ${result.version}`)
+                    } catch (error) {
+                      setLocalOpsStatus(error.message)
+                    }
+                  }}
+                >
+                  Test connection
+                </button>
+              </div>
+              {localOpsStatus ? <p className="form-hint">{localOpsStatus}</p> : null}
+              <p className="form-hint">
+                Local Ops is only used for sources explicitly set to "Local Ops proxy". The
+                extension asks for access to the server origin when you first use it. The proxy can
+                reach internal hosts that Chrome itself cannot resolve.
+              </p>
             </div>
           ) : null}
 

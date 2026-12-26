@@ -343,15 +343,23 @@ export function App() {
         onSettings={() => actions.setSettingsOpen(true)}
         sidebarOpen={ide.sidebarOpen}
         onToggleSidebar={() => actions.setSidebarOpen(!ide.sidebarOpen)}
-        fileName={ide.welcomeOpen ? null : activeDoc?.name}
-        dirty={!ide.welcomeOpen && activeDoc ? activeDoc.text !== activeDoc.savedText : false}
+        fileName={ide.welcomeOpen || ide.activeComparisonId ? null : activeDoc?.name}
+        dirty={
+          !ide.welcomeOpen && !ide.activeComparisonId && activeDoc
+            ? activeDoc.text !== activeDoc.savedText
+            : false
+        }
       />
       <TabBar
         docs={ide.docs}
-        activeId={ide.activeId}
+        activeId={ide.activeComparisonId ? null : ide.activeId}
+        comparisons={ide.comparisons}
+        activeComparisonId={ide.activeComparisonId}
         onSelect={actions.setActiveId}
         onClose={actions.closeDoc}
         onNew={actions.newDoc}
+        onSelectComparison={actions.activateComparison}
+        onCloseComparison={actions.closeComparison}
       />
 
       <div className="workspace">
@@ -395,30 +403,45 @@ export function App() {
         ) : null}
 
         <main className="main-area">
-          {ide.compare ? (
-            ide.compare.sources ? (
-              <MultiCompareView
-                key={ide.compare.key}
-                spec={ide.compare}
-                onClose={actions.closeCompare}
-                onOpenSource={actions.openCompareSource}
-              />
-            ) : (
-              <CompareView
-                spec={ide.compare}
-                prefs={ide.prefs}
-                onClose={actions.closeCompare}
-                onApply={actions.applyCompareText}
-                onOpenAsDoc={actions.openCompareAsDoc}
-                onSaveDoc={(id) => void actions.saveDoc(id)}
-              />
+          {ide.comparisons.map((session) => {
+            const active = session.id === ide.activeComparisonId
+            return (
+              <div
+                className="compare-slot"
+                key={session.id}
+                style={{ display: active ? 'flex' : 'none' }}
+              >
+                {session.sources ? (
+                  <MultiCompareView
+                    spec={session}
+                    onClose={() => actions.closeComparison(session.id)}
+                    onOpenSource={actions.openCompareSource}
+                    onToggleFormat={actions.toggleComparisonFormat}
+                    onRefresh={actions.refreshComparisonSources}
+                  />
+                ) : (
+                  <CompareView
+                    spec={session}
+                    prefs={ide.prefs}
+                    onClose={() => actions.closeComparison(session.id)}
+                    onApply={actions.applyCompareText}
+                    onOpenAsDoc={actions.openCompareAsDoc}
+                    onSaveDoc={(id) => void actions.saveDoc(id)}
+                    onToggleFormat={actions.toggleComparisonFormat}
+                    onRefresh={actions.refreshComparisonSources}
+                    onChange={(side, text) =>
+                      actions.updateComparisonEdit(session.id, side, text)
+                    }
+                  />
+                )}
+              </div>
             )
-          ) : null}
+          })}
 
           {activeDoc ? (
             <div
               className="editor-wrap"
-              style={{ display: ide.compare || ide.welcomeOpen ? 'none' : undefined }}
+              style={{ display: ide.activeComparisonId || ide.welcomeOpen ? 'none' : undefined }}
             >
               <EditorArea
                 doc={activeDoc}
@@ -439,7 +462,7 @@ export function App() {
             </div>
           ) : null}
 
-          {(ide.welcomeOpen || !activeDoc) && !ide.compare ? (
+          {(ide.welcomeOpen || !activeDoc) && !ide.activeComparisonId ? (
             <Welcome
               activeDoc={activeDoc}
               onReturn={actions.hideWelcome}
@@ -527,6 +550,8 @@ export function App() {
         <ComparePicker
           docs={ide.docs}
           files={ide.dialog.files ?? []}
+          tabs={ide.dialog.tabs ?? []}
+          initialSources={ide.dialog.initialSources}
           initialLeft={
             ide.pendingCompareId
               ? { selection: `doc:${ide.pendingCompareId}`, url: '' }

@@ -1,6 +1,16 @@
-import { IconPlus, IconX } from '@tabler/icons-react'
+import { IconArrowsDiff, IconPlus, IconX } from '@tabler/icons-react'
 
-export function TabBar({ docs, activeId, onSelect, onClose, onNew }) {
+export function TabBar({
+  docs,
+  activeId,
+  comparisons = [],
+  activeComparisonId = null,
+  onSelect,
+  onClose,
+  onNew,
+  onSelectComparison,
+  onCloseComparison,
+}) {
   return (
     <div className="tabbar" role="tablist" aria-label="Open files">
       <div className="tab-scroll">
@@ -34,6 +44,40 @@ export function TabBar({ docs, activeId, onSelect, onClose, onNew }) {
                 }}
               >
                 {dirty ? <span className="tab-dirty" aria-hidden="true" /> : null}
+                <IconX size={13} className="tab-close-icon" />
+              </button>
+            </div>
+          )
+        })}
+        {comparisons.map((session) => {
+          const active = session.id === activeComparisonId
+          return (
+            <div
+              key={session.id}
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              className={`tab compare-tab ${active ? 'active' : ''}`}
+              title={`${session.title} — compare`}
+              onClick={() => onSelectComparison(session.id)}
+              onAuxClick={(event) => {
+                if (event.button === 1) onCloseComparison(session.id)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') onSelectComparison(session.id)
+              }}
+            >
+              <IconArrowsDiff size={13} className="tab-compare-icon" />
+              <span className="tab-name">{session.title}</span>
+              <button
+                className="tab-close"
+                title="Close comparison"
+                aria-label={`Close ${session.title} comparison`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onCloseComparison(session.id)
+                }}
+              >
                 <IconX size={13} className="tab-close-icon" />
               </button>
             </div>
