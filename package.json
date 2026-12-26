@@ -12,7 +12,7 @@
     "build:safari": "BROWSER=safari vite build",
     "watch": "vite build --watch",
     "icons": "node scripts/generate-icons.mjs",
-    "server": "node server/server.mjs",
+    "server": "node --use-system-ca server/server.mjs",
     "package:firefox": "npm run build:firefox && node scripts/package-firefox.mjs",
     "sign:firefox": "npm run build:firefox && node scripts/sign-firefox.mjs",
     "safari:project": "npm run build:safari && node scripts/build-safari.mjs",
