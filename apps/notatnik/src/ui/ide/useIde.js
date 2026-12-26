@@ -43,6 +43,7 @@ import { prettierOptionsFrom } from '../../lib/prettierOptions.js'
 import { MAX_COMPARE_BYTES, MAX_COMPARE_LINES } from '../../lib/multidiff.js'
 import { parseHeaderText } from '../../lib/curl.js'
 import { fileNameFromUrl } from '../../lib/url.js'
+import { compareTabTitle } from '../../lib/compareLabels.js'
 import { runTool } from './tools/toolsClient.js'
 
 function makeDoc(input) {
@@ -275,7 +276,7 @@ export function useIde() {
         }
 
         const restoredCompares = storedPrefs.restoreSession
-          ? storedCompares.map((entry) => ({ ...entry, key: entry.id, title: entry.title ?? compareTitle(entry) }))
+          ? storedCompares.map((entry) => ({ ...entry, key: entry.id, title: compareTitle(entry) }))
           : []
         const storedActive = restoredDocs.find((doc) => doc.id === session?.activeId)
         setPrefs(storedPrefs)
@@ -710,17 +711,8 @@ export function useIde() {
 
   const MAX_COMPARE_TABS = 6
 
-  function compareSources(spec) {
-    if (!spec) return []
-    return spec.sources ?? [spec.left, spec.right].filter(Boolean)
-  }
-
   function compareTitle(spec) {
-    const sources = compareSources(spec)
-    if (!sources.length) return 'Compare'
-    if (sources.length === 1) return sources[0].title
-    if (sources.length === 2) return `${sources[0].title} ↔ ${sources[1].title}`
-    return `${sources[0].title} +${sources.length - 1}`
+    return compareTabTitle(spec)
   }
 
   function setCompare(spec) {
@@ -1456,6 +1448,7 @@ export function useIde() {
       return {
         kind: 'doc',
         title: doc.name,
+        path: doc.path || null,
         text: doc.text,
         rawText: doc.text,
         docId: doc.id,

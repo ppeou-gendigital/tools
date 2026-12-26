@@ -22,6 +22,7 @@ import { buildMultiDiff } from '../../../lib/multidiff.js'
 import { editorThemeExtensions } from '../editor/theme.js'
 import { languageConf } from '../editor/setup.js'
 import { loadLanguage } from '../editor/languages.js'
+import { sourcePath, sourceTooltip } from '../../../lib/compareLabels.js'
 
 const multiPaneTheme = EditorView.theme({
   '.cm-content': { padding: '4px 0 18px' },
@@ -278,7 +279,9 @@ export function MultiCompareView({ spec, onClose, onOpenSource, onToggleFormat, 
           >
             {spec.sources.map((source, index) => (
               <option value={index} key={`${source.title}-${index}`}>
-                {index + 1}. {source.title}
+                {sourcePath(source) === source.title
+                  ? `${index + 1}. ${source.title}`
+                  : `${index + 1}. ${source.title} — ${sourcePath(source)}`}
               </option>
             ))}
           </select>
@@ -329,18 +332,11 @@ export function MultiCompareView({ spec, onClose, onOpenSource, onToggleFormat, 
           >
             <header className="multi-pane-head">
               <span className="multi-pane-index">{index + 1}</span>
-              <span
-                className="multi-pane-title"
-                title={[
-                  source.title,
-                  source.meta?.finalUrl,
-                  source.meta?.contentType,
-                  source.meta?.fetchedAt ? `fetched ${new Date(source.meta.fetchedAt).toLocaleTimeString()}` : '',
-                ]
-                  .filter(Boolean)
-                  .join('\n')}
-              >
-                {source.title}
+              <span className="multi-pane-title" title={sourceTooltip(source, index)}>
+                <span className="multi-pane-title-main">{source.title}</span>
+                {sourcePath(source) !== source.title ? (
+                  <span className="multi-pane-path">{sourcePath(source)}</span>
+                ) : null}
               </span>
               {source.meta?.error ? (
                 <span className="multi-meta error" title={source.meta.error}>

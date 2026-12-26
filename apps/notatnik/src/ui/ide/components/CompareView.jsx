@@ -13,6 +13,7 @@ import {
 import { makeExtensions, languageConf } from '../editor/setup.js'
 import { loadLanguage } from '../editor/languages.js'
 import { createDiffOverride } from '../../../lib/diffmap.js'
+import { sourcePath, sourceTooltip } from '../../../lib/compareLabels.js'
 
 export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSaveDoc, onToggleFormat, onRefresh, onChange }) {
   const hostRef = useRef(null)
@@ -206,40 +207,30 @@ export function CompareView({ spec, prefs, onClose, onApply, onOpenAsDoc, onSave
       </header>
 
       <div className="compare-labels">
-        <div
-          className="compare-label"
-          title={[spec.left.title, spec.left.meta?.finalUrl, spec.left.meta?.contentType].filter(Boolean).join('\n')}
-        >
-          {spec.left.title}
-          {spec.left.meta?.status ? (
-            <span className={`compare-meta ${spec.left.meta.status >= 400 ? 'warn' : ''}`}>
-              {spec.left.meta.status}
-            </span>
-          ) : null}
-          {spec.left.readOnly ? <span className="pill">read-only</span> : null}
-          {spec.left.docId && onSaveDoc ? (
-            <button className="link-btn" onClick={() => onSaveDoc(spec.left.docId)}>
-              Save
-            </button>
-          ) : null}
-        </div>
-        <div
-          className="compare-label"
-          title={[spec.right.title, spec.right.meta?.finalUrl, spec.right.meta?.contentType].filter(Boolean).join('\n')}
-        >
-          {spec.right.title}
-          {spec.right.meta?.status ? (
-            <span className={`compare-meta ${spec.right.meta.status >= 400 ? 'warn' : ''}`}>
-              {spec.right.meta.status}
-            </span>
-          ) : null}
-          {spec.right.readOnly ? <span className="pill">read-only</span> : null}
-          {spec.right.docId && onSaveDoc ? (
-            <button className="link-btn" onClick={() => onSaveDoc(spec.right.docId)}>
-              Save
-            </button>
-          ) : null}
-        </div>
+        {[spec.left, spec.right].map((source, index) => {
+          const path = sourcePath(source)
+          return (
+            <div className="compare-label" key={index} title={sourceTooltip(source, index)}>
+              <span className="compare-label-text">
+                <span className="compare-label-title">{source.title}</span>
+                {path && path !== source.title ? (
+                  <span className="compare-label-path">{path}</span>
+                ) : null}
+              </span>
+              {source.meta?.status ? (
+                <span className={`compare-meta ${source.meta.status >= 400 ? 'warn' : ''}`}>
+                  {source.meta.status}
+                </span>
+              ) : null}
+              {source.readOnly ? <span className="pill">read-only</span> : null}
+              {source.docId && onSaveDoc ? (
+                <button className="link-btn" onClick={() => onSaveDoc(source.docId)}>
+                  Save
+                </button>
+              ) : null}
+            </div>
+          )
+        })}
       </div>
 
       <div className="compare-host" ref={hostRef} data-version={version} />

@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { IconArrowsDiff, IconPlus, IconX } from '@tabler/icons-react'
+import { compareTooltip } from '../../../lib/compareLabels.js'
 
 export function TabBar({
   docs,
@@ -11,6 +13,11 @@ export function TabBar({
   onSelectComparison,
   onCloseComparison,
 }) {
+  const activeRef = useRef(null)
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeId, activeComparisonId])
+
   return (
     <div className="tabbar" role="tablist" aria-label="Open files">
       <div className="tab-scroll">
@@ -23,6 +30,7 @@ export function TabBar({
               role="tab"
               aria-selected={active}
               tabIndex={active ? 0 : -1}
+              ref={active ? activeRef : undefined}
               className={`tab ${active ? 'active' : ''} ${doc.readOnly ? 'readonly' : ''}`}
               title={`${doc.path || doc.name}${dirty ? ' — unsaved changes' : ''}`}
               onClick={() => onSelect(doc.id)}
@@ -57,8 +65,9 @@ export function TabBar({
               role="tab"
               aria-selected={active}
               tabIndex={active ? 0 : -1}
+              ref={active ? activeRef : undefined}
               className={`tab compare-tab ${active ? 'active' : ''}`}
-              title={`${session.title} — compare`}
+              title={`Compare tab\n\n${compareTooltip(session)}`}
               onClick={() => onSelectComparison(session.id)}
               onAuxClick={(event) => {
                 if (event.button === 1) onCloseComparison(session.id)
