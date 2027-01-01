@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 32 32" role="img" aria-label="notatnik">
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#fd7e14"/>
+  <path d="M11 8h9.5L25 12.5V24H11z" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M20 8v5h5" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M14.5 17.5h7M14.5 21h4.5" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/>
+</svg>

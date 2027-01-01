@@ -8,6 +8,7 @@ import { StatusBar } from './components/StatusBar.jsx'
 import { EditorArea, Welcome } from './components/EditorArea.jsx'
 import { CompareView } from './components/CompareView.jsx'
 import { MultiCompareView } from './components/MultiCompareView.jsx'
+import { UrlDiffView } from './components/UrlDiffView.jsx'
 import { CommandPalette } from './components/CommandPalette.jsx'
 import { SettingsDialog } from './components/SettingsDialog.jsx'
 import { ComparePicker } from './components/ComparePicker.jsx'
@@ -18,6 +19,7 @@ import { getHandleByPath } from '../../platform/fsa.js'
 import { basename, normalizePath } from '../../lib/paths.js'
 import { formatBytes } from '../../lib/encoding.js'
 import { FORMAT_LANGUAGE_CHOICES } from '../../lib/languages.js'
+import { nextTheme } from '../../lib/theme.js'
 
 const MINIFY_LABELS = {
   js: 'JavaScript',
@@ -28,7 +30,9 @@ const MINIFY_LABELS = {
   svg: 'SVG',
 }
 
-const VERSION = globalThis.chrome?.runtime?.getManifest?.()?.version ?? '0.1.0'
+const VERSION =
+  globalThis.chrome?.runtime?.getManifest?.()?.version ??
+  (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.1.0')
 
 const SHORTCUTS = [
   ['⌘S', 'Save'],
@@ -42,9 +46,11 @@ const SHORTCUTS = [
   ['⌘⇧F', 'Find in files'],
   ['⇧⌥F', 'Format document'],
   ['⌘⌥D', 'Compare files'],
+  ['⌘⌥K', 'Compare URLs'],
   ['⌥W', 'Close tab'],
   ['⌥1…9', 'Switch tab'],
   ['⌥N', 'New file'],
+  ['⌥Z', 'Toggle word wrap'],
   ['⌘,', 'Settings'],
 ]
 
@@ -231,11 +237,7 @@ export function App() {
         },
         {
           label: `Theme: ${ide.prefs.theme}`,
-          run: () =>
-            actions.updatePrefs({
-              theme:
-                ide.prefs.theme === 'system' ? 'light' : ide.prefs.theme === 'light' ? 'dark' : 'system',
-            }),
+          run: () => actions.updatePrefs({ theme: nextTheme(ide.prefs.theme) }),
         },
         { label: 'Settings…', shortcut: '⌘,', run: () => actions.setSettingsOpen(true) },
       ],
@@ -271,6 +273,11 @@ export function App() {
       label: 'Compare',
       items: [
         { label: 'Compare open files…', run: actions.openComparePicker },
+        {
+          label: 'Compare URLs…',
+          shortcut: '⌘⌥K',
+          run: () => actions.openUrlCompare(),
+        },
         { label: 'Compare with clipboard', disabled: !activeDoc, run: actions.compareWithClipboard },
         {
           label: 'Compare with URL…',
@@ -306,7 +313,7 @@ export function App() {
   if (!ide.ready) {
     return (
       <div className="boot-screen">
-        <img src="/icons/icon.svg" alt="" width={48} height={48} />
+        <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width={48} height={48} />
         <span className="spinner" />
         <p>Opening notatnik…</p>
       </div>
@@ -341,11 +348,7 @@ export function App() {
       <TitleBar
         menus={menus}
         theme={ide.prefs.theme}
-        onCycleTheme={() =>
-          actions.updatePrefs({
-            theme: ide.prefs.theme === 'system' ? 'light' : ide.prefs.theme === 'light' ? 'dark' : 'system',
-          })
-        }
+        onCycleTheme={() => actions.updatePrefs({ theme: nextTheme(ide.prefs.theme) })}
         onOpenPalette={() => actions.openPalette('commands')}
         onOpenWelcome={actions.showWelcome}
         onSettings={() => actions.setSettingsOpen(true)}
@@ -421,7 +424,13 @@ export function App() {
                 key={session.id}
                 style={{ display: active ? 'flex' : 'none' }}
               >
-                {session.sources ? (
+                {session.kind === 'urls' ? (
+                  <UrlDiffView
+                    spec={session}
+                    onChange={(patch) => actions.updateUrlComparison(session.id, patch)}
+                    onClose={() => actions.closeComparison(session.id)}
+                  />
+                ) : session.sources ? (
                   <MultiCompareView
                     spec={session}
                     onClose={() => actions.closeComparison(session.id)}
@@ -481,6 +490,7 @@ export function App() {
               onOpenFolder={actions.openFolder}
               onOpenUrl={() => actions.setDialog({ type: 'url', task: 'open' })}
               onCompare={actions.openComparePicker}
+              onCompareUrls={() => actions.openUrlCompare()}
               recents={ide.recents}
               onOpenRecent={actions.openRecent}
             />

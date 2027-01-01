@@ -44,6 +44,9 @@ import { MAX_COMPARE_BYTES, MAX_COMPARE_LINES } from '../../lib/multidiff.js'
 import { parseHeaderText } from '../../lib/curl.js'
 import { fileNameFromUrl } from '../../lib/url.js'
 import { compareTabTitle } from '../../lib/compareLabels.js'
+import { MAX_URL_COLUMNS, URL_COMPARE_DEFAULTS, normaliseUrlRecord } from '../../lib/urlcompare.js'
+import { hasLocation, nextTheme, resolveTheme } from '../../lib/theme.js'
+import { nextSunTransition } from '../../lib/sun.js'
 import { docPathLabel } from '../../lib/docPath.js'
 import { runTool } from './tools/toolsClient.js'
 
@@ -101,6 +104,8 @@ export function useIde() {
   const workspacesRef = useRef(workspaces)
   const prefsRef = useRef(prefs)
   const activeIdRef = useRef(activeId)
+  const activeWorkspaceIdRef = useRef(activeWorkspaceId)
+  const activeComparisonIdRef = useRef(activeComparisonId)
   const handlesRef = useRef(new Map())
   const recentsRef = useRef(recents)
   const editorRef = useRef(null)
@@ -132,6 +137,8 @@ export function useIde() {
   prefsRef.current = prefs
   activeIdRef.current = activeId
   recentsRef.current = recents
+  activeWorkspaceIdRef.current = activeWorkspaceId
+  activeComparisonIdRef.current = activeComparisonId
 
   const activeDoc = docs.find((doc) => doc.id === activeId) ?? null
   const compare = comparisons.find((entry) => entry.id === activeComparisonId) ?? null
@@ -277,7 +284,10 @@ export function useIde() {
         }
 
         const restoredCompares = storedPrefs.restoreSession
-          ? storedCompares.map((entry) => ({ ...entry, key: entry.id, title: compareTitle(entry) }))
+          ? storedCompares.map((entry) => {
+              const normalised = normaliseUrlRecord(entry)
+              return { ...normalised, key: entry.id, title: compareTitle(normalised) }
+            })
           : []
         const storedActive = restoredDocs.find((doc) => doc.id === session?.activeId)
         setPrefs(storedPrefs)
@@ -478,17 +488,47 @@ export function useIde() {
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
+    let timer = null
+
     const apply = () => {
-      const resolved = prefs.theme === 'system' ? (media.matches ? 'dark' : 'light') : prefs.theme
+      const location = prefsRef.current.sunriseLocation ?? prefs.sunriseLocation
+      const resolved = resolveTheme({
+        pref: prefs.theme,
+        systemDark: media.matches,
+        now: new Date(),
+        location,
+      })
       document.documentElement.dataset.theme = resolved
+      try {
+        // Pre-paint cache for main.jsx, so a reload does not flash the other theme.
+        window.localStorage.setItem('notatnik:theme', resolved)
+      } catch {
+        // Storage can be unavailable; the theme still applies.
+      }
+
+      if (timer) clearTimeout(timer)
+      timer = null
+      if (prefs.theme === 'sunrise' && hasLocation(location)) {
+        const next = nextSunTransition({ now: new Date(), lat: location.lat, lon: location.lon })
+        if (next) {
+          const delay = Math.min(Math.max(1000, next.getTime() - Date.now()), 60 * 60 * 1000)
+          timer = setTimeout(apply, delay)
+        }
+      }
     }
+
     apply()
-    const listener = () => {
-      if (prefs.theme === 'system') apply()
+    const onChange = () => apply()
+    media.addEventListener('change', onChange)
+    document.addEventListener('visibilitychange', onChange)
+    window.addEventListener('focus', onChange)
+    return () => {
+      if (timer) clearTimeout(timer)
+      media.removeEventListener('change', onChange)
+      document.removeEventListener('visibilitychange', onChange)
+      window.removeEventListener('focus', onChange)
     }
-    media.addEventListener('change', listener)
-    return () => media.removeEventListener('change', listener)
-  }, [prefs.theme])
+  }, [prefs.theme, prefs.sunriseLocation?.lat, prefs.sunriseLocation?.lon])
 
   useEffect(() => {
     const root = document.documentElement
@@ -500,9 +540,10 @@ export function useIde() {
 
   useEffect(() => {
     if (!ready) return undefined
-    // The dev server reloads on every edit; a prompt there is noise. In the
-    // extension, warn when buffers would be lost.
-    if (!globalThis.chrome?.runtime?.id) return undefined
+    // The dev server reloads on every edit; a prompt there is noise. The
+    // extension and the installed web build both warn when buffers would be
+    // lost.
+    if (import.meta.env.DEV && !globalThis.chrome?.runtime?.id) return undefined
     const onBeforeUnload = (event) => {
       if (!docsRef.current.some(isDirty)) return undefined
       event.preventDefault()
@@ -512,6 +553,58 @@ export function useIde() {
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [ready])
+
+  // The web build dispatches these from the service worker registration. A new
+  // version is applied by itself: flush everything to IndexedDB first, so a
+  // reload cannot lose the last keystrokes that were still in a debounce.
+  useEffect(() => {
+    let applying = false
+
+    const flushState = async () => {
+      const currentDocs = docsRef.current
+      const currentComparisons = comparisonsRef.current
+      const writes = [
+        db.putMany('docs', currentDocs.map(serializableDoc)).catch(() => {}),
+        db.putMany('compares', currentComparisons).catch(() => {}),
+        db
+          .put('session', {
+            key: 'main',
+            ...sessionSnapshot({
+              docs: currentDocs,
+              activeId: activeIdRef.current,
+              workspaces: workspacesRef.current,
+              activeWorkspaceId: activeWorkspaceIdRef.current,
+              comparisons: currentComparisons,
+              activeComparisonId: activeComparisonIdRef.current,
+            }),
+          })
+          .catch(() => {}),
+        prefsStore.save(prefsRef.current).catch(() => {}),
+      ]
+      await Promise.all(writes)
+    }
+
+    const onUpdateReady = (event) => {
+      if (applying) return
+      applying = true
+      toast('Updating to the new version…', 'info', { duration: 6000 })
+      void flushState()
+        .catch(() => {})
+        .then(() => {
+          const apply = event.detail?.apply
+          if (typeof apply === 'function') apply()
+          else window.location.reload()
+        })
+    }
+    const onOfflineReady = () => toast('Ready to work offline', 'success')
+    window.addEventListener('notatnik:update-ready', onUpdateReady)
+    window.addEventListener('notatnik:offline-ready', onOfflineReady)
+    return () => {
+      window.removeEventListener('notatnik:update-ready', onUpdateReady)
+      window.removeEventListener('notatnik:offline-ready', onOfflineReady)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Ask before leaving when the active buffer has unsaved work.
   useEffect(() => {
@@ -727,13 +820,13 @@ export function useIde() {
       toast(`Close a Compare tab first (limit ${MAX_COMPARE_TABS})`, 'warning')
       return
     }
-    const session = {
+    const session = normaliseUrlRecord({
       ...spec,
       id,
       key: id,
-      title: spec.title ?? compareTitle(spec),
+      title: spec.title ?? compareTitle(normaliseUrlRecord(spec)),
       createdAt: spec.createdAt ?? Date.now(),
-    }
+    })
     setComparisons((current) => {
       const next = current.some((entry) => entry.id === id)
         ? current.map((entry) => (entry.id === id ? session : entry))
@@ -1385,6 +1478,39 @@ export function useIde() {
     } finally {
       consumeCaptureRef.current = false
     }
+  }
+
+  // URL compare is a compare tab of its own kind: same persistence, tab bar and
+  // session restore as file comparisons, but two to four URL strings instead
+  // of fetched snapshots, compared against a reference column.
+  function openUrlCompare({ urls } = {}) {
+    const seeded = (Array.isArray(urls) && urls.length ? urls : ['', ''])
+      .slice(0, MAX_URL_COLUMNS)
+      .map((entry) => ({
+        id: entry?.id ?? newId('url'),
+        text: String(entry?.text ?? entry ?? ''),
+      }))
+    const existing = comparisonsRef.current.find(
+      (entry) => entry.kind === 'urls' && (entry.urls ?? []).every((url) => !url.text),
+    )
+    if (existing) {
+      activateComparison(existing.id)
+      return existing.id
+    }
+    setCompare({
+      kind: 'urls',
+      urls: seeded,
+      referenceIndex: 0,
+      options: { ...URL_COMPARE_DEFAULTS },
+    })
+    return null
+  }
+
+  function updateUrlComparison(id, patch) {
+    updateComparison(id, (entry) => {
+      const next = normaliseUrlRecord({ ...entry, ...patch })
+      return { ...next, title: compareTitle(next) }
+    })
   }
 
   function openComparePicker(options = {}) {
@@ -2064,13 +2190,14 @@ export function useIde() {
       { id: 'format', label: 'Format document', shortcut: '⇧⌥F', run: () => void formatDoc() },
       { id: 'format-as', label: 'Format as… (choose language)', run: () => openFormatLanguageDialog() },
       { id: 'compare', label: 'Compare open files…', run: openComparePicker },
+      { id: 'compare-urls', label: 'Compare URLs…', shortcut: '⌘⌥K', run: openUrlCompare },
       { id: 'compare-clipboard', label: 'Compare with clipboard', run: compareWithClipboard },
       { id: 'find-files', label: 'Find in files', shortcut: '⌘⇧F', run: () => { setFindOpen(true); setSidebarOpen(true) } },
       { id: 'settings', label: 'Settings', shortcut: '⌘,', run: () => setSettingsOpen(true) },
-      { id: 'theme', label: 'Cycle theme', run: () => updatePrefs({ theme: prefsRef.current.theme === 'dark' ? 'light' : prefsRef.current.theme === 'light' ? 'system' : 'dark' }) },
+      { id: 'theme', label: 'Cycle theme', run: () => updatePrefs({ theme: nextTheme(prefsRef.current.theme) }) },
       { id: 'welcome', label: 'Show welcome page', shortcut: '⌥H', run: showWelcome },
       { id: 'sidebar', label: 'Toggle sidebar', run: () => setSidebarOpen((value) => !value) },
-      { id: 'wrap', label: 'Toggle word wrap', run: () => updatePrefs({ wordWrap: !prefsRef.current.wordWrap }) },
+      { id: 'wrap', label: 'Toggle word wrap', shortcut: '⌥Z', run: () => updatePrefs({ wordWrap: !prefsRef.current.wordWrap }) },
       { id: 'stats', label: 'Document statistics', run: showStats },
       { id: 'hash', label: 'Copy SHA-256 of file/selection', run: copyHash },
     ],
@@ -2116,6 +2243,11 @@ export function useIde() {
         openComparePicker()
         return
       }
+      if (mod && event.altKey && key === 'k') {
+        event.preventDefault()
+        openUrlCompare()
+        return
+      }
       if (!mod && event.altKey && key === 'w') {
         event.preventDefault()
         closeDoc()
@@ -2129,6 +2261,11 @@ export function useIde() {
       if (!mod && event.altKey && key === 'h') {
         event.preventDefault()
         showWelcome()
+        return
+      }
+      if (!mod && event.altKey && key === 'z') {
+        event.preventDefault()
+        updatePrefs({ wordWrap: !prefsRef.current.wordWrap })
         return
       }
       if (!mod && event.altKey && /^[1-9]$/.test(key)) {
@@ -2339,6 +2476,8 @@ export function useIde() {
       minifyDoc,
       showStats,
       openComparePicker,
+      openUrlCompare,
+      updateUrlComparison,
       compareFromPicker,
       compareWithSelected,
       compareWithClipboard,

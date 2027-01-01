@@ -1,15 +1,58 @@
 import { useState } from 'react'
 import { Modal } from './Dialog.jsx'
 import { pingLocalOps } from '../../../platform/local-ops.js'
+import { hasLocation, resolveTheme } from '../../../lib/theme.js'
+import { sunTimes } from '../../../lib/sun.js'
 
 export function SettingsDialog({ prefs, onSave, onClose }) {
   const [draft, setDraft] = useState(prefs)
   const [tab, setTab] = useState('editor')
   const [localOpsStatus, setLocalOpsStatus] = useState('')
+  const [locationStatus, setLocationStatus] = useState('')
 
   const set = (patch) => setDraft((current) => ({ ...current, ...patch }))
   const setPrettier = (patch) => setDraft((current) => ({ ...current, prettier: { ...current.prettier, ...patch } }))
   const setSearch = (patch) => setDraft((current) => ({ ...current, search: { ...current.search, ...patch } }))
+
+  const setLocation = (patch) => {
+    const current = draft.sunriseLocation ?? {}
+    set({ sunriseLocation: { ...current, ...patch } })
+  }
+
+  const locate = () => {
+    if (!navigator.geolocation) {
+      setLocationStatus('Geolocation is not available here; enter coordinates instead.')
+      return
+    }
+    setLocationStatus('Locating…')
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocation({
+          lat: Number(position.coords.latitude.toFixed(4)),
+          lon: Number(position.coords.longitude.toFixed(4)),
+        })
+        setLocationStatus('')
+      },
+      () => setLocationStatus('Location permission was denied; enter coordinates instead.'),
+      { timeout: 8000, maximumAge: 600000 },
+    )
+  }
+
+  const sunriseNote = (() => {
+    if (draft.theme !== 'sunrise') return ''
+    const location = draft.sunriseLocation
+    if (!hasLocation(location)) {
+      return 'Set coordinates, or use your location. Until then the system theme applies.'
+    }
+    const times = sunTimes({ date: new Date(), lat: location.lat, lon: location.lon })
+    if (times.polar === 'day') return 'The sun stays up all day at this latitude.'
+    if (times.polar === 'night') return 'The sun stays down all day at this latitude.'
+    const format = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+    const resolved = resolveTheme({ pref: 'sunrise', systemDark: false, location })
+    return resolved === 'light'
+      ? `Light now; sunset at ${format.format(times.sunset)}.`
+      : `Dark now; sunrise at ${format.format(times.sunrise)}.`
+  })()
 
   return (
     <Modal
@@ -155,8 +198,58 @@ export function SettingsDialog({ prefs, onSave, onClose }) {
                   <option value="system">System</option>
                   <option value="light">Light</option>
                   <option value="dark">Dark</option>
+                  <option value="sunrise">Sunrise / sunset</option>
                 </select>
               </label>
+              {draft.theme === 'sunrise' ? (
+                <div className="settings-subgroup">
+                  <div className="settings-row">
+                    <span>Location</span>
+                    <div className="settings-inline">
+                      <input
+                        type="number"
+                        step="0.0001"
+                        min="-90"
+                        max="90"
+                        placeholder="Latitude"
+                        aria-label="Latitude"
+                        value={draft.sunriseLocation?.lat ?? ''}
+                        onChange={(event) =>
+                          setLocation({
+                            lat: event.target.value === '' ? undefined : Number(event.target.value),
+                          })
+                        }
+                      />
+                      <input
+                        type="number"
+                        step="0.0001"
+                        min="-180"
+                        max="180"
+                        placeholder="Longitude"
+                        aria-label="Longitude"
+                        value={draft.sunriseLocation?.lon ?? ''}
+                        onChange={(event) =>
+                          setLocation({
+                            lon: event.target.value === '' ? undefined : Number(event.target.value),
+                          })
+                        }
+                      />
+                      <button className="btn ghost" type="button" onClick={locate}>
+                        Use my location
+                      </button>
+                      <button
+                        className="btn ghost"
+                        type="button"
+                        onClick={() => set({ sunriseLocation: null })}
+                        title="Forget the stored location"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <p className="form-hint">{locationStatus || sunriseNote}</p>
+                </div>
+              ) : null}
               <label className="settings-row">
                 <span>Editor font size</span>
                 <input

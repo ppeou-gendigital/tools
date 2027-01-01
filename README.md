@@ -41,7 +41,10 @@ page.
   caret between the delimiters, so the two-glyph target does not need
   pixel-perfect aiming.
 - Word wrap, tab size, tabs/spaces, font size/family, line height, dark/light/
-  system themes.
+  system themes, plus a **sunrise / sunset** theme that switches at the sun's
+  rise and set for a location you pick (geolocation button or manual
+  coordinates). The solar calculation is local — no network, no timezone
+  lookup — and it falls back to the system theme until a location is set.
 - Choose any language from the status bar, even for an untitled buffer; the
   grammar and syntax highlighting switch immediately. **Format as…** lets you
   pick a Prettier parser first, and Save As proposes the matching extension.
@@ -93,6 +96,29 @@ page.
   back to the real documents.
 - “Compare with formatted” shows Prettier output against the current buffer.
 
+### Compare URLs
+- A **URL compare tab** puts two to four link strings side by side, compared
+  against a starred reference column. Nothing is fetched: buylinks are audited
+  by diffing the parameters, so `Compare → Compare URLs…` (or `⌘/Ctrl+Alt+K`)
+  opens the same tab family as file comparisons and survives reloads.
+- The URL is split by hand, not through `new URL()`, so percent-encoding,
+  duplicate keys (`sku=1&sku=2`), empty values (`q=`), flags (`?debug`) and
+  malformed escapes stay visible instead of being normalised away.
+- Address components — scheme, user info, host, port, path, fragment — get a
+  character-level highlight; fragment query strings (`#/cart?sku=1`) are
+  compared as a second parameter table.
+- Parameter table with a union of keys and per-row status: **changed**,
+  **case**, **only in ref**, **not in ref** and **order**. A reordered query is
+  one `order` badge, not a wall of changes; keys that differ only by case
+  (`UTM_Source` vs `utm_source`) pair up instead of appearing as unrelated rows;
+  rows whose values differ in three columns are marked with their distinct
+  count.
+- Toggles: sort by key, ignore order, ignore case, decode escapes, and an
+  ignore list (`utm_*`, `gclid`, …). Copy any column's sorted URL, or
+  shift-click for only the parameters that differ from the reference.
+- Works identically in the extension and the installed web app: it is pure
+  string comparison with no network access.
+
 ### Format
 - Prettier 3 standalone in a Web Worker: JS/TS/JSX/TSX, JSON/JSON5, CSS/SCSS/
   Less, HTML/Vue, Markdown/MDX, YAML, GraphQL, XML/SVG.
@@ -130,21 +156,101 @@ and select the `dist` folder. Click the notatnik icon (or press
 Requires Chrome 116+ (Chromium-based browsers with the File System Access API
 work too). The File System Access API is not available in Firefox or Safari.
 
+## Web app (PWA)
+
+The same page can be installed as a standalone app, without the extension. It
+is local-first too: no account, no cloud.
+
+The intended host is the **Local Ops server**, which serves the build as static
+files under `/pwa/ide/`:
+
+```bash
+npm run build:web                # dist-web/, base /pwa/ide/
+# then, in ../local-ops
+npm run server                   # http://127.0.0.1:23001/pwa/ide/
+```
+
+Open `http://127.0.0.1:23001/pwa/ide/`, choose **Install** in the address bar
+(or `⋮ → Cast, save and share → Install page as app`), and it opens in its own
+window with an offline cache. Local Ops mounts whatever `NOTATNIK_DIST` points
+at, defaulting to this repo's `dist-web/`, and reads it per request — rebuilding
+here needs no local-ops restart.
+
+A standalone fallback server is included for working without local-ops:
+
+```bash
+npm run serve:web                # http://localhost:32001/pwa/ide/
+```
+
+It is a dependency-free static server (`scripts/serve-web.mjs`, Node's `http`):
+hashed `assets/` are sent `immutable`, while `index.html`, `sw.js` and
+`manifest.webmanifest` are `no-cache` so a new build is picked up. `preview:web`
+serves the same folder through `vite preview` on the same port.
+
+The path comes from `pwa-base.js` (default `/pwa/ide/`), shared by the build and
+both servers so the asset URLs, the manifest `start_url`/`scope` and the service
+worker scope agree. `PWA_BASE` overrides it, for example `PWA_BASE=/` to mount at
+an origin root:
+
+```bash
+PWA_BASE=/ npm run build:web
+PWA_BASE=/ npm run serve:web
+```
+
+- **A build has one base at a time.** Assets are absolute, so the same `dist-web`
+  cannot serve two paths at once; rebuild to move it.
+- **The origin decides storage.** `127.0.0.1:23001` under local-ops,
+  `localhost:32001` for the standalone server, and the extension are three
+  separate installs with separate IndexedDB. Pick one host per install (`localhost`
+  and `127.0.0.1` are different origins) and keep it.
+- Changing only the path keeps the origin and its workspaces, but moves the
+  service worker scope, so remove an older install before switching paths. The
+  standalone server answers `/sw.js` with a self-unregistering worker to clear a
+  stale root-scope cache; local-ops never registers one, so the mount needs no
+  such shim.
+- Serving over plain HTTP is fine on loopback: it is a secure context, so the
+  service worker and File System Access work. A LAN address would need HTTPS.
+- From the local-ops mount the app can use the Local Ops proxy same-origin, but
+  `/api/fetch` still wants the token: paste the pairing token into
+  **Settings → Connections**. The extension asks for host permissions instead.
+- nginx is not needed for any of this. It only pays off for TLS on a LAN
+  hostname or several sites behind one proxy.
+- The service worker precaches every chunk, the format/minify worker and the
+  icons, so Format, Minify and Compare work offline. **Updates are automatic**:
+  `sw.js` is checked on load, on focus, on reconnect and every minute; when a
+  new worker is waiting, the page flushes buffers to IndexedDB and reloads onto
+  the new version. The worker is registered with
+  `updateViaCache: 'none'`, and `sw.js` is served `no-cache`, so an update is
+  never missed to an HTTP cache.
+- `navigator.storage.persist()` replaces the extension's `unlimitedStorage`
+  claim; the browser can still evict storage if the site is unused for a long
+  time.
+- Differences from the extension: no browser-tab capture, no DevTools panel, no
+  page context menu, no `⌘/Ctrl+Shift+E` global shortcut, and no per-origin host
+  permissions. Remote URL and compare fetches are subject to CORS; use the Local
+  Ops proxy for anything the browser blocks. File System Access still works in
+  Chrome and Edge; Firefox and Safari fall back to import and download.
+- The PWA and the extension are separate installs with separate storage.
+
 ## Development
 
 ```bash
 npm run dev        # Vite server for the page (chrome APIs fall back gracefully)
+npm run dev:web    # Vite server for the web build (no service worker)
 npm run watch      # rebuild the extension on change
 npm test           # node --test for lib/ and db/
 npm run build      # production extension in dist/
-npm run icons      # regenerate PNG icons from public/icons/icon.svg (macOS, Chrome + sips)
+npm run build:web  # production web app in dist-web/
+npm run serve:web  # standalone static server at http://localhost:32001/pwa/ide/
+npm run preview:web # same folder through vite preview, same port
+npm run icons      # regenerate PNG icons (extension + web) from public/icons/icon.svg (macOS, Chrome + sips)
 npm run zip        # build + release/notatnik-<version>.zip
 ```
 
 On the dev server, preferences use `localStorage` instead of
 `chrome.storage.local`, optional host permissions are skipped (normal CORS
-applies), and the before-unload warning is disabled. The built extension has the
-real storage, permissions and service worker.
+applies), and the before-unload warning is disabled. The built extension and the
+installed web app have the real storage, permissions and before-unload warning.
 
 ## Keyboard shortcuts
 
@@ -161,9 +267,11 @@ real storage, permissions and service worker.
 | `⌘/Ctrl+Shift+F` | Find in files |
 | `Shift+Alt+F` | Format document |
 | `⌘/Ctrl+Alt+D` | Compare files |
+| `⌘/Ctrl+Alt+K` | Compare URLs |
 | `Alt+W` | Close tab |
 | `Alt+1…9` | Switch tab |
 | `Alt+N` | New file |
+| `Alt+Z` | Toggle word wrap |
 | `Alt+H` | Welcome page |
 | `⌘/Ctrl+,` | Settings |
 
@@ -171,6 +279,9 @@ Chrome owns `⌘W`, `⌘T`, `⌘N`, `⌘Shift+T/N` and `Ctrl+Tab`; an extension 
 cannot reliably override them, so notatnik uses alternatives.
 
 ## Permissions and privacy
+
+The installed web app requests no browser permissions at all; the list below is
+the extension's.
 
 - `storage`, `unlimitedStorage`: preferences, document buffers and compare
   snapshots in IndexedDB.
@@ -208,22 +319,34 @@ src/
     components/      tabs, sidebar, tree, status bar, palette, diff, preview
     editor/          CodeMirror setup, theme, lazy grammars
     tools/           worker client
+    pwa.js           service worker registration (web build only)
   platform/          File System Access, remote fetch, prefs, workspace scan,
                      Prettier config discovery, action service worker
   workers/           format/minify Web Worker (Prettier, Terser, csso, SVGO)
   lib/               pure logic: paths, globs, encoding/EOL, text transforms,
-                     diff mapping, editorconfig, prettier options, search
+                     diff mapping, editorconfig, prettier options, search,
+                     URL parsing and URL comparison
   db/                IndexedDB store
 scripts/             icon generation, release zip
+index.html           web entry (ide.html is the extension entry)
+pwa-base.js          shared mount path for the web build and its server
+vite.config.web.js   PWA build: no CRX plugin, Workbox, dist-web/
 ```
 
 - Documents are the source of truth in React state; each tab keeps a CodeMirror
   `EditorState` so undo history and folds survive switching.
 - Buffers, handles, workspaces and the session live in IndexedDB; prefs live in
-  `chrome.storage.local`.
-- The service worker uses `chrome.runtime.getContexts` to focus an existing
-  notatnik tab without asking for the `tabs` permission.
+  `chrome.storage.local` (or `localStorage` in the web build).
+- The extension's action service worker uses `chrome.runtime.getContexts` to
+  focus an existing notatnik tab without asking for the `tabs` permission.
+- The web build adds a Workbox service worker (`sw.js`) that precaches the whole
+  bundle, including the format/minify worker, so the installed app opens
+  offline.
 - Formatting/minification never runs on the UI thread.
+- URL compare is a compare tab with `kind: 'urls'`: it stores the two strings
+  and options, reuses compare-tab persistence and session restore, and renders
+  `UrlDiffView` instead of the CodeMirror merge views. `lib/urlparts.js` keeps
+  the raw bytes; `lib/urlcompare.js` produces the rows.
 
 ## Known limits
 
@@ -245,6 +368,11 @@ scripts/             icon generation, release zip
   to get folder-qualified paths.
 - Local Ops is required only for intranet/proxied URLs; it must be running and
   reachable from `127.0.0.1:23001` (or the configured URL).
+- The installed web app has no tab capture, DevTools panel, page context menu or
+  global shortcut, and its fetches are subject to CORS. Changing the port it is
+  served on creates a new origin with empty storage.
+- URL compare compares URL strings, not page content. It does not follow
+  redirects or resolve relative URLs against a base.
 - No terminal, Git integration, LSP or cloud sync.
 
 ## License

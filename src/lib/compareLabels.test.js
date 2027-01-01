@@ -134,3 +134,18 @@ test('missing metadata and malformed URLs never throw', () => {
   assert.equal(compareTabTitle(null), 'Compare')
   assert.equal(compareTooltip(null), 'Comparison')
 })
+
+test('URL compare tabs are named after their hosts', () => {
+  const spec = {
+    kind: 'urls',
+    a: 'https://shop.example.com/checkout?sku=1',
+    b: 'https://shop.example.org/checkout?sku=1',
+  }
+  assert.equal(compareTabTitle(spec), 'shop.example.com ↔ shop.example.org')
+  assert.match(compareTooltip(spec), /A: https:\/\/shop\.example\.com\/checkout\?sku=1/)
+  assert.match(compareTooltip(spec), /B: https:\/\/shop\.example\.org\/checkout\?sku=1/)
+
+  const empty = compareTabTitle({ kind: 'urls', a: '', b: '/checkout?sku=2' })
+  assert.equal(empty, 'empty ↔ /checkout')
+  assert.equal(compareTabTitle({ kind: 'urls', a: '', b: '' }), 'URL compare')
+})
