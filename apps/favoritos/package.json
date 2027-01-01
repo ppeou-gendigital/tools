@@ -1,0 +1,44 @@
+{
+  "name": "favoritos",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Save pages with tags instead of folders. Local-first, no account.",
+  "scripts": {
+    "dev": "vite",
+    "dev:web": "vite --config vite.config.web.js",
+    "build": "vite build",
+    "build:web": "vite build --config vite.config.web.js",
+    "serve:web": "vite preview --config vite.config.web.js",
+    "watch": "vite build --watch",
+    "test": "node --test \"src/lib/**/*.test.js\"",
+    "test:model": "node --test \"src/api/**/*.test.js\" \"src/db/**/*.test.js\" \"src/platform/**/*.test.js\" \"src/ui/**/*.test.js\"",
+    "test:model:update": "UPDATE_GOLDENS=1 node --test \"src/api/**/*.test.js\" \"src/db/**/*.test.js\" \"src/platform/**/*.test.js\" \"src/ui/**/*.test.js\"",
+    "test:cli": "node --test \"cli/test/**/*.test.mjs\"",
+    "test:all": "npm test && npm run test:cli",
+    "cli": "node cli/src/index.mjs",
+    "cli:build": "node cli/build.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "zip": "node scripts/package.mjs",
+    "cli:zip": "node cli/package.mjs",
+    "catalog": "node scripts/tabler-catalog.mjs",
+    "predev": "npm run catalog",
+    "prebuild": "npm run catalog",
+    "prewatch": "npm run catalog"
+  },
+  "dependencies": {
+    "@tabler/icons-react": "^3.60.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "^2.7.1",
+    "@tabler/icons": "^3.60.0",
+    "@vitejs/plugin-react": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "linkedom": "^0.18.11",
+    "vite": "^8.1.3",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

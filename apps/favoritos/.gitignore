@@ -1,0 +1,24 @@
+# Dependencies
+/node_modules
+
+# Generated at build time from @tabler/icons
+/src/generated
+
+# Production build (loaded unpacked from dist/)
+/dist
+/build
+
+# Packaged extension zips
+/release
+
+# Testing
+/coverage
+
+# Misc
+.DS_Store
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+/dist-web

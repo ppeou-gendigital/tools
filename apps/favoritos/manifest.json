@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Favoritos",
+  "version": "2.0.0",
+  "description": "Save pages with tags instead of folders. Local-first, no account.",
+  "action": {
+    "default_title": "Open Favoritos",
+    "default_popup": "board.html?popup",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "contextMenus",
+    "tabs",
+    "storage",
+    "favicon"
+  ],
+  "background": {
+    "service_worker": "src/platform/worker.js",
+    "type": "module"
+  },
+  "omnibox": {
+    "keyword": "fj"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      }
+    }
+  }
+}
