@@ -3,11 +3,15 @@
 // all ~5,600 names without putting them in the main bundle.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 
-const root = 'node_modules/@tabler/icons'
-const meta = JSON.parse(readFileSync(join(root, 'icons.json'), 'utf8'))
-const outline = join(root, 'icons/outline')
+// Workspaces hoist dependencies to the repo root, so ask Node where the package
+// actually landed instead of assuming a node_modules beside the app.
+const require = createRequire(import.meta.url)
+const metaPath = require.resolve('@tabler/icons/icons.json')
+const meta = JSON.parse(readFileSync(metaPath, 'utf8'))
+const outline = join(dirname(metaPath), 'icons/outline')
 const icons = {}
 
 for (const [name, entry] of Object.entries(meta)) {

@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const HOME = homedir()
@@ -14,19 +14,21 @@ export const AEM_SDK_DIR = process.env.AEM_SDK_DIR ?? join(HOME, 'aem', 'sdk')
 export const JAVA_HOME =
   process.env.JAVA_HOME ?? join(HOME, 'aem', 'tools', 'jdk-21.jdk', 'Contents', 'Home')
 
+// The sibling apps in this workspace sit next to ROOT (apps/local-ops), so the
+// hosted builds are found without reaching outside the checkout.
+const APPS_DIR = dirname(ROOT)
+
 // The notatnik PWA is served as static files from this path, without the API
 // token. Point NOTATNIK_DIST at its dist-web/ output; missing means the route
 // answers 404 with a build hint.
 export const NOTATNIK_PREFIX = process.env.NOTATNIK_PREFIX ?? '/pwa/ide/'
 export const NOTATNIK_DIST =
-  process.env.NOTATNIK_DIST ??
-  fileURLToPath(new URL('../../chrome-ext-ide/dist-web/', import.meta.url))
+  process.env.NOTATNIK_DIST ?? join(APPS_DIR, 'notatnik', 'dist-web')
 
 // The favoritos board is hosted the same way, from its own build.
 export const FAVORITOS_PREFIX = process.env.FAVORITOS_PREFIX ?? '/pwa/favoritos/'
 export const FAVORITOS_DIST =
-  process.env.FAVORITOS_DIST ??
-  fileURLToPath(new URL('../../chrome-ext-favoritos/dist-web/', import.meta.url))
+  process.env.FAVORITOS_DIST ?? join(APPS_DIR, 'favoritos', 'dist-web')
 
 export const CONFIG_DIR = join(HOME, '.config', 'local-ops')
 export const CONFIG_FILE = join(CONFIG_DIR, 'config.json')

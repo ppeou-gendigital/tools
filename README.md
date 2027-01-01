@@ -6,6 +6,38 @@ Instead of creating a new GitHub repo for every little project, this repo keeps 
 
 ---
 
+## This branch: a consolidated workspace
+
+`tool/chrome-ext-tools` takes four of those branches and puts them in **one npm workspace**, so shared dependencies install once and the cross-app contracts live in one checkout:
+
+| App | What it is | Source branch |
+| --- | --- | --- |
+| `apps/aem-browser-ext` | Chrome extension for AEM authoring | `tool/aem-browser-ext` |
+| `apps/favoritos` | Links board — extension + web PWA | `tool/chrome-ext-favoritos` |
+| `apps/notatnik` | Notes/IDE — extension + web PWA | `tool/chrome-ext-ide` |
+| `apps/local-ops` | Local service on `127.0.0.1:23001`, hosts both PWAs | `tool/local-ops` |
+
+Each app arrived with its full commit history (`git log -- apps/notatnik` works), and the source branches are untouched — they remain independently usable.
+
+```bash
+npm install                 # one install for all four apps
+npm test                    # every suite: 725 tests
+npm run build               # every extension build
+npm run web:favoritos       # the PWAs that local-ops hosts at /pwa/
+npm run web:notatnik
+npm run server              # local-ops on 127.0.0.1:23001
+npm run dev:notatnik        # or dev:aem / dev:favoritos / dev:local-ops
+```
+
+Two things this branch changes on purpose:
+
+1. **Rule 1 below does not apply inside `apps/`.** These four trees are meant to be merged together; that is the whole point of the branch. It is still true that you must not merge *this* branch into another project branch.
+2. **Dependencies resolve from the workspace root.** Scripts must not assume a `node_modules` beside the app — see `apps/favoritos/scripts/tabler-catalog.mjs` for the pattern.
+
+Shared code (`packages/aem-lib`, `media-lib`, `local-ops-client`) is the next step and does not exist yet; the apps still carry their own copies.
+
+---
+
 ## The convention
 
 Every project branch is named `<category>/<name>`.

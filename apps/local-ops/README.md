@@ -405,12 +405,12 @@ so a cold worker still wakes for `media:*`.
 
 ## Hosted web apps at /pwa/
 
-The server also hosts the web builds of two of the extensions as static files,
+The server also hosts the web builds of two of the sibling apps as static files,
 so one origin and one process serve all of them:
 
 ```bash
-cd ../chrome-ext-ide       && npm run build:web   # /pwa/ide/
-cd ../chrome-ext-favoritos && npm run build:web   # /pwa/favoritos/
+npm run build:web -w notatnik    # /pwa/ide/
+npm run build:web -w favoritos   # /pwa/favoritos/
 ```
 
 Restart the server once after this change, then open

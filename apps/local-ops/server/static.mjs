@@ -28,7 +28,8 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 }
 
-export const BUILD_HINT = 'The app build is missing. Run `npm run build:web` in chrome-ext-ide.'
+export const BUILD_HINT =
+  'The app build is missing. Run `npm run build:web -w notatnik` from the workspace root.'
 
 export function normalisePrefix(value) {
   const trimmed = String(value ?? '').trim()

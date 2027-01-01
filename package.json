@@ -1,0 +1,24 @@
+{
+  "name": "chrome-ext-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Workspace for the browser extensions, their web PWAs, and the local-ops service.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "watch": "npm run watch --workspaces --if-present",
+    "server": "npm run server -w local-ops",
+    "dev:aem": "npm run dev -w aem-browser-ext",
+    "dev:favoritos": "npm run dev -w favoritos",
+    "dev:notatnik": "npm run dev -w notatnik",
+    "dev:local-ops": "npm run dev -w local-ops",
+    "web:favoritos": "npm run build:web -w favoritos",
+    "web:notatnik": "npm run build:web -w notatnik",
+    "zip:favoritos": "npm run zip -w favoritos",
+    "zip:notatnik": "npm run zip -w notatnik"
+  }
+}
