@@ -28,5 +28,16 @@
   "background": {
     "service_worker": "src/platform/worker.js",
     "type": "module"
+  },
+  "omnibox": {
+    "keyword": "fj"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      }
+    }
   }
 }

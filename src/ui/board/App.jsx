@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { groupsFrom, laneCountFor, lanesFor } from './model.js'
 import { settingsFrom } from './settings.js'
 import { AllLinks } from './AllLinks.jsx'
+import { AddLink, looksLikeUrl, urlFromText } from './AddLink.jsx'
 import { Board } from './Board.jsx'
 import { POPUP_UNIT } from './engine.js'
 import { Head } from './Head.jsx'
@@ -23,6 +24,17 @@ import { TabSave } from './TabSave.jsx'
 import { TagLinks } from './TagLinks.jsx'
 import { savedBookmarkFor } from './tabSave.js'
 import { isTheme, resolveTheme } from './theme.js'
+import {
+  DEFAULT_JUMP_CONFIG,
+  JIRA_MODE,
+  normalizeJumpConfig,
+  normalizeJumpMode,
+  normalizeRecentRepo,
+  rememberJump,
+  repoOfMode,
+  sanitizeRecent,
+} from './jump.js'
+import { clampScroll, normalizePinConfig, togglePin } from './pins.js'
 import { activeTab } from '../../platform/active-tab.js'
 
 const EMPTY = { groups: [], counts: { links: 0, tags: 0 }, revision: 0 }
@@ -32,6 +44,16 @@ const VIEWS = ['links', 'types']
 
 function viewFromUrl() {
   return new URLSearchParams(window.location.search).get('view') === 'types' ? 'types' : 'links'
+}
+
+// `?add=` and `?title=` come from a share target or a search shortcut;
+// `?text=` is free-form share text, so the URL is taken out of it.
+function addSeedFromUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const direct = params.get('add')?.trim() ?? ''
+  const url = looksLikeUrl(direct) ? direct : urlFromText(params.get('text') ?? '')
+  if (!url) return null
+  return { url, title: params.get('title')?.trim() ?? '' }
 }
 
 // The popup's foot outlives whichever view is open: the counts and the link to
@@ -59,10 +81,25 @@ export function App({ api, prefs, launch }) {
   const [settings, setSettings] = useState(EMPTY_SETTINGS)
   const [records, setRecords] = useState(EMPTY_RECORDS)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(() => Boolean(addSeedFromUrl()))
+  const [localOpsToken, setLocalOpsToken] = useState('')
+  const queryParams = useMemo(() => new URLSearchParams(window.location.search), [])
+  const addSeed = useMemo(() => addSeedFromUrl(), [])
+  const initialQuery = queryParams.get('q') ?? ''
+  const [settingsLane, setSettingsLane] = useState(null)
   const [openRef, setOpenRef] = useState(null)
   const [view, setView] = useState(viewFromUrl)
   const [filter, setFilter] = useState('all')
   const [theme, setTheme] = useState('system')
+  const [jump, setJump] = useState(() => ({
+    config: normalizeJumpConfig(DEFAULT_JUMP_CONFIG),
+    mode: JIRA_MODE,
+    lastRepo: null,
+    recent: [],
+  }))
+  const [jumpFocus, setJumpFocus] = useState(0)
+  const [pins, setPins] = useState(() => normalizePinConfig(null))
+  const [pinScroll, setPinScroll] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
   const [tab, setTab] = useState(null)
@@ -122,6 +159,7 @@ export function App({ api, prefs, launch }) {
   const sync = useServerSync({
     api,
     revision: status === 'ready' ? data.revision : null,
+    token: localOpsToken,
   })
 
   // The tab behind the popup does not change while the popup is open: Chrome
@@ -222,6 +260,137 @@ export function App({ api, prefs, launch }) {
     },
     [prefs],
   )
+
+  // The local-ops token: the extension is trusted by origin, a web page is not.
+  // Empty until it is pasted in Settings, and the sync retries once it changes.
+  useEffect(() => {
+    let alive = true
+    void prefs.get('localOpsToken').then((value) => {
+      if (alive && typeof value === 'string') setLocalOpsToken(value)
+    })
+    return () => {
+      alive = false
+    }
+  }, [prefs])
+
+  const rememberToken = useCallback(
+    (value) => {
+      const next = String(value ?? '').trim()
+      setLocalOpsToken(next)
+      void prefs.set('localOpsToken', next)
+    },
+    [prefs],
+  )
+
+  // The jump bar's small config: Jira site and project, org and repos, the
+  // chip's mode, and the last few targets. Same prefs object as the theme, so
+  // there is one place settings live. Settings writes the config; closing the
+  // page re-reads it.
+  const loadJump = useCallback(async () => {
+    const [rawConfig, rawMode, rawLastRepo, rawRecent] = await Promise.all([
+      prefs.get('jumpConfig'),
+      prefs.get('jumpMode'),
+      prefs.get('jumpLastRepo'),
+      prefs.get('jumpRecent'),
+    ])
+    const config = normalizeJumpConfig(rawConfig)
+    setJump({
+      config,
+      mode: normalizeJumpMode(rawMode, config),
+      lastRepo: normalizeRecentRepo(rawLastRepo, config),
+      recent: sanitizeRecent(rawRecent),
+    })
+  }, [prefs])
+
+  useEffect(() => {
+    if (!settingsOpen) void loadJump()
+  }, [loadJump, settingsOpen])
+
+  // The Frequent rail: grouping and pins are per browser, like the jump
+  // settings; the bookmarks they point at keep syncing through the store.
+  const loadPins = useCallback(async () => {
+    const [rawPins, rawScroll] = await Promise.all([
+      prefs.get('pinConfig'),
+      prefs.get('pinScroll'),
+    ])
+    setPins(normalizePinConfig(rawPins))
+    setPinScroll(clampScroll(rawScroll, 1_000_000))
+  }, [prefs])
+
+  useEffect(() => {
+    if (!settingsOpen) void loadPins()
+  }, [loadPins, settingsOpen])
+
+  // Scrolling is a reading position, not an edit: it is written when the rail
+  // settles, so a closed popup reopens where it was left.
+  const rememberPinScroll = useCallback(
+    (value) => {
+      setPinScroll(value)
+      void prefs.set('pinScroll', value)
+    },
+    [prefs],
+  )
+
+  const togglePinFor = useCallback(
+    (groupId, bookmarkId) => {
+      const next = togglePin(pins, groupId, bookmarkId)
+      setPins(next)
+      void prefs.set('pinConfig', next)
+    },
+    [pins, prefs],
+  )
+
+  const chooseJumpMode = useCallback(
+    (next) => {
+      const mode = normalizeJumpMode(next, jump.config)
+      setJump((current) => ({
+        ...current,
+        mode,
+        lastRepo: repoOfMode(mode) ?? current.lastRepo,
+      }))
+      void prefs.set('jumpMode', mode)
+      const repo = repoOfMode(mode)
+      if (repo) void prefs.set('jumpLastRepo', repo)
+    },
+    [jump.config, prefs],
+  )
+
+  // Opening a jump is a visit, not a bookmark: the target goes to the tab, and
+  // only its URL and label stay behind in the recent list.
+  const openJump = useCallback(
+    async (candidate) => {
+      const recent = rememberJump(jump.recent, candidate)
+      setJump((current) => ({
+        ...current,
+        recent,
+        lastRepo: candidate.repo ?? current.lastRepo,
+      }))
+      void prefs.set('jumpRecent', recent)
+      if (candidate.repo) void prefs.set('jumpLastRepo', candidate.repo)
+      await launch(candidate.url)
+    },
+    [jump.recent, launch, prefs],
+  )
+
+  const openSettings = useCallback((lane = null) => {
+    setSettingsLane(lane)
+    setSettingsOpen(true)
+  }, [])
+
+  // ⌘K / Ctrl+K reaches the box from either view; the popup is the same page,
+  // so the shortcut works there too.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.key.toLowerCase() !== 'k') return
+      if (settingsOpen) return
+      event.preventDefault()
+      if (view !== 'links') setView('links')
+      setJumpFocus((value) => value + 1)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [settingsOpen, view])
 
   // The view is part of the address so a reload, a bookmarked tab, or the "Open
   // full page" link can land on the same board. The popup has no address bar,
@@ -357,7 +526,17 @@ export function App({ api, prefs, launch }) {
         tags={settings.tags}
         archived={settings.archived}
         sync={sync}
-        onBack={() => setSettingsOpen(false)}
+        prefs={prefs}
+        localOpsToken={localOpsToken}
+        onLocalOpsToken={rememberToken}
+        bookmarks={records.bookmarks}
+        focusLane={settingsLane}
+        onJumpChanged={loadJump}
+        onPinsChanged={loadPins}
+        onBack={() => {
+          setSettingsLane(null)
+          setSettingsOpen(false)
+        }}
         onChanged={load}
       />
     )
@@ -374,7 +553,8 @@ export function App({ api, prefs, launch }) {
         onFilter={setFilter}
         onRefresh={() => void load({ announce: true })}
         onTheme={chooseTheme}
-        onSettings={() => setSettingsOpen(true)}
+        onSettings={() => openSettings()}
+        onAdd={() => setAddOpen(true)}
         view={view}
         onView={chooseView}
         showFilter={view === 'types'}
@@ -397,6 +577,7 @@ export function App({ api, prefs, launch }) {
       {view === 'links' ? (
         <AllLinks
           api={api}
+          initialQuery={initialQuery}
           groups={data.groups}
           bookmarks={records.bookmarks}
           types={records.types}
@@ -409,6 +590,17 @@ export function App({ api, prefs, launch }) {
           onOpen={openLink}
           onRetry={() => void load({ announce: true })}
           onChanged={load}
+          jump={jump}
+          jumpFocus={jumpFocus}
+          jumpAutoFocus={popup}
+          onJump={openJump}
+          onJumpMode={chooseJumpMode}
+          onManageRepos={() => openSettings('jump')}
+          pins={pins}
+          pinScroll={pinScroll}
+          onPinScroll={rememberPinScroll}
+          onPinToggle={togglePinFor}
+          onManagePins={() => openSettings('pins')}
         />
       ) : (
         <Board
@@ -449,6 +641,21 @@ export function App({ api, prefs, launch }) {
       )}
 
       <Foot counts={data.counts} view={view} />
+
+      {addOpen && (
+        <AddLink
+          api={api}
+          types={records.types}
+          seed={addSeed}
+          onSaved={() => {
+            void load()
+          }}
+          onClose={() => {
+            setAddOpen(false)
+            if (addSeed) window.history.replaceState(null, '', window.location.pathname)
+          }}
+        />
+      )}
 
       {openItem && (
         <TagLinks

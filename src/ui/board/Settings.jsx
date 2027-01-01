@@ -3,10 +3,10 @@
 // and its place in the lane order are editable. Tags are archived rather than
 // deleted here, because archiving keeps the links a tag holds.
 //
-// The page is three lanes: tags, types and the archived tags. Each lane is a
-// column with a one-line composer at the top and its rows below; a lane holds
-// a form, not a pack of tiles, so this reuses the board's lane chrome and none
-// of its engine.
+// The page is five lanes: tags, types, archived tags, the jump bar's
+// switchboard and the Frequent rail's groups. Each lane is a column with a
+// one-line composer at the top and its rows below; a lane holds a form, not a
+// pack of tiles, so this reuses the board's lane chrome and none of its engine.
 //
 // A row reads as a line of text with quiet controls, not as a form: the name
 // is a borderless field that only shows its box on hover or focus, keys are
@@ -24,7 +24,20 @@ import {
   isValidTypeKey,
 } from '../../api/core/slug.js'
 import { fadeState } from './engine.js'
+import { Favicon } from './Favicon.jsx'
 import { Icon } from './icons.jsx'
+import { DEFAULT_JUMP_CONFIG, normalizeJumpConfig } from './jump.js'
+import {
+  GROUP_NAME_MAX,
+  addGroup,
+  groupRows,
+  moveGroup,
+  movePin,
+  normalizePinConfig,
+  removeGroup,
+  removePin,
+  renameGroup,
+} from './pins.js'
 import { RetireDialog } from './RetireDialog.jsx'
 import { TYPE_ICONS } from './typeIcons.js'
 import { CatalogSvg, TypeMark } from './TypeMark.jsx'
@@ -57,6 +70,547 @@ function LaneHead({ id, name, count, hint }) {
       </h2>
       <p className="settings-lane-desc">{hint}</p>
     </div>
+  )
+}
+
+// The Frequent lane's one row: a name, its pin count and the group's links.
+// The name is a borderless field like a type's; the count button is what opens
+// the link list, so the lane stays compact until a group is inspected.
+function PinGroupRow({
+  group,
+  index,
+  last,
+  busy,
+  name,
+  rows,
+  expanded,
+  onName,
+  onCommit,
+  onToggle,
+  onMove,
+  onDelete,
+  onPinMove,
+  onPinRemove,
+}) {
+  // Escape resets the draft and blurs; the blur that follows must not save the
+  // text that was just cancelled.
+  const cancelled = useRef(false)
+
+  return (
+    <li className="pin-group-row">
+      <div className="pin-group-head">
+        <span className="row-moves">
+          <MoveButton
+            direction="up"
+            label={`Move ${group.name} up`}
+            disabled={busy || index === 0}
+            onClick={() => onMove(-1)}
+          />
+          <MoveButton
+            direction="down"
+            label={`Move ${group.name} down`}
+            disabled={busy || last}
+            onClick={() => onMove(1)}
+          />
+        </span>
+
+        <input
+          className="pin-group-name"
+          value={name}
+          maxLength={GROUP_NAME_MAX}
+          aria-label={`Name for ${group.name}`}
+          spellCheck={false}
+          onChange={(event) => onName(event.target.value)}
+          onBlur={() => {
+            if (cancelled.current) {
+              cancelled.current = false
+              return
+            }
+            onCommit()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              cancelled.current = true
+              onName(group.name)
+              event.currentTarget.blur()
+            }
+          }}
+        />
+
+        <button
+          type="button"
+          className="row-action pin-group-toggle"
+          aria-expanded={expanded}
+          aria-label={`${expanded ? 'Hide' : 'Show'} the links in ${group.name}`}
+          onClick={onToggle}
+        >
+          {rows.length} {rows.length === 1 ? 'link' : 'links'}
+        </button>
+
+        <button
+          type="button"
+          className="icon-action"
+          data-danger=""
+          disabled={busy}
+          aria-label={`Delete ${group.name}`}
+          title={`Delete ${group.name}`}
+          onClick={onDelete}
+        >
+          <Icon name="trash" size={15} />
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="pin-group-body">
+          {rows.length > 0 ? (
+            rows.map((row, rowIndex) => (
+              <div className="pin-link-row" key={row.id}>
+                <Favicon
+                  className="pin-link-fav"
+                  url={row.url}
+                  fallback={row.monogram}
+                  size={16}
+                />
+                <span className="pin-link-name" title={`${row.name}\n${row.url}`}>
+                  {row.name}
+                </span>
+                <span className="row-moves">
+                  <MoveButton
+                    direction="up"
+                    label={`Move ${row.name} up`}
+                    disabled={busy || rowIndex === 0}
+                    onClick={() => onPinMove(row, -1)}
+                  />
+                  <MoveButton
+                    direction="down"
+                    label={`Move ${row.name} down`}
+                    disabled={busy || rowIndex === rows.length - 1}
+                    onClick={() => onPinMove(row, 1)}
+                  />
+                </span>
+                <button
+                  type="button"
+                  className="icon-action"
+                  disabled={busy}
+                  aria-label={`Unpin ${row.name}`}
+                  title={`Unpin ${row.name}`}
+                  onClick={() => onPinRemove(row)}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
+            ))
+          ) : (
+            <p className="pin-group-empty">Pin links from a link's ⋯ menu.</p>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+// Where the strip's groups are made. A group holds bookmark ids, so unpinning
+// never touches the bookmark; the lane edits only the pin record.
+function FrequentLane({ prefs, bookmarks = [], onSaved }) {
+  const [config, setConfig] = useState(() => normalizePinConfig(null))
+  const [names, setNames] = useState({})
+  const [draft, setDraft] = useState('')
+  const [expanded, setExpanded] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    void prefs.get('pinConfig').then((raw) => {
+      if (!alive) return
+      const next = normalizePinConfig(raw)
+      setConfig(next)
+      setNames(Object.fromEntries(next.groups.map((group) => [group.id, group.name])))
+    })
+    return () => {
+      alive = false
+    }
+  }, [prefs])
+
+  const rows = useMemo(() => groupRows(config, bookmarks), [config, bookmarks])
+
+  const save = async (next, message) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const normalized = normalizePinConfig(next)
+      await prefs.set('pinConfig', normalized)
+      setConfig(normalized)
+      // Keep a name being typed in another row; drop names of removed groups.
+      setNames((current) => {
+        const nextNames = {}
+        for (const group of normalized.groups) {
+          nextNames[group.id] = current[group.id] ?? group.name
+        }
+        return nextNames
+      })
+      if (message) setNotice(message)
+      onSaved?.()
+    } catch (cause) {
+      setError(String(cause?.message ?? cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const create = (event) => {
+    event.preventDefault()
+    const { config: next, group } = addGroup(config, draft)
+    if (!group) return
+    setDraft('')
+    void save(next, `Added ${group.name}.`)
+  }
+
+  const commitName = (group) => {
+    const value = (names[group.id] ?? group.name).trim()
+    if (!value || value === group.name) {
+      setNames((current) => ({ ...current, [group.id]: group.name }))
+      return
+    }
+    void save(renameGroup(config, group.id, value), `Renamed ${group.name} to ${value}.`)
+  }
+
+  const remove = (group) => {
+    if (expanded === group.id) setExpanded(null)
+    void save(removeGroup(config, group.id), `Removed ${group.name}. Its links stay saved.`)
+  }
+
+  return (
+    <>
+      <form className="composer" onSubmit={create}>
+        <div className="composer-row">
+          <label className="sr-only" htmlFor="new-pin-group">
+            New group
+          </label>
+          <input
+            id="new-pin-group"
+            className="composer-field"
+            placeholder="New group"
+            value={draft}
+            maxLength={GROUP_NAME_MAX}
+            spellCheck={false}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setError('')
+              setNotice('')
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !draft) return
+              event.stopPropagation()
+              setDraft('')
+            }}
+          />
+          <button
+            type="submit"
+            className="composer-add"
+            disabled={!draft.trim() || busy}
+            aria-label="Add group"
+            title="Add group"
+          >
+            <Icon name="plus" size={16} />
+          </button>
+        </div>
+        <p className="composer-note">Groups appear in one rail under All links.</p>
+      </form>
+
+      {config.groups.length > 0 ? (
+        <ul className="pin-group-list">
+          {config.groups.map((group, index) => (
+            <PinGroupRow
+              key={group.id}
+              group={group}
+              index={index}
+              last={index === config.groups.length - 1}
+              busy={busy}
+              name={names[group.id] ?? group.name}
+              rows={rows.find((row) => row.id === group.id)?.links ?? []}
+              expanded={expanded === group.id}
+              onName={(value) => setNames((current) => ({ ...current, [group.id]: value }))}
+              onCommit={() => commitName(group)}
+              onToggle={() => setExpanded((current) => (current === group.id ? null : group.id))}
+              onMove={(delta) => void save(moveGroup(config, group.id, delta), '')}
+              onDelete={() => remove(group)}
+              onPinMove={(row, delta) =>
+                void save(movePin(config, group.id, row.id, delta), '')
+              }
+              onPinRemove={(row) =>
+                void save(removePin(config, group.id, row.id), `Unpinned ${row.name}.`)
+              }
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="lane-empty">
+          <Icon name="bookmark" size={15} />
+          No groups yet. Add one above, then pin links from a link's ⋯ menu.
+        </p>
+      )}
+
+      {error && (
+        <p className="lane-note" data-tone="error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="lane-note" role="status">
+          {notice}
+        </p>
+      )}
+    </>
+  )
+}
+
+// The jump bar's switchboard: where a number goes, and which repos it knows.
+// The fields save together; the repo list adds and removes one at a time, the
+// same way a tag composer does.
+function JumpLane({ prefs, onSaved }) {
+  const [config, setConfig] = useState(() => normalizeJumpConfig(DEFAULT_JUMP_CONFIG))
+  const [draft, setDraft] = useState(null)
+  const [newRepo, setNewRepo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    void prefs.get('jumpConfig').then((raw) => {
+      if (!alive) return
+      const next = normalizeJumpConfig(raw)
+      setConfig(next)
+      setDraft({
+        base: next.jira.base,
+        project: next.jira.project,
+        org: next.github.org,
+      })
+    })
+    return () => {
+      alive = false
+    }
+  }, [prefs])
+
+  const save = async (next, message) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const normalized = normalizeJumpConfig(next)
+      await prefs.set('jumpConfig', normalized)
+      setConfig(normalized)
+      setDraft({
+        base: normalized.jira.base,
+        project: normalized.jira.project,
+        org: normalized.github.org,
+      })
+      setNotice(message)
+      onSaved?.()
+    } catch (cause) {
+      setError(String(cause?.message ?? cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // The form is validated before it is normalized: a silent fallback to the
+  // default project would look like a save that did nothing.
+  const submit = (event) => {
+    event.preventDefault()
+    if (!draft) return
+
+    const baseText = draft.base.trim()
+    const project = draft.project.trim()
+    const org = draft.org.trim()
+
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(project)) {
+      setError('A project key starts with a letter and holds letters, digits or underscores.')
+      return
+    }
+    if (!/^[A-Za-z0-9._-]+$/.test(org)) {
+      setError('The GitHub org holds letters, digits, dots, underscores or dashes.')
+      return
+    }
+    try {
+      new URL(/^https?:\/\//i.test(baseText) ? baseText : `https://${baseText}`)
+    } catch {
+      setError('The Jira site is not a URL.')
+      return
+    }
+
+    void save(
+      { jira: { base: baseText, project }, github: { org, repos: config.github.repos } },
+      'Jump settings saved.',
+    )
+  }
+
+  const addRepo = (event) => {
+    event.preventDefault()
+    const name = newRepo.trim()
+    if (!name) return
+    const next = normalizeJumpConfig({
+      ...config,
+      github: { ...config.github, repos: [...config.github.repos, name] },
+    })
+    if (next.github.repos.length === config.github.repos.length) {
+      setError('That repo is already listed, or the name is not valid.')
+      return
+    }
+    setNewRepo('')
+    void save(next, `Added ${next.github.repos[next.github.repos.length - 1]}.`)
+  }
+
+  const removeRepo = (repo) => {
+    void save(
+      {
+        ...config,
+        github: { ...config.github, repos: config.github.repos.filter((row) => row !== repo) },
+      },
+      `Removed ${repo}.`,
+    )
+  }
+
+  if (!draft) {
+    return <p className="settings-hint">Reading the jump settings…</p>
+  }
+
+  return (
+    <>
+      <form className="jump-form" onSubmit={submit}>
+        <label className="jump-field">
+          <span>Jira site</span>
+          <input
+            className="composer-field"
+            value={draft.base}
+            spellCheck={false}
+            placeholder="https://gendigital.atlassian.net"
+            onChange={(event) => {
+              setDraft({ ...draft, base: event.target.value })
+              setNotice('')
+              setError('')
+            }}
+          />
+        </label>
+        <label className="jump-field">
+          <span>Jira project</span>
+          <input
+            className="composer-field"
+            value={draft.project}
+            spellCheck={false}
+            placeholder="WEBEXP"
+            onChange={(event) => {
+              setDraft({ ...draft, project: event.target.value })
+              setNotice('')
+              setError('')
+            }}
+          />
+        </label>
+        <label className="jump-field">
+          <span>GitHub org</span>
+          <input
+            className="composer-field"
+            value={draft.org}
+            spellCheck={false}
+            placeholder="gendigital-webexp"
+            onChange={(event) => {
+              setDraft({ ...draft, org: event.target.value })
+              setNotice('')
+              setError('')
+            }}
+          />
+        </label>
+        <button type="submit" className="btn" disabled={busy}>
+          Save
+        </button>
+      </form>
+
+      <div className="jump-repos">
+        <h3 className="tag-group-name">
+          <span className="tag-group-label">Repos</span>
+          <span className="tag-group-count">{config.github.repos.length}</span>
+        </h3>
+
+        <form className="composer" onSubmit={addRepo}>
+          <div className="composer-row">
+            <label className="sr-only" htmlFor="new-jump-repo">
+              New repo
+            </label>
+            <input
+              id="new-jump-repo"
+              className="composer-field"
+              placeholder="New repo"
+              value={newRepo}
+              spellCheck={false}
+              onChange={(event) => {
+                setNewRepo(event.target.value)
+                setError('')
+                setNotice('')
+              }}
+            />
+            <button
+              type="submit"
+              className="composer-add"
+              disabled={!newRepo.trim() || busy}
+              aria-label="Add repo"
+              title="Add repo"
+            >
+              <Icon name="plus" size={16} />
+            </button>
+          </div>
+          <p className="composer-note">A name, org/repo, or a GitHub URL.</p>
+        </form>
+
+        {config.github.repos.length > 0 ? (
+          <ul className="jump-repo-list">
+            {config.github.repos.map((repo) => (
+              <li className="jump-repo-row" key={repo}>
+                <span className="jump-repo-name">{repo}</span>
+                <a
+                  className="row-action"
+                  href={`https://github.com/${config.github.org}/${repo}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open
+                </a>
+                <button
+                  type="button"
+                  className="mini-btn"
+                  aria-label={`Remove ${repo}`}
+                  title={`Remove ${repo}`}
+                  disabled={busy}
+                  onClick={() => removeRepo(repo)}
+                >
+                  <Icon name="trash" size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="lane-empty">
+            <Icon name="code" size={15} />
+            No repos. The bar stays Jira-only.
+          </p>
+        )}
+      </div>
+
+      {error && (
+        <p className="lane-note" data-tone="error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="lane-note" role="status">
+          {notice}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -404,7 +958,23 @@ function syncWord(sync) {
   }
 }
 
-export function Settings({ api, status, types, tags, archived, sync, onBack, onChanged }) {
+export function Settings({
+  api,
+  status,
+  types,
+  tags,
+  archived,
+  sync,
+  prefs,
+  localOpsToken = '',
+  onLocalOpsToken = () => {},
+  bookmarks = [],
+  focusLane = null,
+  onJumpChanged,
+  onPinsChanged,
+  onBack,
+  onChanged,
+}) {
   const [names, setNames] = useState({})
   const [draft, setDraft] = useState('')
   const [tagDraft, setTagDraft] = useState('')
@@ -414,6 +984,8 @@ export function Settings({ api, status, types, tags, archived, sync, onBack, onC
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
   const typeLaneRef = useRef(null)
+  const jumpLaneRef = useRef(null)
+  const pinsLaneRef = useRef(null)
   const typeInputRef = useRef(null)
   const bodyRef = useRef(null)
   const panRef = useRef(null)
@@ -591,6 +1163,19 @@ export function Settings({ api, status, types, tags, archived, sync, onBack, onC
     requestAnimationFrame(() => typeInputRef.current?.focus())
   }
 
+  // "Manage repos…" in the jump bar and "Manage groups…" in the rail open
+  // Settings on their lane, rather than dropping the user at the tags and
+  // letting them hunt sideways. Scrolling the body itself (not
+  // scrollIntoView) keeps the page fixed: only the lane strip moves.
+  useEffect(() => {
+    if (focusLane !== 'jump' && focusLane !== 'pins') return
+    const body = bodyRef.current
+    const lane = focusLane === 'jump' ? jumpLaneRef.current : pinsLaneRef.current
+    if (!body || !lane) return
+    const delta = lane.getBoundingClientRect().left - body.getBoundingClientRect().left
+    body.scrollBy({ left: delta - 20, behavior: 'smooth' })
+  }, [focusLane])
+
   // The Tags lane follows the Types lane's order, so moving a type also moves
   // its block of tags. Rows inside a block stay in their authored order.
   const tagGroups = useMemo(
@@ -629,7 +1214,7 @@ export function Settings({ api, status, types, tags, archived, sync, onBack, onC
           className="settings-body"
           ref={bodyRef}
           tabIndex={0}
-          aria-label="Tags, types and archived tags"
+          aria-label="Tags, types, archived tags, jump and frequent links"
         >
           <div className="settings-sync">
             <span className="dot" data-state={syncState(sync)} aria-hidden="true" />
@@ -644,6 +1229,21 @@ export function Settings({ api, status, types, tags, archived, sync, onBack, onC
               Sync now
             </button>
           </div>
+          <label className="settings-token">
+            <span>Server token</span>
+            <input
+              type="password"
+              value={localOpsToken}
+              onChange={(event) => onLocalOpsToken(event.target.value)}
+              placeholder="Paste the token from the pairing page"
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </label>
+          <p className="settings-hint">
+            The extension is trusted without a token; a web page is not. Copy it from
+            <code>http://127.0.0.1:23001/</code> after <code>npm run server</code>.
+          </p>
           {sync?.error && (
             <p className="settings-error" role="alert">
               {sync.error}
@@ -871,6 +1471,38 @@ export function Settings({ api, status, types, tags, archived, sync, onBack, onC
                   Nothing archived.
                 </p>
               )}
+            </section>
+
+            <section
+              className="settings-lane"
+              ref={jumpLaneRef}
+              aria-labelledby="settings-jump"
+            >
+              <LaneHead
+                id="settings-jump"
+                name="Jump"
+                count={undefined}
+                hint="Where a ticket or PR number goes."
+              />
+              <JumpLane prefs={prefs} onSaved={onJumpChanged} />
+            </section>
+
+            <section
+              className="settings-lane"
+              ref={pinsLaneRef}
+              aria-labelledby="settings-frequent"
+            >
+              <LaneHead
+                id="settings-frequent"
+                name="Frequent"
+                count={undefined}
+                hint="Groups pinned under All links."
+              />
+              <FrequentLane
+                prefs={prefs}
+                bookmarks={bookmarks}
+                onSaved={onPinsChanged}
+              />
             </section>
           </div>
         </main>

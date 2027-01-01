@@ -29,7 +29,7 @@ const contentOf = (document) => ({
 
 const sameContent = (a, b) => sameValue(contentOf(a), contentOf(b))
 
-export function useServerSync({ api, revision, onAdopted }) {
+export function useServerSync({ api, revision, token = '', onAdopted }) {
   const [connection, setConnection] = useState(null)
   const [phase, setPhase] = useState('opening')
   const [error, setError] = useState(null)
@@ -55,6 +55,13 @@ export function useServerSync({ api, revision, onAdopted }) {
     if (cause?.code === 'offline') {
       setPhase('offline')
       setError(`${connectionLabel(connection)} is not answering; this browser keeps its own copy.`)
+      return
+    }
+    if (cause?.code === 'auth') {
+      setPhase('error')
+      setError(
+        'The server refused this browser. Paste the local-ops token under Settings → Server token, then press Sync now.',
+      )
       return
     }
     setPhase('error')
@@ -175,7 +182,11 @@ export function useServerSync({ api, revision, onAdopted }) {
   )
 
   // Find the service once, and keep looking while it is not there: the server
-  // is often started after the browser.
+  // is often started after the browser. A token edit starts the search over.
+  useEffect(() => {
+    setConnection(null)
+  }, [token])
+
   useEffect(() => {
     if (connection) return undefined
     let alive = true
@@ -186,7 +197,9 @@ export function useServerSync({ api, revision, onAdopted }) {
       const found = await discoverLocalOps().catch(() => null)
       if (!alive) return
       if (found) {
-        setConnection(found)
+        // The extension is trusted by origin; a web page needs the token from
+        // the pairing page, and it is stored with the other UI preferences.
+        setConnection(token ? { ...found, token } : found)
         return
       }
       setPhase('offline')
@@ -199,7 +212,7 @@ export function useServerSync({ api, revision, onAdopted }) {
       alive = false
       if (timer) clearTimeout(timer)
     }
-  }, [connection])
+  }, [connection, token])
 
   // The cycle on open and while the board is visible.
   useEffect(() => {

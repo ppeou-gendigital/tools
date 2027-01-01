@@ -21,6 +21,18 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   button: click it to save the page behind the popup, then click the check it
   turns into to remove it. Only the popup has the button, since a full tab is
   the board itself.
+- **Jump to a ticket or a pull request.** The row above All links resolves what
+  you paste: `117636` opens `WEBEXP-117636` while the chip says Jira; pick a
+  repo on the chip and `103` opens that repo's pull request instead. `#103`,
+  `WEBEXP-117636`, `norton-da#103`, `org/repo` and a full URL are always
+  explicit, and the other reading of a bare number stays one ArrowDown away.
+  The same text works from the address bar as `fj 117636`. Nothing is fetched:
+  every jump is a URL built from the site, project and org in Settings → Jump.
+- **A Frequent rail.** Pin saved links to named groups from a link's `⋯` menu;
+  their 20px favicons then sit in one scrollable row under the jump bar, with a
+  sticky label per group. Hover shows the name and URL, and the offset is
+  remembered across popup closes. Groups are made and ordered in Settings →
+  Frequent.
 - **One copy on this machine.** The `local-ops` service keeps `favoritos` as a
   named JSON document on disk (`~/.config/local-ops/store/favoritos.json`), and
   every browser profile reads that same copy. The board finds the service on
@@ -65,10 +77,10 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   can be created inside the sheet, so a fresh store never has to visit Settings
   first. This table is where bulk tagging lives; the board itself has no select
   mode.
-- **Settings** behind the gear: three lanes — tags, types and archived — with the
-  board's lane shell but a form and rows instead of tiles. Above them, the server
-  line names the local-ops copy this browser is looking at, says whether it is
-  answering, and offers **Sync now**.
+- **Settings** behind the gear: five lanes — tags, types, archived, jump and
+  frequent — with the board's lane shell but a form and rows instead of tiles.
+  Above them, the server line names the local-ops copy this browser is looking
+  at, says whether it is answering, and offers **Sync now**.
   Create a type and
   rename it, move it up or down, delete it even while it holds tags; create a
   tag, move it inside its type, archive it, or delete it with the same three
@@ -79,7 +91,11 @@ Manifest V3, plain JavaScript, React for the page, Vite through
   set — 5,636 icons from `@tabler/icons`, searched by name, category and aliases
   (`launch` finds the rocket). That catalog is a generated, lazily imported
   chunk, so it costs nothing until used; the board's own chrome stays as inline
-  paths. The page picks every change up as soon as it is made.
+  paths. The page picks every change up as soon as it is made. The Jump lane is
+  the bar's switchboard: the Jira site and project, the GitHub org, and the repo
+  list the chip offers. The Frequent lane makes the groups: rename, reorder and
+  delete them, and open a group to unpin or reorder its links. Pins themselves
+  are added with the `Pin to` section in a link's `⋯` menu.
 - **The model** below the page: types, tags, bookmarks, merges, validation,
   search, a versioned document and an IndexedDB adapter. It is complete and
   tested.
@@ -163,6 +179,26 @@ The rows and the filter/sort pass live in `allLinks.js`, pure and tested, the
 same way `tagLinks.js` is: the page already holds the records, so a keystroke
 never waits on the store.
 
+**The jump bar** above the toolbar is the fast path out of the list: one field
+for a ticket number, a pull request number or a repo name. The chip in front is
+the only mode — `Jira` reads a bare number as a ticket, a repo reads it as that
+repo's pull request — and both readings are listed, so Enter takes the first
+and ArrowDown the other. A repo row offers `Open` and `PRs`; `#103` forces a
+pull request and `repo#` its pull list. The last five jumps wait under the
+field, `⌘K` / `Ctrl+K` puts the caret there, and `fj` in the address bar runs
+the same resolver with the saved mode. The resolver is `jump.js`, pure and
+tested: a paste is turned into a candidate list, never into a request.
+
+**The Frequent rail** sits between the jump bar and the toolbar: one row of
+named groups, each a sticky label over 20px favicons. All groups share the rail,
+so more pins are a scroll away rather than another row. Hover or focus a tile
+for its name and URL; a click opens the bookmark through the same path as a row,
+so the visit still counts. `⋯` on any link has a `Pin to` section with one
+toggle per group and `Manage groups…`; the rail's gear opens the same Settings
+lane. The rail's offset is written after it settles (and on page hide) and
+restored before paint, so a closed popup reopens where it was. Groups and pins
+live in `favoritos:prefs` per browser; the bookmarks they point at still sync.
+
 ## The board
 
 The page head is 72px: brand, `Favoritos`, `n links · m tags`, the **All links**
@@ -223,6 +259,8 @@ npm run test:model  # model, adapters, platform, board engine
 npm test            # the Jira report engine (still used by the CLI)
 npm run test:cli    # the CLI
 npm run zip         # build + release/favoritos-<version>.zip
+npm run build:web   # dist-web/, the installable web app
+npm run serve:web   # http://localhost:32002/pwa/favoritos/ (standalone)
 ```
 
 On the dev server there is no `chrome.runtime`, so the page runs against a
@@ -232,7 +270,10 @@ the extension build.
 
 Load `dist/` via **chrome://extensions → Developer mode → Load unpacked**.
 Permissions are `contextMenus`, `tabs`, `storage` and `favicon`; there is no
-host permission and no content script. The `favicon` permission buys the
+host permission and no content script. The toolbar action suggests `⌘⇧Y`
+(`Ctrl+Shift+Y`), rebindable at `chrome://extensions/shortcuts`, and the
+address bar reserves `fj` for the jump resolver (`fj 117636`, `fj #103`,
+`fj norton-da#103`). Neither adds a permission. The `favicon` permission buys the
 `_favicon` URL that Chrome serves site icons from — it adds no warning because
 `tabs` is already requested.
 
@@ -247,6 +288,45 @@ browser tab, not while the unpacked extension is the thing you are testing.
 `.npmrc` disables peer resolution because `@vitejs/plugin-react` declares
 optional Babel and React Compiler peers that npm 11 resolves to conflicting
 majors. Neither transform is used here.
+
+## Web app (PWA)
+
+The board also runs as an installed web app. It is served by the Local Ops
+server next to notatnik, so one origin hosts both:
+
+```bash
+npm run build:web   # dist-web/, base /pwa/favoritos/
+# then, in ../local-ops
+npm run server      # http://127.0.0.1:23001/pwa/favoritos/
+```
+
+Open that URL and install it from the address bar. The path comes from
+`pwa-base.js`, shared by the build and the server; `PWA_BASE=/` moves it to an
+origin root. The service worker precaches the board and updates itself on focus
+or within a minute: the page reloads onto the new build.
+
+What changes without the extension:
+
+- **Saving.** There is no right-click menu and no popup, so the head carries a
+  **+** button: URL, optional title, and tags as `type:label`
+  (`work:jira, read:css`). Missing tags are created under an existing type;
+  an unknown type is reported. `?add=<url>&title=<title>` opens the form
+  prefilled, which is what the manifest's share target uses (Chrome on Android
+  and ChromeOS; desktop Chrome is unreliable). `?text=` from the share sheet is
+  parsed for the first http(s) URL.
+- **Search from the address bar.** There is no `fj` omnibox keyword. Add a
+  browser search shortcut pointing at
+  `http://127.0.0.1:23001/pwa/favoritos/?q=%s` instead; `?q=` fills the search
+  box.
+- **Icons.** `/_favicon/` does not exist on a web page, so `faviconFor()`
+  returns null and rows use their monogram.
+- **Sync needs a token.** The extension is trusted by origin; a web page is not.
+  Paste the local-ops token (from the pairing page) into Settings → Server
+  token. Without it the board still works, but it only reads the server copy and
+  cannot push, and Settings says so.
+
+The standalone `serve:web` / `preview:web` scripts serve the same folder from
+port 32002 if you want it without local-ops; that origin has its own storage.
 
 ## Layout
 
@@ -264,6 +344,9 @@ src/db/             store adapters
   contract.js       the suite both adapters must pass
 src/ui/board/       the page
   main.jsx App.jsx Board.jsx Head.jsx AllLinks.jsx
+  JumpBar.jsx jump.js    one field for a ticket, a PR or a repo
+  PinsStrip.jsx pins.js  one rail of grouped Frequent favicons
+  Favicon.jsx            Chrome's cached icon, or the monogram
   Settings.jsx TagSheet.jsx TagLinks.jsx
   engine.js model.js      pure: geometry, packing; document -> groups and lanes
   allLinks.js tagLinks.js pure: rows, filters, search and sort for both views
@@ -271,8 +354,9 @@ src/ui/board/       the page
   theme.js solar.js       pure: theme resolution; sunrise and sunset
   board.css icons.jsx seed.js
 src/platform/       Chrome-facing glue
-  worker.js         MV3 entry: the save menu
+  worker.js         MV3 entry: the save menu and the omnibox
   context-menu.js current-page.js feedback.js
+  omnibox.js        `fj` in the address bar, through jump.js
   open-link.js prefs.js
 src/lib/jira/       the report engine, still used by the CLI
 cli/                PAT-driven companion (a separate, shipped tool)

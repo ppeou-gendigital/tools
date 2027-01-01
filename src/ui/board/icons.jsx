@@ -113,6 +113,35 @@ const GLYPHS = {
       <rect x="10" y="15" width="4" height="4" rx="1" />
     </>
   ),
+  // The jump bar's three destinations: a ticket, a pull request, and a repo.
+  ticket: (
+    <path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v1.5a3 3 0 000 6V17a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a3 3 0 000-6V7z" />
+  ),
+  pr: (
+    <>
+      <circle cx="6" cy="6" r="2" />
+      <circle cx="6" cy="18" r="2" />
+      <path d="M6 8v8" />
+      <circle cx="18" cy="18" r="2" />
+      <path d="M18 16V9a3 3 0 00-3-3h-4" />
+    </>
+  ),
+  code: (
+    <>
+      <path d="M8 8l-4 4 4 4" />
+      <path d="M16 8l4 4-4 4" />
+      <path d="M13.5 5l-3 14" />
+    </>
+  ),
+  branch: (
+    <>
+      <circle cx="6" cy="6" r="2" />
+      <circle cx="6" cy="18" r="2" />
+      <path d="M6 8v8" />
+      <circle cx="18" cy="6" r="2" />
+      <path d="M18 8v3a4 4 0 01-4 4h-4" />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 16 }) {
