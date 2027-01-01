@@ -1,0 +1,35 @@
+{
+  "name": "local-ops",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chrome extension + local service for AEM instances, debug browsers, maintenance jobs, and system health.",
+  "scripts": {
+    "dev": "vite",
+    "dev:firefox": "BROWSER=firefox vite",
+    "build": "vite build",
+    "build:firefox": "BROWSER=firefox vite build",
+    "build:safari": "BROWSER=safari vite build",
+    "watch": "vite build --watch",
+    "icons": "node scripts/generate-icons.mjs",
+    "server": "node --use-system-ca server/server.mjs",
+    "package:firefox": "npm run build:firefox && node scripts/package-firefox.mjs",
+    "sign:firefox": "npm run build:firefox && node scripts/sign-firefox.mjs",
+    "safari:project": "npm run build:safari && node scripts/build-safari.mjs",
+    "test": "node --test server/*.test.mjs src/lib/*.test.mjs src/lib/aem/*.test.mjs src/lib/devices/*.test.mjs src/lib/media/*.test.mjs src/devices/*.test.mjs src/media/*.test.mjs scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "@mantine/core": "^9.8.1",
+    "@mantine/hooks": "^9.8.1",
+    "@tabler/icons-react": "^3.52.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "^2.7.1",
+    "@vitejs/plugin-react": "^6.0.3",
+    "postcss-preset-mantine": "^1.18.0",
+    "postcss-simple-vars": "^7.0.1",
+    "vite": "^8.1.3"
+  }
+}
