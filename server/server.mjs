@@ -3,8 +3,12 @@ import { timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import {
   CONFIG_FILE,
+  FAVORITOS_DIST,
+  FAVORITOS_PREFIX,
   HOST,
   LOG_DIR,
+  NOTATNIK_DIST,
+  NOTATNIK_PREFIX,
   PORT,
   STORE_DIR,
   baseEnv,
@@ -24,6 +28,7 @@ import { KillError, createKiller } from './kill.mjs'
 import { HttpError, createJobRunner } from './jobs.mjs'
 import { STORE_LIMIT, createStore, etagOf } from './store.mjs'
 import { proxyFetch } from './fetch.mjs'
+import { createStaticApp } from './static.mjs'
 
 const flags = new Set(process.argv.slice(2))
 
@@ -39,6 +44,8 @@ const killer = createKiller()
 const projects = createProjects({ env, logDir: LOG_DIR })
 const links = createLinks()
 const store = createStore()
+const notatnik = createStaticApp({ root: NOTATNIK_DIST, prefix: NOTATNIK_PREFIX })
+const favoritos = createStaticApp({ root: FAVORITOS_DIST, prefix: FAVORITOS_PREFIX })
 
 const publicActions = jobActions.map((action) => ({
   id: action.id,
@@ -187,6 +194,12 @@ const server = createServer(async (req, res) => {
         'referrer-policy': 'no-referrer',
       })
     }
+
+    // The hosted web apps are static files under their own subpaths, served
+    // without the token for the same reason as the landing page: a page's
+    // subresources cannot carry it. They only read from their dist folders.
+    if (notatnik.serve(req, res, url.pathname)) return
+    if (favoritos.serve(req, res, url.pathname)) return
 
     // Unauthenticated by design: both extensions find the server by probing it,
     // and it carries nothing but the app's name. CORS still limits who can read
@@ -440,6 +453,16 @@ server.listen(PORT, HOST, () => {
   const url = connectionUrl(token)
   console.log('')
   console.log(`  Local Ops  ·  http://${HOST}:${PORT}`)
+  console.log(
+    `  Notatnik   ·  http://${HOST}:${PORT}${notatnik.mount}${
+      existsSync(notatnik.root) ? '' : '  (build missing: npm run build:web)'
+    }`,
+  )
+  console.log(
+    `  Favoritos  ·  http://${HOST}:${PORT}${favoritos.mount}${
+      existsSync(favoritos.root) ? '' : '  (build missing: npm run build:web)'
+    }`,
+  )
   console.log('')
   console.log(`  Pair the extension with:  ${url}`)
   console.log(`  Config:                   ${CONFIG_FILE}`)

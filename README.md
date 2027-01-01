@@ -403,6 +403,35 @@ The crawler and descriptor builder live in `src/lib/media/`, copied from
 `src/media/background.js` and is registered next to `registerDeviceWorker()`
 so a cold worker still wakes for `media:*`.
 
+## Hosted web apps at /pwa/
+
+The server also hosts the web builds of two of the extensions as static files,
+so one origin and one process serve all of them:
+
+```bash
+cd ../chrome-ext-ide       && npm run build:web   # /pwa/ide/
+cd ../chrome-ext-favoritos && npm run build:web   # /pwa/favoritos/
+```
+
+Restart the server once after this change, then open
+`http://127.0.0.1:23001/pwa/ide/` or `http://127.0.0.1:23001/pwa/favoritos/`
+and install either from the address bar.
+
+- `NOTATNIK_DIST` / `NOTATNIK_PREFIX` and `FAVORITOS_DIST` / `FAVORITOS_PREFIX`
+  point at each build and mount; the defaults are the sibling repos and
+  `/pwa/ide/`, `/pwa/favoritos/`.
+- The mounts are read-only and, like the pairing page, need no token: a page's
+  subresources cannot carry `?t=`. Every API route still requires the token.
+- Files are read per request, so rebuilding either app needs no restart. The
+  installed apps update themselves: the worker is checked on focus and every
+  minute, then the page reloads onto the new build.
+- Each app's IndexedDB belongs to this origin (`127.0.0.1:23001`), so its data
+  is separate from the extension's and from a standalone copy on another port.
+- To use the Local Ops proxy from notatnik, paste the pairing token into
+  notatnik → Settings → Connections. Favoritos syncs through the same server and
+  needs the same token under Settings → Server token: the extension is trusted
+  by origin, a web page is not.
+
 ## Projects
 
 **Projects** in the page head (`#projects`) lists the folders under your scan
@@ -761,6 +790,13 @@ copy. The tile state comes from that process and its command line, so point
 - The pairing page at `http://127.0.0.1:23001/` is served without a token so you
   can copy the URL, but only when the `Host` header is `127.0.0.1`/`localhost`,
   and it carries no CORS headers, so a web page cannot read the token from it.
+- `/pwa/ide/` and `/pwa/favoritos/` serve the web builds as static files, also
+  without a token: a page's subresources cannot carry `?t=`. They only read files
+  from `NOTATNIK_DIST` / `FAVORITOS_DIST`, are GET/HEAD only, refuse paths
+  outside those folders, and
+  shares the same `Host` check as everything else. It is the app's own code, so
+  there is nothing private in it, and every API route behind it still needs the
+  token.
 - Commands run with **your** user's permissions. Anything the server can run,
   the extension can run, so keep the token out of screenshots and shared logs.
 - The `debugger` permission is used only while a device size is applied, on the
