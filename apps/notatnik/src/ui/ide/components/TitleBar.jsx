@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  IconDeviceDesktop,
   IconLayoutSidebar,
   IconMoon,
   IconPalette,
@@ -68,7 +69,7 @@ function MenuBar({ menus }) {
   )
 }
 
-const THEME_ICONS = { light: IconSun, dark: IconMoon, system: IconSunrise }
+const THEME_ICONS = { light: IconSun, dark: IconMoon, system: IconDeviceDesktop, sunrise: IconSunrise }
 
 export function TitleBar({
   menus,
@@ -93,7 +94,7 @@ export function TitleBar({
         title="Welcome page"
         aria-label="Open welcome page"
       >
-        <img src="/icons/icon.svg" alt="" width={20} height={20} />
+        <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width={20} height={20} />
         <span className="brand-name">notatnik</span>
         {fileName ? (
           <span className="brand-doc" title={filePath || fileName}>

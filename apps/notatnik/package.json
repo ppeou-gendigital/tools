@@ -6,7 +6,11 @@
   "description": "A local-first text IDE in a tab: edit, compare, format and minify files.",
   "scripts": {
     "dev": "vite",
+    "dev:web": "vite --config vite.config.web.js",
     "build": "vite build",
+    "build:web": "vite build --config vite.config.web.js",
+    "serve:web": "node scripts/serve-web.mjs",
+    "preview:web": "vite preview --config vite.config.web.js",
     "watch": "vite build --watch",
     "test": "node --test \"src/lib/**/*.test.js\" \"src/db/**/*.test.js\"",
     "icons": "node scripts/make-icons.mjs",
@@ -42,6 +46,7 @@
     "@vitejs/plugin-react": "^6.0.3",
     "fake-indexeddb": "^6.2.9",
     "linkedom": "^0.18.11",
-    "vite": "^8.1.3"
+    "vite": "^8.1.3",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

@@ -3,6 +3,8 @@
 
 export const DEFAULT_PREFS = {
   theme: 'system',
+  // { lat, lon } for the sunrise/sunset theme; null means "not set yet".
+  sunriseLocation: null,
   fontSize: 13,
   fontFamily: '',
   lineHeight: 1.55,

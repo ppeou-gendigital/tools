@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import {
+  IconArrowsExchange,
   IconBraces,
   IconDeviceFloppy,
   IconEye,
@@ -40,6 +41,7 @@ export function Welcome({
   onOpenFolder,
   onOpenUrl,
   onCompare,
+  onCompareUrls,
   recents,
   onOpenRecent,
 }) {
@@ -53,7 +55,7 @@ export function Welcome({
             </button>
           </div>
         ) : null}
-        <img src="/icons/icon.svg" alt="" width={44} height={44} />
+        <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width={44} height={44} />
         <h1>notatnik</h1>
         <p className="welcome-sub">A local-first editor for files in your browser tab.</p>
         <div className="welcome-actions">
@@ -81,6 +83,11 @@ export function Welcome({
             <IconArrowsDiff size={20} />
             <strong>Compare</strong>
             <small>Two files side by side</small>
+          </button>
+          <button className="welcome-card" onClick={onCompareUrls}>
+            <IconArrowsExchange size={20} />
+            <strong>Compare URLs</strong>
+            <small>Diff the parameters of two links</small>
           </button>
         </div>
         {recents.length ? (

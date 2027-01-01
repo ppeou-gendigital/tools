@@ -4,6 +4,7 @@ import { Modal } from './Dialog.jsx'
 import { MAX_COMPARE_SOURCES } from '../../../lib/multidiff.js'
 import { parseCurl } from '../../../lib/curl.js'
 import { docPathLabel } from '../../../lib/docPath.js'
+import { tabsSupported } from '../../../platform/tabs.js'
 
 const EMPTY_REQUEST = { method: 'GET', headers: '', body: '' }
 
@@ -115,7 +116,7 @@ function SourceCard({
             </optgroup>
           ) : null}
           <optgroup label="Browser and network">
-            <option value="tab">Open browser tab…</option>
+            {tabsSupported() ? <option value="tab">Open browser tab…</option> : null}
             <option value="url">Remote URL…</option>
             <option value="clipboard">Clipboard text</option>
           </optgroup>
