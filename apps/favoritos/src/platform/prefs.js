@@ -2,6 +2,8 @@
 // board prefs (unit mode, unit, lane gap, head style) will use later: named keys
 // with defaults, stored in chrome.storage.local, localStorage on the dev server.
 
+export const PREFS_KEY = 'favoritos:prefs'
+
 export const DEFAULT_PREFS = Object.freeze({ theme: 'system' })
 
 function localStorageArea(storageKey) {
@@ -28,7 +30,7 @@ function localStorageArea(storageKey) {
 
 export function createPrefs({
   storage = globalThis.chrome?.storage?.local ?? null,
-  storageKey = 'favoritos:prefs',
+  storageKey = PREFS_KEY,
   defaults = DEFAULT_PREFS,
 } = {}) {
   const area = storage ?? localStorageArea(storageKey)

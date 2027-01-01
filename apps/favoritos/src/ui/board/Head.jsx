@@ -137,6 +137,7 @@ export function Head({
   onRefresh,
   onTheme,
   onSettings,
+  onAdd,
   view = 'links',
   onView,
   showFilter = true,
@@ -201,6 +202,15 @@ export function Head({
 
       <div className="actions">
         {tabAction}
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onAdd}
+          aria-label="Add link"
+          title="Add link"
+        >
+          <Icon name="plus" />
+        </button>
         <button
           type="button"
           className="icon-btn"

@@ -11,6 +11,7 @@ import { createApi } from '../api/client.js'
 import { createIndexedDbStore } from '../db/indexeddb.js'
 import { registerMenus, createMenuHandler } from './context-menu.js'
 import { createBadgeFeedback } from './feedback.js'
+import { registerOmnibox } from './omnibox.js'
 
 const api = createApi({ store: createIndexedDbStore() })
 const onMenuClick = createMenuHandler({
@@ -23,4 +24,11 @@ registerMenus(chrome.contextMenus)
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   void onMenuClick(info, tab)
 })
+
+// The address bar's `fj` reads the same jump prefs as the bar in the page.
+// Chrome only offers the keyword where the omnibox API exists (not the dev
+// server), so the guard is about the test harness, not a permission.
+if (chrome.omnibox) {
+  registerOmnibox(chrome.omnibox, { storage: chrome.storage, tabs: chrome.tabs })
+}
 

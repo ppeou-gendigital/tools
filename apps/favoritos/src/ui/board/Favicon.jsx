@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { faviconFor } from '../../platform/favicon.js'
 
-export function Favicon({ url, fallback, className }) {
+export function Favicon({ url, fallback, className, size = 22 }) {
   const [broken, setBroken] = useState(false)
   const src = broken ? null : faviconFor(url)
 
@@ -25,8 +25,8 @@ export function Favicon({ url, fallback, className }) {
       src={src}
       alt=""
       aria-hidden="true"
-      width="22"
-      height="22"
+      width={size}
+      height={size}
       loading="lazy"
       decoding="async"
       onError={() => setBroken(true)}

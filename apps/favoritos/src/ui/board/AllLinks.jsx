@@ -11,6 +11,9 @@ import { DEFAULT_DIRECTION, SORT_LABEL } from './tagLinks.js'
 import { planTags } from './picker.js'
 import { Favicon } from './Favicon.jsx'
 import { Icon } from './icons.jsx'
+import { JumpBar } from './JumpBar.jsx'
+import { groupRows, pinnedGroupIds, visibleGroups } from './pins.js'
+import { PinsStrip } from './PinsStrip.jsx'
 import { RowMenu } from './RowMenu.jsx'
 import { TagPopover } from './TagPopover.jsx'
 
@@ -63,8 +66,21 @@ export function AllLinks({
   onOpen,
   onRetry,
   onChanged,
+  jump = null,
+  jumpFocus = 0,
+  jumpAutoFocus = false,
+  onJump,
+  onJumpMode,
+  onManageRepos,
+  pins = null,
+  pinScroll = 0,
+  onPinScroll,
+  onPinToggle,
+  pinToggle,
+  onManagePins,
+  initialQuery = '',
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery ?? '')
   const [tagOpen, setTagOpen] = useState(null)
   const [deleted, setDeleted] = useState(null)
   const [rowError, setRowError] = useState(null)
@@ -92,6 +108,13 @@ export function AllLinks({
   }, [editing?.id])
 
   const { options } = useMemo(() => tagIndexFrom(groups), [groups])
+
+  // The strip shows only groups with a live pin; the Settings lane keeps the
+  // empty ones so they can be filled or removed.
+  const pinGroups = useMemo(
+    () => visibleGroups(groupRows(pins, bookmarks)),
+    [pins, bookmarks],
+  )
 
   const typeOptions = useMemo(
     () =>
@@ -276,6 +299,30 @@ export function AllLinks({
 
   return (
     <main className="all-page" aria-label="All links">
+      {jump && (
+        <JumpBar
+          config={jump.config}
+          mode={jump.mode}
+          lastRepo={jump.lastRepo}
+          recent={jump.recent}
+          autoFocus={jumpAutoFocus}
+          focusSignal={jumpFocus}
+          onMode={onJumpMode}
+          onJump={onJump}
+          onManage={onManageRepos}
+        />
+      )}
+
+      {pinGroups.length > 0 && (
+        <PinsStrip
+          groups={pinGroups}
+          scroll={pinScroll}
+          onScroll={onPinScroll}
+          onOpen={onOpen}
+          onManage={onManagePins}
+        />
+      )}
+
       <div className="all-bar">
         <div className="all-tools">
           <label className="all-search">
@@ -508,6 +555,10 @@ export function AllLinks({
                   {!editingThis && (
                     <RowMenu
                       row={row}
+                      groups={pins?.groups ?? []}
+                      pinnedGroupIds={pinnedGroupIds(pins, row.id)}
+                      onTogglePin={(groupId) => onPinToggle?.(groupId, row.id)}
+                      onManagePins={onManagePins}
                       onRename={(target) => startRename(target)}
                       onDelete={(target) => void removeLink(target)}
                     />
