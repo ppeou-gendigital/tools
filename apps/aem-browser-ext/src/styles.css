@@ -1,0 +1,293 @@
+html {
+  width: 300px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mantine-color-default-border) transparent;
+}
+
+body {
+  width: 100%;
+  margin: 0;
+  overflow-x: clip;
+  background: var(--mantine-color-body);
+}
+
+/* The popup sizes itself from the content: Chrome caps it at 600px and
+   scrolls the document. The toolbar and footer stick so the search field and
+   controls stay reachable while scrolling. */
+.app {
+  display: flex;
+  flex-direction: column;
+  background: var(--mantine-color-body);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--mantine-color-body);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pinned-group {
+  margin-bottom: 10px;
+}
+
+.group-card {
+  overflow: hidden;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 3px 6px;
+  background: var(--mantine-color-default-hover);
+}
+
+.group-head:hover {
+  background: var(--mantine-color-default-hover);
+  filter: brightness(0.98);
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.group-toggle:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.group-handle {
+  flex: none;
+  cursor: grab;
+  color: var(--mantine-color-dimmed);
+}
+
+.group-handle:active {
+  cursor: grabbing;
+}
+
+.group-handle-empty {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.group-drag.is-dragging .group-card {
+  box-shadow: var(--mantine-shadow-lg);
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.group-title {
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-chevron {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+  transition: transform 120ms ease;
+}
+
+.group-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.link-cell {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.link-tip-anchor {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.link-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-text);
+}
+
+.link-button:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.link-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.link-button:disabled:hover {
+  background: transparent;
+}
+
+.link-star {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.link-cell:hover .link-star,
+.link-cell:focus-within .link-star,
+.link-star[data-active] {
+  opacity: 1;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding: 5px 10px;
+  background: var(--mantine-color-body);
+}
+
+.footer-switch {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Device size tester */
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.device-cell {
+  position: relative;
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+  text-align: left;
+}
+
+.device-row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.device-row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.device-row[data-active] {
+  background: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled) 12%,
+    transparent
+  );
+}
+
+.device-row:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.device-row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.device-dims {
+  flex: none;
+  transition: opacity 120ms ease;
+}
+
+.device-cell:hover .device-dims,
+.device-cell:focus-within .device-dims {
+  opacity: 0;
+}
+
+.device-check {
+  flex: none;
+  color: var(--mantine-primary-color-filled);
+}
+
+.device-row[data-active] .device-check {
+  margin-right: 14px;
+}
+
+.device-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.device-cell:hover .device-star,
+.device-cell:focus-within .device-star,
+.device-star[data-active] {
+  opacity: 1;
+}
+
+.group-icon {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.device-active {
+  background: var(--mantine-color-default-hover);
+}
+
+/* Mantine 9 inverts tooltips in dark mode; keep them on the app surface. */
+.mantine-Tooltip-tooltip {
+  background-color: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  border: 1px solid var(--mantine-color-default-border);
+  box-shadow: var(--mantine-shadow-md);
+}
